@@ -2,6 +2,49 @@
 
 The same text is in `CLAUDE.md` and `AGENTS.md`; change both together.
 
+## The project
+
+A browser-based clone of Company of Heroes 3. Setting: central Italy, summer 1944. First playable: one map, US vs
+German, skirmish vs AI, victory points. Make it play as close to CoH3 as possible: research how CoH3 (current version)
+actually works before building a system, and say when a number is a stand-in. Don't reuse the old Hedgerow Command
+mockup.
+
+**Planning docs live in this repo, in `docs/plan/`** (they used to be claude.ai project docs; the repo is now the one
+source). Read the ones that touch your task before working, and update them in the same PR as the change:
+
+- `coh3-gap-analysis.md`: what matches CoH3, what's left, open questions. Update after each merged feature.
+- `texture-requests.md`: the ChatGPT texture prompts, done and to-do lists, where to resume. Fix tile seams and colour
+  matching before textures go in.
+- `coh-autobattler-design.md`: AutoBattler decisions and progress. Update after each merged AutoBattler feature.
+- `new-unit-art.md` (PR #39/#40 units; still to be folded into the gap analysis as item 31) and
+  `air-call-in-models.md` (aircraft and parachutes, kept for later).
+
+**Where things go**
+
+- This repo, `main`: the game. Game code, game data, finished art exports (`art/`, `styles/ww2/`), game-specific models
+  and build tools, tests, previews, planning docs.
+- COH AutoBattler (side project): lives in `BrandoScrub/COH-AutoBattler` today; planned to move to an `autobattler`
+  branch here (not created yet). Never merge it into `main` or `main` into it unless the owner asks. Port fixes between
+  them as separate PRs.
+- `BrandoScrub/Game-Engine-System-Design`: the art engine (artkit). Read its asset design instructions (README design
+  logic, `DESIGN_METHOD.md`) before modelling anything. Engine bugs and improvements go there in their own PR, not as
+  hidden workarounds here (a short-term workaround is fine if it's logged in the planning docs).
+
+**Design decisions (don't change unless the owner asks)**
+
+- Destroying the enemy HQ is a win, alongside victory points.
+- A retreat can't be cancelled.
+- Any point can be captured, connected or not. A cut-off point gives no munitions or fuel (it still counts as a VP), and
+  the game must show this clearly.
+- Battlegroups: copy CoH3's structure only. Don't build them until the owner has designed their own.
+
+**Working with the owner**
+
+- They mostly work from a phone: keep replies short, result first. They playtest properly on PC.
+- "Merge" means merge the PR without asking again (after `ship.py` passes, as below).
+- Balance changes also get AI-vs-AI runs (`node game/test/balance.js`) with the result reported.
+- Say straight away if a texture they send won't work for its planned role, and why.
+
 ## Shipping a change: one check, then merge and publish
 
 **Standing authorization from the owner (BrandoScrub):** Claude may, without asking first, push branches to this
