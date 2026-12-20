@@ -97,7 +97,7 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Past the map edge: the land carries on (dry grass, dirt patches, the roads leaving the map), dimmed and fading out, instead of a dark void.
     - Roads are open ground (were negative). AI vs AI 8×18 min was German-led before and after, so no balance shift showed.
     - Farmhouse stairs: see 3.
-    - Not done: prone or crawling men (the unit art has no prone clip; needs artkit work and a unit rebuild).
+    - Prone men: done in 32.
 25. ✅ **Unit finishing pass** (PR #28, squash-merged 2026-11-21, 22100b3; published 2026-11-22). All 70 units re-exported. The agreed blockouts are unchanged; detail is layered on top.
     - Vehicles (`models/finish.py`, helpers in `models/kit.py`): national markings as decals (white stars, registration numbers, Balkenkreuz, red turret numbers), stowage, tools, spare track, lamps, grilles, glass, aerials.
     - Role cues: crew visible in the open turrets of the M8 and M10; radio set on the jeep; packs on the M3; turret Schürzen on the Panzer IV; hull Schürzen (one plate missing) on the StuG; skirt strip and cleaning-rod tube on the Panther; tow cables and nose track on the Tiger; mudguards on the motorcycle.
@@ -141,6 +141,14 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - AI vs AI 16×22 min: US 4 / DE 12, the same as main on the same seeds. In normal AI matches the howitzer and heavy tanks seldom appear (fuel is short, see open questions); with extra fuel both sides build and fire them (about 7 barrages each in 10 minutes).
     - `node game/test/fieldworks.js` (in ship.py): cache placement, income and capture lock, a tank destroying it; bunker garrison and all three conversions; howitzer gating, cost, no auto-fire, barrage, damage to the pit, gun lost with the pit; every new unit fires; Stoßtruppen damage.
 
+32. 🔶 **Unit animation polish, part 1: men under fire, living crews** (branch polish-prone-crews). Own design, CoH3-style.
+    - Suppression shows on the men: pinned men, and suppressed men who have stopped, drop flat (6-frame drop, played backwards to get up), lie breathing with the weapon laid on the target, and fire from the ground (burst, bolt-action shot with the bolt worked, or a rocket tube). Suppressed men on the move walk hunched, head down. Retreating and garrisoned men are never prone.
+    - Clips: `models/prone.py` (prone, prone_fire, drop, crouch), added to every soldier with the full trooper set (riflemen, leaders, engineers, flamethrowers, snipers, LMG gunners, assault troops, rocket gunners; both sides). Built game-side on the engine's Biped; no artkit change was needed after all. The game picks them in `underFire` in `game/src/render.js`.
+    - Crews: MG gunners, mortar gunners, AT gun crews and loaders breathe and look about instead of standing frozen; the MG gunner shakes with the gun; the mortar gunner turns from the blast; the mortar loader raises the bomb to the muzzle and ducks.
+    - Previews: `docs/previews/men_under_fire_in_game.png`, `men_under_fire_clips.png`, `crews_animated_de.png`.
+    - Art grew from 83 to 94 MB (16 soldier types gained 26 frames per heading).
+    - Next in this pass: wheels that turn (engine option), team-weapon finishing detail.
+
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
 - **Still missing from the CoH3 core rosters (need new art):** US M4(105) Bulldozer Sherman (Tank Depot) and M18 Hellcat (the M10 stands in); German Flak 30, Wirbelwind, Marder III (Panzer II stands in), 221 (222 stands in), Nebelwerfer 42, Sturmpanzer IV Brummbär, Jäger squad (Panzerschreck squad stands in), Kettenkrad (motorcycle stands in).
@@ -157,7 +165,6 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
 - **Watch AI still shows the US unit roster** (top right) and US resource panel; minor, not yet hidden.
 - **Player vehicles don't fall back on their own** (only the AI's do; the player gets an alert), matching CoH3. Say if they should.
 - **Player units seek their best range only on attack-move** (29). Say if they should always.
-- **Prone / crawling poses** for suppressed and pinned men would show the state on the men themselves; needs new clips in artkit (engine repo) and a unit rebuild.
 - **Browser tests without a server:** `tools/ship.py` answers `localhost:8765` from disk, so no web server is needed.
 - **Engine repo not reachable from this session** (2026-11-24): attaching BrandoScrub/Game-Engine-System-Design was refused, so PR #38 used the pinned `artkit/` copy only; no engine changes were needed.
 
