@@ -91,9 +91,9 @@ const AI = (() => {
         // and a sandbag line 4 m in front of it, across the line of fire
         const fx = x + Math.cos(face) * 4.2, fy = y + Math.sin(face) * 4.2, px = -Math.sin(face) * 3, py = Math.cos(face) * 3;
         const sb = { type: 'build', what: 'sandbags', x: fx - px, y: fy - py, x2: fx + px, y2: fy + py };
-        // only on open ground: not into a house, a wall or the position itself
-        const nav = MAP.navGrids(G.map).inf; let clear = true;
-        for (let t = 0; t <= 1.0001 && clear; t += .125) { const qx = sb.x + (sb.x2 - sb.x) * t, qy = sb.y + (sb.y2 - sb.y) * t; if (!MAP.walkable(nav, G.map, qx, qy) || MAP.houseAt(G.map, qx, qy, 1)) clear = false; }
+        // only on open ground: not into a house, onto a wall or other cover, across a road, or into the position itself
+        const nav = MAP.navGrids(G.map).inf; let clear = SIM.lineSections(G, 'sandbags', sb.x, sb.y, sb.x2, sb.y2).every(q => !q.err);
+        for (let t = 0; t <= 1.0001 && clear; t += .125) { const qx = sb.x + (sb.x2 - sb.x) * t, qy = sb.y + (sb.y2 - sb.y) * t; if (!MAP.walkable(nav, G.map, qx, qy) || MAP.houseAt(G.map, qx, qy, 1) || G.map.road[(qy | 0) * G.map.w + (qx | 0)]) clear = false; }
         if (clear) b.fortQueue = sb;
         return;
       }
