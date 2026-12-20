@@ -13,8 +13,9 @@ const layout = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'art'
 let bad = 0; const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) bad++; };
 function openSpot(G) {   // a stretch of open, flat ground away from both bases
   const nav = MAP.navGrids(G.map).inf;
-  for (let y = 60; y < 140; y += 3) for (let x = 60; x < 140; x += 3) { let ok = true; for (let dx = -8; dx <= 8 && ok; dx += 2) for (let dy = -8; dy <= 8 && ok; dy += 2) if (!MAP.walkable(nav, G.map, x + dx, y + dy)) ok = false; if (ok) return { x, y }; }
-  return { x: 100, y: 100 };
+  const cx = G.map.w / 2 - 40, cy = G.map.h / 2 - 40;   // the open ground round the middle, whatever the map's size
+  for (let y = cy; y < cy + 80; y += 3) for (let x = cx; x < cx + 80; x += 3) { let ok = true; for (let dx = -8; dx <= 8 && ok; dx += 2) for (let dy = -8; dy <= 8 && ok; dy += 2) if (!MAP.walkable(nav, G.map, x + dx, y + dy)) ok = false; if (ok) return { x, y }; }
+  return { x: G.map.w / 2, y: G.map.h / 2 };
 }
 function grenadeAt(dodgeChance, seed) {
   AI.DODGE.chance = dodgeChance;

@@ -26,7 +26,7 @@ for (let g = 0; g < games; g++) {
     for (const e of G.ents) {
       if (e.dead) continue;
       if (!isFinite(e.x) || !isFinite(e.y)) note('entity position NaN', e.defId);
-      if (e.x < 0 || e.y < 0 || e.x > 200 || e.y > 200) note('entity off map', e.defId);
+      if (e.x < 0 || e.y < 0 || e.x > G.map.w || e.y > G.map.h) note('entity off map', e.defId);
       if (e.type === 'squad') {
         for (const m of e.models) if (m.alive) {
           if (!isFinite(m.x) || !isFinite(m.hp)) note('model NaN', e.defId);

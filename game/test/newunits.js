@@ -15,7 +15,7 @@ const art = path.join(__dirname, '..', '..', 'art');
 const layout = JSON.parse(fs.readFileSync(path.join(art, 'crew_layout.json'))), assets = JSON.parse(fs.readFileSync(path.join(art, 'assets.json')));
 const D = DATA, bad = [], run = (G, s, f) => { for (let i = 0; i < s / SIM.DT; i++) { SIM.step(G, SIM.DT); if (f && f()) return true; } return false; };
 // flat open ground to shoot across, as game/test/teamweapons.js uses
-const RANGE = { id: 'range', name: 'Firing range', w: 200, h: 200, swell: 0, pointBags: false, bases: MAPS[MAPS.default].bases, points: [{ type: 'victory', x: 100, y: 100 }] };
+const RANGE = { id: 'range', name: 'Firing range', w: 200, h: 200, swell: 0, pointBags: false, bases: [{ x: 30, y: 170 }, { x: 170, y: 30 }], points: [{ type: 'victory', x: 100, y: 100 }] };
 const fresh = side => { const G = SIM.create({ seed: 9, playerSide: side, crewLayout: layout, map: RANGE }); G.players.forEach(P => { P.res.mp = 5000; P.res.mu = 2000; P.res.fu = 2000; }); return G; };
 const NEW = ['us_hellcat', 'us_dozer', 'de_kettenkrad', 'de_221', 'de_marder', 'de_wirbelwind', 'de_brummbaer', 'de_flak30', 'de_nebel'];
 const hpOf = e => e.type === 'vehicle' ? e.hp : e.models.reduce((a, m) => a + (m.alive ? m.hp : 0), 0);
