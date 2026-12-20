@@ -1333,9 +1333,12 @@ const SIM = (() => {
       if (d < 1.5 || (d < v.speed * dt * 2)) { v.path.shift(); if (!v.path.length) vehicleArrive(G, v); }
     } else {
       v.speed = U.approach(v.speed, 0, accel * 2 * dt);
-      // told to face a way (right-drag): turn there once stopped, unless the gun is busy aiming the hull
+      // told to face a way (right-drag, or the AI angling its front plate): turn there once stopped. Only a gun fixed in
+      // the hull (StuG, Marder, Brummbär) gives way while it aims; a turret keeps firing while the hull turns, so a tank
+      // that arrived tail-first under fire still swings its front round (it never did: it fired, so it never turned)
       if (v.faceTo != null && v.speed < .3) {
-        if (v.order.type === 'attack' || G.t - v.lastFire < 3) v.faceTo = null;
+        const hullGun = v.weapons.length && !D.W[v.weapons[0].id].turret;
+        if (hullGun && (v.order.type === 'attack' || G.t - v.lastFire < 3)) v.faceTo = null;
         else { v.heading = U.turnTo(v.heading, v.faceTo, rot * dt); if (Math.abs(U.angNorm(v.faceTo - v.heading)) < .02) v.faceTo = null; }
       }
     }
