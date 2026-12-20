@@ -11,6 +11,7 @@ What it runs, in order (it stops at the first failure and says which):
      together, every map house has art     game/test/houses.js                 no problems
      maps playable and balanced            game/test/maps.js                   maps ok
      queued orders, capture-point orders,  game/test/orders.js                 orders ok
+     hold fire,
      repairs, mortar and MG choices
      unit classes and squad-owned weapons  game/test/classes.js                no problems
      half-dug positions, AI anti-tank      game/test/positions.js              positions ok
@@ -24,6 +25,7 @@ What it runs, in order (it stops at the first failure and says which):
   5. the build in a browser, PC and phone   loads with no page errors and all its art, a skirmish starts as each side
   6. real input in the browser              game/test/flow.py de, game/test/mobile.py    no page errors
      Watch AI fog button and folding bar   game/test/spectate.py (PC and phone)          spectate ok
+     tactical map and hold fire            game/test/tacmap.py (PC and phone)            tacmap ok
      map editor: place, draw, move, erase,  game/test/editor.py (PC and phone)            editor ok
      undo, check, files, play
 No local web server is needed: the browser is answered from the files on disk.
@@ -112,7 +114,7 @@ def input_stage():
     """The repo's real-input browser tests, each in its own process, answered from the repository folder."""
     good = True
     for script, args, ok in (('game/test/flow.py', ['de'], 'no page errors'), ('game/test/mobile.py', [], 'no page errors'),
-                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/editor.py', [], 'editor ok')):
+                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/editor.py', [], 'editor ok')):
         good &= run(f'{script} {" ".join(args)}'.strip(), [sys.executable, __file__, '--offline', script] + args, ok=ok, timeout=900)
     return good
 

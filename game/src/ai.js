@@ -638,7 +638,7 @@ const AI = (() => {
     const vis = G.ents.filter(o => !o.dead && o.owner === 1 - slot && o.type !== 'building' && FOG.visible(G, slot, o));
     if (!vis.length) return;
     for (const e of G.ents) {
-      if (e.dead || e.owner !== slot || e.type === 'building') continue;
+      if (e.dead || e.owner !== slot || e.type === 'building' || e.holdFire) continue;
       const am = e.order.type === 'attackMove' ? e.order : e.order.type === 'move' && e.engaged && e.queue && e.queue[0] && e.queue[0].type === 'attackMove' ? e.queue[0] : null;
       if (!am) continue;
       if (engage(G, me, S, e, vis, G.map.points, { type: 'attackMove', x: am.x, y: am.y })) e.engaged = true;
