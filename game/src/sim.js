@@ -8,7 +8,7 @@ const SIM = (() => {
   function create(opts) {
     const map = MAP.create(opts.seed || 7, opts.map);   // opts.map: a map definition or a name in MAPS (default MAPS.default)
     const G = {
-      t: 0, mode: opts.mode || 'skirmish', spectate: opts.mode === 'spectate', map, ents: [], byId: new Map(), nextId: 1, projectiles: [], fx: [], events: [], over: null,
+      t: 0, mode: opts.mode || 'skirmish', spectate: opts.mode === 'spectate', map, ents: [], byId: new Map(), nextId: 1, projectiles: [], fx: [], events: [], over: null, mines: [],
       players: [], layout: opts.crewLayout || null, rng: U.rng((opts.seed || 7) * 31 + 5),
     };
     const sides = [opts.playerSide || 'us', opts.playerSide === 'de' ? 'us' : 'de'];
@@ -234,7 +234,8 @@ const SIM = (() => {
     if (!o.fromQueue) e.queue = [];
     if (e.type === 'squad' && e.models.some(m => m.alive) && isPinned(e) && o.type !== 'retreat') return;   // pinned squads only retreat
     // a garrisoned squad steps out for anything that takes it elsewhere; it fires from the windows for attack orders
-    if (e.type === 'squad' && e.garrison != null && ['move', 'attackMove', 'retreat', 'build', 'repair', 'jobs'].includes(o.type)) leaveHouse(G, e, o.x, o.y);
+    if (e.type === 'squad' && e.garrison != null && ['move', 'attackMove', 'retreat', 'build', 'repair', 'jobs', 'defuse'].includes(o.type)) leaveHouse(G, e, o.x, o.y);
+    if (e.type === 'squad' && e.garrison != null && o.type === 'ability' && D.ABILITIES[o.id] && D.ABILITIES[o.id].target === 'vehicle') leaveHouse(G, e, o.x, o.y);
     if (e.type === 'squad' && e.garrison != null && o.type === 'ability' && D.ABILITIES[o.id] && D.ABILITIES[o.id].shots && !e.def.emplaced) leaveHouse(G, e, o.x, o.y);
     switch (o.type) {
       case 'garrison': if (canGarrison(e)) orderGarrison(G, e, G.map.houses[o.house]); break;
@@ -279,17 +280,18 @@ const SIM = (() => {
       case 'upgrade': upgradeSquad(G, e, o.id); break;
       case 'setup': if (e.crew) { e.order = { type: 'idle' }; e.path = null; if (e.def.emplaced) { e.crew.heading = o.heading; e.pitHead = null; } else setup(G, e, o.heading); } break;
       case 'convert': if (e.type === 'squad' && e.def.builder) orderConvert(G, e, o); break;
+      case 'defuse': orderDefuse(G, e, o); break;
     }
   }
   /* ---------------- queued orders ---------------- */
-  const QUEUEABLE = new Set(['move', 'attackMove', 'reverse', 'attack', 'garrison', 'unload', 'pickup', 'recrew', 'repair', 'ability', 'jobs', 'convert']);
+  const QUEUEABLE = new Set(['move', 'attackMove', 'reverse', 'attack', 'garrison', 'unload', 'pickup', 'recrew', 'repair', 'ability', 'jobs', 'convert', 'defuse']);
   /* doing something: walking, fighting a target, building, or with orders already waiting */
   function busy(e) { return e.order.type !== 'idle' || !!(e.path && e.path.length) || !!(e.buildQueue && e.buildQueue.length) || !!(e.queue && e.queue.length); }
   /* a queued order keeps a map position (drawn as a waypoint) even when it names a target, a house or a job */
   function pushQueue(G, e, o) {
     const q = { ...o, fromQueue: true };
     if (q.x == null) {
-      const at = o.type === 'garrison' || o.type === 'convert' || ((o.type === 'repair' || o.type === 'attack') && o.house != null) ? G.map.houses[o.house] : o.type === 'pickup' ? dropById(G, o.drop) : o.type === 'jobs' ? jobPos(G, o.jobs[0]) : o.target != null ? G.byId.get(o.target) : null;
+      const at = o.type === 'garrison' || o.type === 'convert' || ((o.type === 'repair' || o.type === 'attack') && o.house != null) ? G.map.houses[o.house] : o.type === 'pickup' ? dropById(G, o.drop) : o.type === 'defuse' ? (G.mines || [])[o.mine] : o.type === 'jobs' ? jobPos(G, o.jobs[0]) : o.target != null ? G.byId.get(o.target) : null;
       if (at) { q.x = at.x; q.y = at.y; }
     }
     e.queue = e.queue || [];
@@ -297,7 +299,7 @@ const SIM = (() => {
   }
   function jobPos(G, j) {
     if (!j) return null;
-    const t = j.kind === 'building' ? G.byId.get(j.id) : j.kind === 'pit' ? G.map.houses[j.id] : G.map.covers[j.id];
+    const t = j.kind === 'building' ? G.byId.get(j.id) : j.kind === 'pit' ? G.map.houses[j.id] : j.kind === 'mine' ? (G.mines || [])[j.id] : G.map.covers[j.id];
     return !t ? null : j.kind === 'cover' ? { x: (t.ax + t.bx) / 2, y: (t.ay + t.by) / 2 } : { x: t.x, y: t.y };
   }
   /* the next waiting order: run it, the rest stay queued behind it */
@@ -413,6 +415,19 @@ const SIM = (() => {
   function placeBuild(G, sq, o) {
     const P = G.players[sq.owner];
     if (D.BUILDINGS[o.what]) { event(G, sq.owner, 'error', 'Base buildings are ordered from the HQ', o.x, o.y); return null; }
+    else if (D.MINES[o.what]) {
+      const def = D.MINES[o.what];
+      if (!(sq.def.mines || []).includes(o.what)) { event(G, sq.owner, 'error', 'This squad cannot lay that mine', o.x, o.y); return null; }
+      const old = (G.mines || []).find(m => m.alive && m.built < 1 && m.owner === sq.owner && m.defId === o.what && Math.hypot(m.x - o.x, m.y - o.y) < 1.5);
+      if (old) return [{ kind: 'mine', id: old.id }];
+      const why = canMine(G, sq.owner, o.what, o.x, o.y); if (why) { event(G, sq.owner, 'error', why, o.x, o.y); return null; }
+      if (!canAfford(P, def.cost)) { event(G, sq.owner, 'error', 'Not enough munitions', o.x, o.y); return null; }
+      pay(P, def.cost);
+      const mn = { id: G.mines.length, defId: o.what, x: o.x, y: o.y, owner: sq.owner, built: 0, alive: true, seen: [false, false], by: sq.id, w: 1, d: 1 };
+      mn.seen[sq.owner] = true;
+      G.mines.push(mn);
+      return [{ kind: 'mine', id: mn.id }];
+    }
     else if (D.DEFENCES[o.what] && D.DEFENCES[o.what].point) {
       const def = D.DEFENCES[o.what];
       // an unfinished one of ours here (its diggers retreated or died): pick the work up again, nothing more to pay.
@@ -485,12 +500,12 @@ const SIM = (() => {
   function stepBuild(G, sq, dt) {
     while (sq.buildQueue.length) {
       const job = sq.buildQueue[0];
-      const pit = job.kind === 'pit', boxy = job.kind === 'building' || pit;
-      const tgt = job.kind === 'building' ? G.byId.get(job.id) : pit ? G.map.houses[job.id] : G.map.covers[job.id];
+      const pit = job.kind === 'pit', mine = job.kind === 'mine', boxy = job.kind === 'building' || pit || mine;
+      const tgt = job.kind === 'building' ? G.byId.get(job.id) : pit ? G.map.houses[job.id] : mine ? G.mines[job.id] : G.map.covers[job.id];
       if (!tgt || tgt.dead || tgt.alive === false || tgt.built >= 1) { sq.buildQueue.shift(); continue; }
       // stand next to it
       const px = boxy ? tgt.x : (tgt.ax + tgt.bx) / 2, py = boxy ? tgt.y : (tgt.ay + tgt.by) / 2;
-      const reach = boxy ? Math.max(tgt.w, tgt.d) / 2 + 3 : 3.5;
+      const reach = mine ? 3 : boxy ? Math.max(tgt.w, tgt.d) / 2 + 3 : 3.5;
       const d = Math.hypot(sq.x - px, sq.y - py);
       // walk in to `reach`, keep working out to reach + 3 m: with one threshold the squad's anchor, drifting toward its
       // men, crossed it back and forth and the engineers flickered between walking and building
@@ -501,9 +516,12 @@ const SIM = (() => {
         sq.reachT = sq.moving && sq.path && sq.path.length ? 0 : (sq.reachT || 0) + dt; if (sq.reachT > 20) { sq.reachT = 0; sq.buildQueue.shift(); event(G, sq.owner, 'error', 'Engineers cannot reach the construction site', px, py); continue; }
         if (!sq.path || !sq.path.length) { const side = boxy ? nearEdge(sq, tgt) : { x: px - Math.sin(Math.atan2(tgt.by - tgt.ay, tgt.bx - tgt.ax)) * 1.6, y: py + Math.cos(Math.atan2(tgt.by - tgt.ay, tgt.bx - tgt.ax)) * 1.6 }; setPath(G, sq, side.x, side.y); } return true; }
       sq.path = null; sq.building = true; sq.buildAt = { x: px, y: py }; sq.reachT = 0;
-      setWork(sq, pit ? { kind: 'ring', x: tgt.x, y: tgt.y, r: tgt.w / 2 } : job.kind === 'building' ? { kind: 'box', x: tgt.x, y: tgt.y, hw: tgt.w / 2, hd: tgt.d / 2 } : { kind: 'seg', ax: tgt.ax, ay: tgt.ay, bx: tgt.bx, by: tgt.by, x: px, y: py });
+      setWork(sq, pit || mine ? { kind: 'ring', x: tgt.x, y: tgt.y, r: tgt.w / 2 } : job.kind === 'building' ? { kind: 'box', x: tgt.x, y: tgt.y, hw: tgt.w / 2, hd: tgt.d / 2 } : { kind: 'seg', ax: tgt.ax, ay: tgt.ay, bx: tgt.bx, by: tgt.by, x: px, y: py });
       const vb = sq.vet >= 2 ? 1.35 : 1, rate = dt * vb * Math.max(.4, sq.models.filter(m => m.alive).length / sq.maxModels);
-      if (pit) {
+      if (mine) {
+        tgt.built = Math.min(1, tgt.built + rate / D.MINES[tgt.defId].time);
+        if (tgt.built >= 1) event(G, sq.owner, 'built', D.MINES[tgt.defId].name + ' laid', tgt.x, tgt.y);
+      } else if (pit) {
         const def = D.DEFENCES[tgt.defId];
         tgt.built = Math.min(1, tgt.built + rate / def.time); tgt.hp = Math.min(tgt.maxHp, tgt.hp + tgt.maxHp * .9 * rate / def.time);
         if (tgt.built >= 1) { event(G, sq.owner, 'built', def.name + ' complete', tgt.x, tgt.y); pitDone(G, tgt); }
@@ -589,7 +607,7 @@ const SIM = (() => {
     if (d > (sq.building ? 8 : 5)) { if (!sq.path || !sq.path.length || sq.repathT < G.t) { const p = t.type === 'building' ? nearEdge(sq, t) : t; setPath(G, sq, p.x, p.y); sq.repathT = G.t + 2; } sq.building = false; return; }
     sq.path = null; sq.building = true; sq.buildAt = { x: t.x, y: t.y };
     setWork(sq, t.type === 'building' ? { kind: 'box', x: t.x, y: t.y, hw: t.w / 2, hd: t.d / 2 } : { kind: 'ring', x: t.x, y: t.y, r: half });
-    t.hp = Math.min(t.maxHp, t.hp + (sq.def.repair || 8) * sq.models.filter(m => m.alive).length / sq.maxModels * dt * (sq.vet >= 2 ? 1.4 : 1));
+    t.hp = Math.min(t.maxHp, t.hp + ((sq.def.repair || 8) + (sq.upgrades.has('sweeper') ? D.SWEEPER.sweeper.repair : 0)) * sq.models.filter(m => m.alive).length / sq.maxModels * dt * (sq.vet >= 2 ? 1.4 : 1));
     if (t.type === 'vehicle' && t.crit && t.hp >= t.maxHp * .9) { t.crit = null; event(G, t.owner, 'built', t.def.name + ' repaired: criticals fixed', t.x, t.y); }
   }
 
@@ -611,7 +629,21 @@ const SIM = (() => {
       e.order = { type: 'ability', id: 'breach', x: h.x, y: h.y, house: h.id }; e.path = null; e.slots = null; e.forceTarget = null;
       const d = doorOf(h, e.x, e.y); setPath(G, e, d.x, d.y); return;
     }
+    if (ab.target === 'vehicle') {
+      const v = snareTarget(G, e, o);
+      if (!v) { event(G, e.owner, 'error', ab.name + ': target an enemy vehicle', o.x, o.y); return; }
+      e.order = { type: 'ability', id: o.id, x: v.x, y: v.y, target: v.id }; e.path = null; e.slots = null; e.forceTarget = null;
+      return;
+    }
     e.order = { type: 'ability', id: o.id, x: o.x, y: o.y }; e.path = null; e.slots = null; e.forceTarget = null;
+  }
+  /* the enemy vehicle a snare is aimed at: the one named, else the nearest within 5 m of the click */
+  function snareTarget(G, e, o) {
+    const ok = v => v && !v.dead && v.type === 'vehicle' && v.owner >= 0 && v.owner !== e.owner;
+    const named = o.target != null ? G.byId.get(o.target) : null; if (ok(named)) return named;
+    let best = null, bd = 25;
+    for (const v of G.ents) if (ok(v)) { const d = U.dist2(v.x, v.y, o.x, o.y); if (d < bd) { bd = d; best = v; } }
+    return best;
   }
   function stepAbility(G, e, dt) {
     if (e.order.id === 'breach') return stepBreach(G, e);
@@ -626,12 +658,23 @@ const SIM = (() => {
       if (e.def.emplaced) { e.crew.heading = Math.atan2(o.y - e.crew.y, o.x - e.crew.x); e.pitHead = null; }
       return;
     }
-    if (d > ab.range - 1) { if (!e.path || !e.path.length) setPath(G, e, o.x, o.y); return; }
+    // a snare follows its vehicle: walk after it, re-planning the path as it drives off
+    let v = null;
+    if (ab.target === 'vehicle') {
+      v = G.byId.get(o.target);
+      if (!v || v.dead || v.owner < 0 || v.owner === e.owner) { e.order = { type: 'idle' }; e.path = null; return; }
+      if (Math.hypot(v.x - o.x, v.y - o.y) > 3) { o.x = v.x; o.y = v.y; e.path = null; }
+    }
+    const reach = d - (v ? v.def.length / 2 : 0);
+    if (reach > ab.range - (o.windT != null ? -2 : 1)) { o.windT = null;   // once winding up, a step of drift doesn't stop it
+      if (!e.path || !e.path.length) setPath(G, e, o.x, o.y); return; }
     e.path = null;
     const thrower = e.models.find(m => m.alive); if (!thrower) return;
     if (!canAfford(G.players[e.owner], ab.cost)) { e.order = { type: 'idle' }; event(G, e.owner, 'error', 'Not enough munitions', e.x, e.y); return; }
+    // wind-up (CoH3: the man readies the charge or the launcher first)
+    if (ab.windup) { if (o.windT == null) { o.windT = G.t + ab.windup; thrower.aim = Math.atan2(o.y - thrower.y, o.x - thrower.x); return; } if (G.t < o.windT) return; }
     pay(G.players[e.owner], ab.cost); e.cooldowns[o.id] = G.t + ab.cooldown;
-    COMBAT.throwGrenade(G, e, thrower, o.x, o.y, ab);
+    if (v) COMBAT.fireSnare(G, e, thrower, v, ab); else COMBAT.throwGrenade(G, e, thrower, o.x, o.y, ab);
     e.order = { type: 'idle' };
   }
 
@@ -1290,6 +1333,74 @@ const SIM = (() => {
     } else sq.reinforceT = 0;
   }
 
+  /* ---------------- mines (CoH3: engineers lay them; hidden from the enemy until a minesweeper finds them) ---------------- */
+  /* where a mine can go: open ground on the map, clear of houses and of other mines */
+  function canMine(G, owner, id, x, y) {
+    const def = D.MINES[id], m = G.map; if (!def) return 'Unknown';
+    if (def.side !== G.players[owner].side) return 'Not this army';
+    if (x < 2 || y < 2 || x > m.w - 2 || y > m.h - 2) return 'Off the map';
+    if (!MAP.walkable(MAP.navGrids(m).inf, m, x, y) || MAP.houseAt(m, x, y, .5)) return 'Ground not clear';
+    if ((G.mines || []).some(q => q.alive && Math.hypot(q.x - x, q.y - y) < 2)) return 'Too close to another mine';
+    return null;
+  }
+  const hasSweeper = sq => sq.type === 'squad' && sq.upgrades && sq.upgrades.has('sweeper');
+  function mineAt(G, x, y, r, slot) {   // a live mine near (x, y) that `slot` can see
+    let best = null, bd = r * r;
+    for (const q of G.mines || []) if (q.alive && (q.owner === slot || q.seen[slot])) { const d = U.dist2(q.x, q.y, x, y); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+  function orderDefuse(G, sq, o) {
+    const mn = (G.mines || [])[o.mine];
+    if (!hasSweeper(sq)) { event(G, sq.owner, 'error', 'Needs the Hazard Removal Package', sq.x, sq.y); return; }
+    if (!mn || !mn.alive || mn.owner === sq.owner || !mn.seen[sq.owner]) return;
+    if (sq.crew && sq.crew.state !== 'packed') return;
+    sq.order = { type: 'defuse', mine: mn.id, t: 0 }; sq.forceTarget = null; sq.slots = null; sq.buildQueue = []; setPath(G, sq, mn.x, mn.y);
+  }
+  function stepDefuse(G, sq, dt) {
+    const mn = G.mines[sq.order.mine];
+    if (!mn || !mn.alive) { sq.order = { type: 'idle' }; sq.building = false; return; }
+    const d = Math.hypot(sq.x - mn.x, sq.y - mn.y);
+    if (d > (sq.building ? 4.5 : 2.5)) { sq.building = false; if (!sq.path || !sq.path.length) setPath(G, sq, mn.x, mn.y); return; }
+    sq.path = null; sq.building = true; sq.buildAt = { x: mn.x, y: mn.y };
+    setWork(sq, { kind: 'ring', x: mn.x, y: mn.y, r: .5 });
+    sq.order.t += dt;
+    if (sq.order.t >= D.SWEEPER.sweeper.defuse) {
+      mn.alive = false; mn.defused = true; sq.order = { type: 'idle' }; sq.building = false;
+      event(G, sq.owner, 'built', D.MINES[mn.defId].name + ' defused', mn.x, mn.y);
+      addXp(G, sq, 20);
+    }
+  }
+  /* sweepers find enemy mines within their detection range; an armed mine goes off under an enemy */
+  function stepMines(G, dt) {
+    const ms = G.mines; if (!ms || !ms.length) return;
+    if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) {
+      const R = D.SWEEPER.sweeper.detect;
+      for (const e of G.ents) if (!e.dead && hasSweeper(e)) {
+        const r = R + (e.vet >= 1 ? 10 : 0);   // Superior Fieldcraft: +10 detection range (CoH3, veterancy)
+        for (const q of ms) if (q.alive && q.owner !== e.owner && !q.seen[e.owner] && U.dist2(q.x, q.y, e.x, e.y) < r * r) { q.seen[e.owner] = true; event(G, e.owner, 'alert', 'Mine detected', q.x, q.y); }
+      }
+    }
+    for (const q of ms) {
+      if (!q.alive || q.built < 1) continue;
+      const def = D.MINES[q.defId];
+      let hit = null;
+      for (const e of G.ents) {
+        if (e.dead || e.owner < 0 || e.owner === q.owner) continue;
+        if (e.type === 'vehicle') { if (U.dist2(e.x, e.y, q.x, q.y) < (e.def.length / 2 + def.trigger) ** 2) { hit = e; break; } }
+        else if (e.type === 'squad' && def.kind === 'ap' && e.garrison == null && !(e.order.type === 'defuse' && e.order.mine === q.id)) {
+          if (Math.abs(e.x - q.x) > 12 || Math.abs(e.y - q.y) > 12) continue;
+          if (e.models.some(m => m.alive && U.dist2(m.x, m.y, q.x, q.y) < def.trigger * def.trigger)) { hit = e; break; }
+        }
+      }
+      if (!hit) continue;
+      q.alive = false; q.firedT = G.t;
+      const src = G.byId.get(q.by) || null;
+      COMBAT.mineBlast(G, q, def, hit, src);
+      G.players[hit.owner].mineHits = (G.players[hit.owner].mineHits || 0) + 1;
+      event(G, hit.owner, 'lost', hit.def.name + ' hit a mine', q.x, q.y);
+    }
+  }
+
   /* ---------------- main step ---------------- */
   function step(G, dt) {
     if (G.over) return;
@@ -1306,6 +1417,7 @@ const SIM = (() => {
         if (e.order.type === 'build') { if (!stepBuild(G, e, dt)) e.order = { type: 'idle' }; }
         else if (e.order.type === 'repair') stepRepair(G, e, dt);
         else if (e.order.type === 'convert') stepConvert(G, e, dt);
+        else if (e.order.type === 'defuse') stepDefuse(G, e, dt);
         else e.building = false;
         if (e.order.type === 'ability') stepAbility(G, e, dt);
         if (e.order.type === 'garrison') stepGarrisonOrder(G, e);
@@ -1321,6 +1433,7 @@ const SIM = (() => {
     }
     COMBAT.step(G, dt);
     stepDrops(G);
+    stepMines(G, dt);
     stepBuildings(G, dt);
     stepBunkers(G, dt);
     stepCapture(G, dt);
@@ -1350,7 +1463,7 @@ const SIM = (() => {
     popRecount(G);
   }
 
-  return { DT, busy, cachePoint, liveCache, manEmplacement, abandonVehicle, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
+  return { DT, busy, canMine, mineAt, hasSweeper, cachePoint, liveCache, manEmplacement, abandonVehicle, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
     vetBonus, addXp, event, kill, crewSlot, crewReady, weaponOf, isPinned, updateTerritory, connected, nearReinforcePoint, popRecount, setPath, enemyOf, setup, teardown };
 })();
 if (typeof module !== 'undefined') module.exports = SIM;

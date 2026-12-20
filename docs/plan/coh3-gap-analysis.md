@@ -33,8 +33,8 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
 ## Tier 2: economy, tools and abilities
 8. ✅ **Territory upgrades: resource caches** (PR #38). See 30.
 9. ⏸ **Battlegroups and command points.** Deferred until you design yours.
-10. ⏳ **More abilities.** Smoke, Breach and the howitzer barrage added. Still missing: anti-tank snares, satchels and demolitions, multiple weapon upgrade slots, the Scouts' Utility Package (flare, rifle grenade), the Stoßtruppen's Ambush Package and Shock Assault.
-11. ⏳ **Mines** (anti-tank, anti-infantry, sweepers). Not started.
+10. ⏳ **More abilities.** Smoke, Breach, the howitzer barrage, snares (Sticky Bomb, Panzerfaust) and the Satchel Charge added (see 32). Still missing: demolition charges, the Pioneers' satchel (a CoH3 battlegroup ability), multiple weapon upgrade slots, the Scouts' Utility Package (flare, rifle grenade), the Stoßtruppen's Ambush Package and Shock Assault.
+11. ✅ **Mines** (anti-tank, anti-personnel, minesweepers). See 32.
 12. ⏳ **Transports** (half-tracks carrying squads). Not started.
 13. ⏳ **Healing sources.** The Medical Bunker heals (PR #38); the US has no healing yet (CoH3's US Medical Station, the HQ's heal).
 14. ✅ **Match end.** HQ destruction stays a win.
@@ -47,7 +47,7 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - `node game/test/positions.js` (in ship.py) checks that a half-dug position can be finished without paying twice.
     - PR #31: defences break apart piece by piece (see 26).
     - PR #38: resource caches, the Concrete Bunker and howitzer emplacements on the same page (see 30).
-    - Not used yet: the limestone outcrop (the map has no rock spots). Other CoH3 engineer builds still missing: Belgian gate, concrete bastion, AT and command bunkers, Pantherturm, mines, AT / AA emplacements.
+    - Not used yet: the limestone outcrop (the map has no rock spots). Other CoH3 engineer builds still missing: Belgian gate, concrete bastion, AT and command bunkers, Pantherturm, demolition charges, AT / AA emplacements.
 14c. ✅ **Unit classes, weapon types, squad-owned weapons: data only** (PR #26, squash-merged 2026-11-20, 23bed13). Own design, not CoH3 (CoH3 works from each unit's own armour and target size). Nothing plays differently yet: these are the hooks for later weapon damage and other mechanics.
     - Infantry `cls` (`DATA.CLASSES.infantry`): **light** = engineers, Pioneers, Scouts, MG / mortar / AT-gun crews, emplacement crews; **medium (line)** = Riflemen, Grenadiers, Bazooka, Panzerschreck; **elite** = Panzergrenadiers, Stoßtruppen, both snipers.
     - Vehicle `cls` (`DATA.CLASSES.vehicle`): **ultra-light** = jeep, motorcycle; **light** = both half-tracks, M8, 222, Chaffee, Stuart, Panzer II; **medium** = Sherman, Panzer IV, StuG, M10; **heavy** = Panther, Tiger, Pershing (PR #38).
@@ -140,6 +140,16 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Fix: engineers dropped a build job after 20 s of walking to it ("cannot reach"), so a cache on a far point never got built. Walking time no longer counts.
     - AI vs AI 16×22 min: US 4 / DE 12, the same as main on the same seeds. In normal AI matches the howitzer and heavy tanks seldom appear (fuel is short, see open questions); with extra fuel both sides build and fire them (about 7 barrages each in 10 minutes).
     - `node game/test/fieldworks.js` (in ship.py): cache placement, income and capture lock, a tank destroying it; bunker garrison and all three conversions; howitzer gating, cost, no auto-fire, barrage, damage to the pit, gun lost with the pit; every new unit fires; Stoßtruppen damage.
+
+32. ✅ **Mines, minesweepers, snares and satchels** (2026-12-20). Numbers from coh3stats.com unless marked stand-in.
+    - Mines (`DATA.MINES`): US M1 Mine 30 mu and M6 Heavy Anti-tank Mine 50 mu (Engineers); German Schu-mine 42 30 mu and Teller Mine 50 mu (Pioneers); 10 s to lay each. Buttons on the builders' main card (slots 5 and 6, Shift lays several), not the Construct page: the German Construct page is full. Anti-personnel mines go off under enemy infantry or vehicles (100 damage in 3.5 m, suppression; engine damage to a vehicle). Anti-tank mines only under enemy vehicles (200 damage and engine damage; a damaged engine is wrecked, so the vehicle is immobilised). Friendly units never set them off. Damage, blast and trigger distance are stand-ins: CoH3 doesn't publish them.
+    - Hidden from the enemy until found. Our own are drawn with a dashed ring; a found enemy mine has a red ring and "!". Mines are game-drawn markers for now, not artkit models.
+    - Hazard Removal Package (both builders, 30 mu, 10 s, CoH3): finds enemy mines within 35 m (+10 m at veterancy 1, CoH3's Superior Fieldcraft), adds Defuse Mine (right-click a found mine; 4 s, stand-in) and +4 repair a second. Fitted near a base building like other upgrades.
+    - Snares (CoH3): Riflemen's Sticky Bomb (25 mu, 15 m) and Grenadiers' Panzerfaust (30 mu, 18 m), 30 s recharge: click an enemy vehicle; 120 damage that always penetrates (+40 at veterancy 2), Crew Shock, and Engine Damage on a vehicle at half health or less. The squad walks into range and winds up first. A vehicle that drives more than 2.5 m clear of where the charge lands is missed (stand-in). CoH3 gates the Sticky Bomb behind the Grenade Package; here it comes with the squad, like the frag grenade.
+    - Satchel Charge (US Engineers, CoH3): 45 mu, 10 m, 30 s, 1 s wind-up, 3 s fuse, 600 damage, halved by heavy cover, full damage to vehicles in the blast. Blast radius 4 m is a stand-in. Pioneers don't get one (in CoH3 it needs a battlegroup).
+    - AI (stand-ins): from minute 2.5, a free builder with 15 munitions to spare lays a mine every 25 s or so on the enemy's way into the held point nearest the front, 7-22 m out, at the most squeezed stretch; anti-tank once it has seen enemy armour (or after minute 8), else anti-personnel; 4 standing at most. A builder fits the sweeper once one of ours hits a mine (or after minute 7), and sweepers defuse found mines within 30 m when no enemy is in sight within 25 m. Squads with a snare throw it at the nearest enemy vehicle within its range + 6 m; engineers satchel a set-up team weapon, a garrison, a stopped vehicle or an enemy field work within 16 m.
+    - Not done: vehicles and squads don't path round mines they know of; blasts don't set mines off.
+    - `node game/test/mines.js` (in ship.py) checks laying, hiding, triggering, sweeping, both snares and the satchel, and that the AI uses them. AI vs AI 3 × 16 min: about 13 mines laid, 4 hits, 16 snares. `balance.js` 8 × 20 min: US 4 / DE 4 (was 5 / 3 on main).
 
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
