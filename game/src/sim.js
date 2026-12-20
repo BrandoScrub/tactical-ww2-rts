@@ -324,7 +324,10 @@ const SIM = (() => {
   }
   function setPath(G, e, x, y) {
     const veh = e.type === 'vehicle';
-    e.path = MAP.findPath(G.map, e.x, e.y, x, y, veh); e.pathVer = G.map.version; e.trail = [];
+    // an AI side's infantry walk round the danger it can see (AI.threatLayer, rebuilt each second; not the player's: CoH3
+    // squads go where they are sent)
+    const T = !veh && e.type === 'squad' && G.threat && G.threat[e.owner];
+    e.path = MAP.findPath(G.map, e.x, e.y, x, y, veh, T && G.t - T.t < 3 ? T : null); e.pathVer = G.map.version; e.trail = [];
   }
   function hqOf(G, owner) { return G.ents.find(b => b.type === 'building' && b.owner === owner && b.def.retreat && !b.dead); }
 
@@ -1005,7 +1008,7 @@ const SIM = (() => {
     }
   }
   const dropById = (G, id) => (G.drops || []).find(d => d.id === id);
-  function canPickUp(sq) { return sq.type === 'squad' && !sq.def.crewWeapon && sq.def.models.length > 1 && !sq.retreating; }
+  function canPickUp(sq) { return sq.type === 'squad' && D.classRules(sq).pickUp !== false && sq.def.models.length > 1 && !sq.retreating; }   // class rule: team-weapon crews can't
   function orderPickup(G, sq, d) {
     if (!d || !canPickUp(sq)) return;
     if (d.kind === 'weapon' && (sq.picked || 0) >= DROPS.perSquad) { event(G, sq.owner, 'error', 'This squad already carries two picked-up weapons', sq.x, sq.y); return; }
@@ -1330,9 +1333,12 @@ const SIM = (() => {
       if (d < 1.5 || (d < v.speed * dt * 2)) { v.path.shift(); if (!v.path.length) vehicleArrive(G, v); }
     } else {
       v.speed = U.approach(v.speed, 0, accel * 2 * dt);
-      // told to face a way (right-drag): turn there once stopped, unless the gun is busy aiming the hull
+      // told to face a way (right-drag, or the AI angling its front plate): turn there once stopped. Only a gun fixed in
+      // the hull (StuG, Marder, Brummbär) gives way while it aims; a turret keeps firing while the hull turns, so a tank
+      // that arrived tail-first under fire still swings its front round (it never did: it fired, so it never turned)
       if (v.faceTo != null && v.speed < .3) {
-        if (v.order.type === 'attack' || G.t - v.lastFire < 3) v.faceTo = null;
+        const hullGun = v.weapons.length && !D.W[v.weapons[0].id].turret;
+        if (hullGun && (v.order.type === 'attack' || G.t - v.lastFire < 3)) v.faceTo = null;
         else { v.heading = U.turnTo(v.heading, v.faceTo, rot * dt); if (Math.abs(U.angNorm(v.faceTo - v.heading)) < .02) v.faceTo = null; }
       }
     }
@@ -1367,7 +1373,7 @@ const SIM = (() => {
   function crush(G, v) {
     for (const c of MAP.coversNear(G.map, v.x, v.y)) {
       if (!c.alive) continue;
-      const can = c.kind === 'wire' || (!v.def.soft && (c.kind === 'sandbags' || c.kind === 'hedge')) || (v.def.dozer && (c.kind === 'tanktrap' || c.kind === 'wall'));
+      const can = (v.def.soft ? ['wire'] : D.classRules(v).crush || ['wire']).includes(c.kind) || (v.def.dozer && (c.kind === 'tanktrap' || c.kind === 'wall'));   // class rule (DATA.CLASSES.vehicle)
       if (!can) continue;
       // a dozer blade reaches ahead of the tank, so it breaks tank traps it can't drive over
       const reach = v.def.dozer ? v.def.length * .5 + 1.6 : v.def.width * .5 + .3;

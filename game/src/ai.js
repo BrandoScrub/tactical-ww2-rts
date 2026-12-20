@@ -4,7 +4,7 @@
    and points anti-tank units at enemy vehicles. */
 const AI = (() => {
   const D = DATA;
-  /* unit wishes by phase: [unit, weight]; tech follows FACTIONS[side].buildings */
+  /* unit wishes by phase: [unit, weight]; tech follows TECH below */
   const PLAN = {
     de: { early: [['de_grenadiers', 3], ['de_hmg', 2.2], ['de_mortar', 1.2], ['de_pioneers', .4], ['de_bike', .2], ['de_kettenkrad', .3]], mid: [['de_grenadiers', 2], ['de_hmg', 1.2], ['de_mortar', 1.2], ['de_schreck', 1.5], ['de_221', 1.2], ['de_222', 1.2], ['de_pz2', 1.2], ['de_marder', 1.2], ['de_flak30', .6], ['de_wirbelwind', 1], ['de_nebel', .7], ['de_panzergrenadiers', 2], ['de_at_gun', 1.2], ['de_stug', 2], ['de_251', 1], ['de_sniper', .5]], late: [['de_pz4', 3], ['de_brummbaer', 1], ['de_wirbelwind', .8], ['de_panther', 2], ['de_tiger', .8], ['de_stoss', 1.5], ['de_stug', 2], ['de_panzergrenadiers', 1.5], ['de_grenadiers', 1.5], ['de_at_gun', 1], ['de_pz2', 1]] },
     us: { early: [['us_riflemen', 3], ['us_hmg', 2], ['us_mortar', 1.2], ['us_engineers', .4], ['us_jeep', .6], ['us_scouts', .5]], mid: [['us_riflemen', 2], ['us_hmg', 2], ['us_mortar', 1.2], ['us_bazooka', 1.5], ['us_m8', 2], ['us_at_gun', 1.2], ['us_halftrack', 1], ['us_sniper', .5], ['us_chaffee', 1.5], ['us_stuart', 1.2]], late: [['us_sherman', 3], ['us_hellcat', 1.5], ['us_dozer', 1], ['us_m10', 1.2], ['us_pershing', 1.2], ['us_riflemen', 2], ['us_at_gun', 1], ['us_bazooka', 1]] },
@@ -12,9 +12,30 @@ const AI = (() => {
   /* a house or field work a squad can go into: not a cache, a gun pit or a converted bunker */
   const holdable = h => !h.noGarrison && !h.role;
   const CAP = { de_brummbaer: 1, de_wirbelwind: 1, de_nebel: 1, de_flak30: 1, de_kettenkrad: 1, us_dozer: 1, de_tiger: 1, us_pershing: 1, de_stoss: 2, us_scouts: 1, de_bike: 1, us_jeep: 1, de_mortar: 2, us_mortar: 2, de_hmg: 2, us_hmg: 2, de_sniper: 1, us_sniper: 1, de_251: 1, us_halftrack: 1 };
-  /* fighting vehicles (fuel cost, not a transport) wanted before teching to tier 3 and 4: without this the AI saved its
-     fuel for the next building for the whole game and never fielded a vehicle */
-  const VEH_BEFORE_TECH = [0, 0, 1, 2];
+  /* Tech order and when each step is taken: once `army` squads are out or after `t` seconds, and (until `vehUntil` s) once
+     `veh` fighting vehicles are out. Like a CoH3 player, the German AI picks one tier-2 Kompanie for the match (either
+     unlocks the Panzer Kompanie) and adds the other only late; one vehicle, not two, before the top building. (Before:
+     the German AI built both, then wanted two vehicles before the Panzer Kompanie, and the fuel never added up to a tank
+     in 20 minutes.) The vehicle wanted before the top building is why the AI fields any at all: without it, it saved
+     its fuel for the next building the whole game. standIn: the gate numbers. */
+  const TECH = {
+    us: () => [
+      { b: 'us_barracks', army: 0, t: 0 },
+      { b: 'us_wsc', army: 4, t: 220 },
+      { b: 'us_motorpool', army: 6, t: 330 },
+      { b: 'us_depot', army: 8, t: 480, veh: 1, vehUntil: 840 },
+    ],
+    de: (S, G) => {
+      const first = S.branch || (S.branch = G.rng() < .5 ? 'de_luftwaffe' : 'de_pzgren'), other = first === 'de_luftwaffe' ? 'de_pzgren' : 'de_luftwaffe';
+      return [
+        { b: 'de_infanterie', army: 0, t: 0 },
+        { b: first, army: 4, t: 220 },
+        { b: 'de_panzer', army: 8, t: 480, veh: 1, vehUntil: 840 },
+        { b: other, army: 12, t: 1080, veh: 2, vehUntil: 1200 },
+      ];
+    },
+  };
+  const TOP = { us: 'us_depot', de: 'de_panzer' };
   const isFightingVehicle = def => def && def.armor && (def.cost.fu || 0) > 0 && !def.reinforces;
   /* what can hurt armour: anti-tank guns and rockets, and cannon that go through a light tank's front */
   const isAntiTank = def => !!def && (def.weapons || []).some(x => D.W[x] && (D.W[x].kind === 'at' || (D.W[x].kind === 'cannon' && D.W[x].pen[0] > 150)));
@@ -22,8 +43,10 @@ const AI = (() => {
   const ARMOUR_MEMORY = 150;
   function step(G, slot) {
     const S = (G.ai || (G.ai = {}))[slot] || (G.ai[slot] = {}), me = G.players[slot];
+    dodge(G, slot);
     if ((S.t || 0) > G.t) return;
     S.t = G.t + 1;
+    threatLayer(G, slot);
     const mine = G.ents.filter(e => !e.dead && e.owner === slot);
     spend(G, me, mine, S);
     fortify(G, me, mine, S);
@@ -104,19 +127,40 @@ const AI = (() => {
      money the army and the tech don't need: a cache on a resource point well behind the front; for the Germans a Concrete
      Bunker by a held point, turned into an MG 42 bunker when munitions allow; once the tier-3 building stands, one
      howitzer emplacement behind the HQ facing the enemy. All stand-ins for how players use them. */
-  const WORKS = { cacheFrom: 300, cacheMax: 2, cacheSpare: 90, howFrom: 480, howFuSpare: 40, bunkerFrom: 240, bunkerSpare: 120, mgMu: 100 };
+  const WORKS = { cacheFrom: 300, cacheMax: 2, cacheSpare: 90, howFrom: 480, howFuSpare: 40, bunkerFrom: 240, bunkerSpare: 120, mgMu: 100, saveFor: 60, restFor: 90 };
+  /* the next field work due and its price, kept back from unit buying for WORKS.saveFor seconds at most, then not again
+     for WORKS.restFor (2026-12-20: with the spare fieldWorks asked for on top, unit buying spent the manpower first and
+     no bunker, cache or howitzer was built in 22 AI matches) */
+  function worksDue(G, me, mine, S) {
+    if (!mine.some(e => e.type === 'squad' && e.def.builder && !e.retreating)) return null;
+    const side = me.side, works = G.map.houses.filter(h => h.pit && !h.dead && h.owner === me.slot);
+    let want = null;
+    const hd = D.DEFENCES[side + '_howitzer_pit'];
+    if (hd && G.t > WORKS.howFrom && me.built.has(hd.req) && !works.some(h => h.defId === side + '_howitzer_pit')) want = { id: 'how', mp: hd.cost.mp, fu: hd.cost.fu };
+    const bd = D.DEFENCES[side + '_bunker'];
+    if (!want && bd && G.t > WORKS.bunkerFrom && !works.some(h => h.bunker)) want = { id: 'bunker', mp: bd.cost.mp, fu: 0 };
+    const cd = D.DEFENCES[side + '_cache'];
+    if (!want && cd && G.t > WORKS.cacheFrom && works.filter(h => h.cache).length < WORKS.cacheMax) want = { id: 'cache', mp: cd.cost.mp, fu: 0 };
+    if (!want) { S.works = null; return null; }
+    const W = S.works && S.works.id === want.id ? S.works : (S.works = { id: want.id, from: G.t });
+    W.saving = (G.t - W.from) % (WORKS.saveFor + WORKS.restFor) < WORKS.saveFor;
+    // while saving, fieldWorks starts it at its bare price (no spare on top); unit buying may dip to 80% of a reserve,
+    // so a quarter more is kept
+    return W.saving ? { mp: want.mp * 1.25, fu: want.fu * 1.25 } : null;
+  }
   function fieldWorks(G, me, mine, S) {
     const side = me.side, hq = SIM.hqOf(G, me.slot), foe = SIM.hqOf(G, 1 - me.slot); if (!hq || !foe) return false;
     const free = mine.filter(e => e.type === 'squad' && e.def.builder && !e.retreating && e.order.type === 'idle' && !e.buildQueue.length && !e.fortQueue && G.t - e.lastHit > 6);
     const near = (b, x, y) => free.slice().sort((a, c) => U.dist2(a.x, a.y, x, y) - U.dist2(c.x, c.y, x, y))[0];
     if (!free.length) return false;
+    const saved = id => S.works && S.works.saving && S.works.id === id;   // its price was kept for it: no spare needed
     const works = G.map.houses.filter(h => h.pit && !h.dead && h.owner === me.slot);
     // a bunker of ours not yet converted: an MG 42 in it with munitions to spare
     const bk = works.find(h => h.bunker && h.built >= 1 && !h.role && !h.converting && h.occ == null);
     if (bk && me.res.mu >= WORKS.mgMu) { SIM.issue(G, [near(null, bk.x, bk.y).id], { type: 'convert', house: bk.id, role: 'mg' }); return true; }
     // one howitzer emplacement once its building stands
     const howId = side + '_howitzer_pit', hd = D.DEFENCES[howId];
-    if (hd && G.t > WORKS.howFrom && me.built.has(hd.req) && !works.some(h => h.defId === howId) && me.res.mp >= hd.cost.mp + 60 && me.res.fu >= hd.cost.fu + WORKS.howFuSpare) {
+    if (hd && G.t > WORKS.howFrom && me.built.has(hd.req) && !works.some(h => h.defId === howId) && me.res.mp >= hd.cost.mp + (saved('how') ? 0 : 60) && me.res.fu >= hd.cost.fu + (saved('how') ? 0 : WORKS.howFuSpare)) {
       const away = Math.atan2(foe.y - hq.y, foe.x - hq.x);
       for (const r of [22, 28, 34, 18]) for (const off of [0, .5, -.5, 1, -1]) {
         const x = hq.x + Math.cos(away + off) * r, y = hq.y + Math.sin(away + off) * r;
@@ -127,14 +171,14 @@ const AI = (() => {
     }
     // a cache on a resource point well behind the front
     const cId = side + '_cache', cd = D.DEFENCES[cId];
-    if (cd && G.t > WORKS.cacheFrom && works.filter(h => h.cache).length < WORKS.cacheMax && me.res.mp >= cd.cost.mp + WORKS.cacheSpare) {
+    if (cd && G.t > WORKS.cacheFrom && works.filter(h => h.cache).length < WORKS.cacheMax && me.res.mp >= cd.cost.mp + (saved('cache') ? 0 : WORKS.cacheSpare)) {
       const p = G.map.points.filter(p => p.owner === me.slot && p.type !== 'victory' && !SIM.liveCache(G, p) && G.map.sectors[p.sector].supplied && Math.hypot(p.x - hq.x, p.y - hq.y) < Math.hypot(p.x - foe.x, p.y - foe.y) * .9 && !SIM.canPit(G, me.slot, cId, p.x, p.y))
         .sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - (a.type !== 'standard' ? 40 : 0) - Math.hypot(b.x - hq.x, b.y - hq.y) + (b.type !== 'standard' ? 40 : 0))[0];   // resource points first
       if (p) { SIM.issue(G, [near(null, p.x, p.y).id], { type: 'build', what: cId, x: p.x, y: p.y }); return true; }
     }
     // the Germans: one Concrete Bunker by the held point nearest the enemy that is still close to home
     const bId = side + '_bunker', bd = D.DEFENCES[bId];
-    if (bd && G.t > WORKS.bunkerFrom && !works.some(h => h.bunker) && me.res.mp >= bd.cost.mp + WORKS.bunkerSpare) {
+    if (bd && G.t > WORKS.bunkerFrom && !works.some(h => h.bunker) && me.res.mp >= bd.cost.mp + (saved('bunker') ? 0 : WORKS.bunkerSpare)) {
       const held = G.map.points.filter(p => p.owner === me.slot && Math.hypot(p.x - hq.x, p.y - hq.y) < 95).sort((a, c) => Math.hypot(a.x - foe.x, a.y - foe.y) - Math.hypot(c.x - foe.x, c.y - foe.y));
       const gun = D.W.mg42bunker, R = gun.rng[2] * .9, arcHalf = gun.arc / 2 * Math.PI / 180;
       for (const p of held.slice(0, 2)) {
@@ -191,14 +235,13 @@ const AI = (() => {
     const buildings = mine.filter(e => e.type === 'building');
     // tech: next building in order, once a few squads are out
     const army = mine.filter(e => e.type !== 'building' && !(e.def && e.def.builder)).length;
-    const tech = me.F.buildings, owned = new Set(buildings.map(b => b.defId));
-    const next = tech.find(b => !owned.has(b) && !SIM.buildReqMissing(G, me.slot, b));
-    const ti = next ? tech.indexOf(next) : -1;
+    const owned = new Set(buildings.map(b => b.defId));
+    const step = TECH[me.side](S, G).find(s => !owned.has(s.b) && !SIM.buildReqMissing(G, me.slot, s.b)), next = step && step.b;
     // fighting vehicles out or on order, and the ones the finished buildings can make
     const queuedUnits = buildings.flatMap(b => b.queue.map(q => q.unit));
     const vehicles = mine.filter(e => e.type === 'vehicle' && isFightingVehicle(e.def)).length + queuedUnits.filter(u => isFightingVehicle(SIM.unitDef(u))).length;
     const vehOpts = PLAN[me.side].mid.concat(PLAN[me.side].late).map(([u]) => u).filter((u, i, a) => a.indexOf(u) === i && isFightingVehicle(SIM.unitDef(u)) && buildings.some(b => b.built >= 1 && b.def.produce.includes(u)));
-    const vehShort = vehOpts.length > 0 && ti >= 0 && vehicles < VEH_BEFORE_TECH[ti] && G.t < [0, 0, 600, 840][ti];
+    const vehShort = vehOpts.length > 0 && !!step && vehicles < (step.veh || 0) && G.t < (step.vehUntil || 0);
     // enemy armour: what is in sight now, remembered for a while
     const armourNow = G.ents.filter(e => !e.dead && e.owner !== me.slot && e.owner >= 0 && e.type === 'vehicle' && e.def.armor && FOG.visible(G, me.slot, e)).length;
     if (armourNow >= (S.armour || 0) || G.t - (S.armourT || 0) > ARMOUR_MEMORY) { S.armour = armourNow; S.armourT = G.t; }
@@ -218,8 +261,9 @@ const AI = (() => {
     }
     // the next building's fuel is minutes away and there is no vehicle out: a vehicle now is worth more than a tank later
     const techFuel = next ? (D.BUILDINGS[next].cost.fu || 0) - me.res.fu : 0;
-    const techFar = vehOpts.length > 0 && vehicles < 1 && techFuel / (Math.max(1, me.income ? me.income.fu : 6) / 60) > 180;
-    const wantTech = next && !vehShort && !techFar && !counter && (army >= [0, 4, 6, 8][ti] || G.t > [0, 220, 330, 480][ti]);
+    if (vehicles > 0) S.hadVeh = true;
+    const techFar = vehOpts.length > 0 && vehicles < 1 && !S.hadVeh && techFuel / (Math.max(1, me.income ? me.income.fu : 6) / 60) > 180;
+    const wantTech = next && !vehShort && !techFar && !counter && (army >= step.army || G.t > step.t);
     // base buildings are ordered from the HQ and raise themselves
     const hqB = SIM.hqOf(G, me.slot);
     if (wantTech && hqB && SIM.canAfford(me, D.BUILDINGS[next].cost) && !buildings.some(b => b.built < 1)) {
@@ -242,13 +286,13 @@ const AI = (() => {
     // saving for a vehicle instead: pick one the buildings can make and keep its fuel (and its manpower once the fuel is
     // nearly there), so infantry spending doesn't eat it
     let saveFor = null;
-    if (!wantTech && vehOpts.length && (vehShort || vehicles < 1 + (G.t > 600 ? 2 : 0) + (owned.has(tech[3]) ? 1 : 0))) {
+    if (!wantTech && vehOpts.length && (vehShort || vehicles < 1 + (G.t > 600 ? 2 : 0) + (owned.has(TOP[me.side]) ? 1 : 0))) {
       if (!S.saveFor || !vehOpts.includes(S.saveFor)) S.saveFor = vehOpts[Math.floor(G.rng() * vehOpts.length)];
       saveFor = S.saveFor;
       const c = SIM.unitDef(saveFor).cost, fuShort = (c.fu || 0) - me.res.fu, fuRate = Math.max(1, me.income ? me.income.fu : 6) / 60;
       reserve = { mp: fuShort > 0 && fuShort / fuRate > 30 ? 0 : (c.mp || 0), fu: c.fu || 0 };
     } else S.saveFor = null;
-    const phase = G.t < 240 ? 'early' : (owned.has(tech[3]) ? 'late' : 'mid');
+    const phase = G.t < 240 ? 'early' : (owned.has(TOP[me.side]) ? 'late' : 'mid');
     // the first half-track (a transport, reinforce and heal point) may take fuel kept for tech: without this the
     // reserve always held the fuel and no AI ever built one (0 in 8 matches)
     const firstRide = (def, u) => !!def.transport && G.t > RIDE_FROM && !mine.some(e => e.defId === u) && !buildings.some(b => b.queue.some(q => q.unit === u));
@@ -257,9 +301,13 @@ const AI = (() => {
     if (counter) { const c = SIM.unitDef(counter).cost; reserve = { mp: c.mp || 0, fu: Math.max(c.fu || 0, saveFor ? reserve.fu || 0 : 0) }; }
     // healing: the US orders a Medical Station beside the HQ, the Germans the HQ's Medical Station upgrade, once the
     // first building stands (CoH3 players get one early: nothing else heals). Not yet affordable: units wait for it,
-    // unless tech or an anti-tank unit is being saved for
+    // unless tech or an anti-tank unit is being saved for (until MED.late: on the 260 m map the Germans were always
+    // saving for something and went without healing in half the matches)
     const med = medical(G, me, mine, S, buildings, owned, reserve);
-    if (med && !wantTech && !counter) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
+    if (med && (!wantTech && !counter || G.t > MED.late)) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
+    // field works (howitzer, bunker, cache): keep the next one's price for a while when it is due (see worksDue)
+    const wk = !wantTech && !counter ? worksDue(G, me, mine, S) : null;
+    if (wk) reserve = { mp: Math.max(reserve.mp || 0, wk.mp || 0), fu: Math.max(reserve.fu || 0, wk.fu || 0) };
     for (const b of buildings) {
       if (b.built < 1 || b.queue.length >= 1) continue;
       // one anti-tank unit is out and the vehicle being saved for can be paid for now: the vehicle goes first, so a
@@ -311,7 +359,7 @@ const AI = (() => {
       if (up) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
     }
   }
-  const MED = { from: 150, convertMu: 160 };
+  const MED = { from: 150, late: 420, convertMu: 160 };   // late: past this, healing goes ahead of tech and anti-tank saving
   const RIDE_FROM = 300;
   /* returns the cost still being waited for, if any */
   function medical(G, me, mine, S, buildings, owned, reserve) {
@@ -322,7 +370,7 @@ const AI = (() => {
     }
     if (G.t < MED.from || !owned.has(me.F.buildings[0])) return null;
     const hqB = SIM.hqOf(G, me.slot); if (!hqB) return null;
-    const spare = c => me.res.mp - (c.mp || 0) >= (reserve.mp || 0) * .8 && me.res.fu - (c.fu || 0) >= (reserve.fu || 0) * .8;
+    const spare = c => G.t > MED.late || me.res.mp - (c.mp || 0) >= (reserve.mp || 0) * .8 && me.res.fu - (c.fu || 0) >= (reserve.fu || 0) * .8;
     let wait = null;
     for (const id of me.F.support || []) {
       const def = D.BUILDINGS[id];
@@ -606,6 +654,27 @@ const AI = (() => {
     const x = hq.x + ax / L * (hq.w * .5 + 6) + px * (10 + k * FIX.spotSpace), y = hq.y + ay / L * (hq.d * .5 + 6) + py * (10 + k * FIX.spotSpace);
     return MAP.nearestOpen(MAP.navGrids(G.map).veh, G.map, x, y, MAP.mainRegion(G.map, true));
   }
+  /* Front plate to the danger (CoH3: good players angle the front armour at the AT gun or tank; front 55 degrees each
+     side here, see COMBAT.facingArmor). A stopped AI medium or heavy tank with a turret turns its hull toward the most
+     dangerous thing that can go through it and sees it; the turret keeps firing meanwhile. Guns fixed in the hull already
+     turn to their target. Measured before this (8 skirmishes each): a stopped Sherman had its rear to the main threat
+     69% of the time, the dozer 82%. */
+  // cls: light vehicles keep to speed, their front plate stops little (100 skirmishes each: angling and backing up cost
+  // the Chaffee 31 -> 39 losses, the Stuart 39 -> 43)
+  const ANGLE = { off: .35, pad: 10, cls: ['medium', 'heavy'] };
+  function angleArmour(G, e, visibleEnemies) {
+    if (!ANGLE.cls.includes(e.def.cls) || e.owner < 0 || (e.path && e.path.length) || e.speed > .3 || (e.crit && e.crit.engine === 2) || e.order.type === 'reverse') return;
+    const main = e.weapons.length ? D.W[e.weapons[0].id] : null;
+    if (main && !main.turret) return;
+    let best = null, bs = 0;
+    for (const z of dangerZones(G, e, visibleEnemies)) {
+      const d = Math.hypot(z.x - e.x, z.y - e.y); if (d > z.R + ANGLE.pad || !MAP.los(G.map, z.x, z.y, e.x, e.y)) continue;
+      const s = COMBAT.unitDps(z.src, e, Math.min(d, z.R)) + 1 / (1 + d); if (s > bs) { bs = s; best = z; }
+    }
+    if (!best) return;
+    const want = Math.atan2(best.y - e.y, best.x - e.x);
+    if (Math.abs(U.angNorm(want - e.heading)) > ANGLE.off) e.faceTo = want;
+  }
   function vehicleFix(G, me, e, visibleEnemies) {
     const crit = e.crit && (e.crit.engine || e.crit.gun);
     if (!e.fixing && (e.hp < e.maxHp * FIX.low || (crit && e.hp < e.maxHp * FIX.crit))) { e.fixing = true; e.backT = 0; }
@@ -637,7 +706,126 @@ const AI = (() => {
      (spots round the target at the chosen range, both ways), and if every way closer is covered it holds and calls for
      help: smoke from a squad in throwing range, mortar smoke or shells on the gun, and a vehicle that can kill it.
      Stand-in numbers (no CoH3 source): re-checked every 3 s; a move needs a gain of 1.2 on the 10-point scale. */
-  const RANGE = { every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
+  /* Infantry movement (2026-12-20, from AI-vs-AI observation, docs/plan/infantry-ai.md). Stand-ins, no CoH3 source:
+     commit: once sent to a fighting or cover spot, a squad gets there and stays this long before the range and cover
+       rules may move it again (they used to undo each other: 2-4 about-turns a minute);
+     shot*: under fire (hit in the last 3 s), cover counts for more, and a squad already at or inside its best range pays
+       more for every metre walked, so it takes the cover beside it instead of walking across open ground;
+     spread / spreadCost: a spot this close to another of our squads (or where one is heading) scores less: two squads
+       on one spot share every grenade and shell;
+     goalStick: a squad keeps the point it is walking to unless another scores this much better;
+     laneCost: a point whose straight way in crosses a set-up enemy machine gun's lane scores this much less;
+     armourR / armourBack: a squad that cannot hurt a tank (no anti-tank weapon) gets out of its reach: from this close
+       it falls back to this far, to cover if there is some. */
+  const MOVE = { commit: 5, shotCover: { heavy: 5, light: 2.5 }, shotTravel: .12, spread: 7, spreadCost: 2, goalStick: 15, laneCost: 60, armourR: 22, armourBack: 32, armourEvery: 6, builderCover: 12 };
+  const shotAt = (G, e) => G.t - (e.lastHit || -99) < 3;
+  /* where our other squads are, or are heading: (x, y) pairs */
+  function squadSpots(G, e, units) {
+    const out = [];
+    for (const o of units) if (o !== e && o.type === 'squad' && !o.retreating) { out.push([o.x, o.y]); if (o.order && o.order.x != null) out.push([o.order.x, o.order.y]); }
+    return out;
+  }
+  const crowded = (spots, x, y) => spots.some(([sx, sy]) => U.dist2(sx, sy, x, y) < MOVE.spread * MOVE.spread);
+  /* Snipers (2026-12-20, docs/plan/infantry-ai.md): they walked 60-67% of their life, spent most of their time under
+     fire walking, and retreated at the first hit (the "a third of its men" rule rounds to one man). CoH3 snipers sit
+     still in cover, camouflaged, at 40 m and more, and move after they are shot at. Stand-ins:
+     hold: an enemy in sight within this reach and a sight line: stay and shoot;
+     moveOn: shot at: move this far to cover away from the shooter, and hold that for `commit` s;
+     back / coverR: watch a point from cover this far behind it (toward home);
+     retreatHp: a one-man squad retreats below this share of its health. */
+  const SNIPE = { hold: 50, moveOn: 14, commit: 8, back: 26, coverR: 10, retreatHp: .5 };
+  const isSniper = e => e.type === 'squad' && e.maxModels === 1 && e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'sniper');
+  function sniper(G, me, e, vis, units) {
+    if ((e.commitT || 0) > G.t) return true;
+    const m = e.models.find(q => q.alive); if (!m) return false;
+    if (shotAt(G, e)) {
+      // shot at: slip away to other cover, sideways and back from the nearest enemy
+      let foe = null, fd = 1e9; for (const o of vis) { const d = U.dist2(o.x, o.y, e.x, e.y); if (d < fd) { fd = d; foe = o; } }
+      if (foe) {
+        const face = Math.atan2(foe.y - e.y, foe.x - e.x), back = face + Math.PI;
+        let best = null, bs = 1e9;
+        for (const c of coverSpots(G, e.x + Math.cos(back) * 6, e.y + Math.sin(back) * 6, face, SNIPE.moveOn, e.x, e.y)) {
+          const d = Math.hypot(c.x - e.x, c.y - e.y), df = Math.hypot(c.x - foe.x, c.y - foe.y);
+          if (d < 5 || df > SNIPE.hold) continue;
+          const sc = c.score - Math.min(df, 45) * .2; if (sc < bs) { bs = sc; best = c; }
+        }
+        const q = best || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, U.clamp(e.x + Math.cos(back) * SNIPE.moveOn, 3, G.map.w - 3), U.clamp(e.y + Math.sin(back) * SNIPE.moveOn, 3, G.map.h - 3));
+        SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face }); e.commitT = G.t + SNIPE.commit; return true;
+      }
+    }
+    // something to shoot from here: stay still (in cover it turns invisible, see camoInCover)
+    if (vis.some(o => o.type === 'squad' && U.dist2(o.x, o.y, m.x, m.y) < SNIPE.hold * SNIPE.hold && MAP.los(G.map, m.x, m.y, o.x, o.y))) return true;
+    return false;
+  }
+
+  /* Danger-aware paths (2026-12-20, docs/plan/infantry-ai.md): the infantry's paths were the shortest way on the 1 m
+     grid, through machine-gun lanes and open ground in front of the enemy. Each second an AI side marks, on a THREAT.res m
+     grid, the ground its visible enemies can shoot (a sight line from them): a set-up MG's arc and reach cost THREAT.mg a
+     metre, other squads' reach (up to THREAT.reach m) THREAT.squad, vehicles that shoot infantry THREAT.vehicle; at most
+     THREAT.cap a cell. MAP.findPath adds it to the cost of every metre walked, so a squad goes round when the way round
+     isn't much longer and keeps behind houses and crests. AI infantry only (SIM.setPath). Stand-ins. */
+  const THREAT = { res: 2, mg: 4, squad: 1, vehicle: 1.5, reach: 35, cap: 8, pad: 3 };
+  function threatLayer(G, slot) {
+    const R = THREAT.res, w = Math.ceil(G.map.w / R), h = Math.ceil(G.map.h / R);
+    const T = (G.threat || (G.threat = {}))[slot] || (G.threat[slot] = { c: new Float32Array(w * h), res: R, w, t: 0 });
+    T.c.fill(0); T.t = G.t;
+    for (const o of G.ents) {
+      if (o.dead || o.owner !== 1 - slot || o.type === 'building' || !FOG.visible(G, slot, o)) continue;
+      let x0 = o.x, y0 = o.y, reach, wt, face = 0, half = Math.PI;
+      if (o.type === 'squad') {
+        if (o.retreating || o.garrison != null && G.map.houses[o.garrison] && G.map.houses[o.garrison].pit && !o.models.some(m => m.alive)) continue;
+        if (COMBAT.isMg(o)) { const cw = SIM.weaponOf(o); x0 = o.crew.x; y0 = o.crew.y; reach = cw.rng[2] + THREAT.pad; wt = THREAT.mg; if (o.garrison == null && cw.arc) { face = o.crew.heading; half = cw.arc / 2 * Math.PI / 180 + .17; } }
+        else { reach = Math.min(THREAT.reach, COMBAT.maxRangeOf(o)); wt = THREAT.squad; if (o.crew && SIM.weaponOf(o) && SIM.weaponOf(o).kind === 'indirect') reach = Math.min(reach, 20); }
+      } else if (o.type === 'vehicle') {
+        if (!o.def.weapons.some(k => D.W[k] && D.W[k].kind !== 'at')) continue;
+        reach = Math.min(THREAT.reach, COMBAT.maxRangeOf(o)); wt = THREAT.vehicle;
+      } else continue;
+      const cx0 = Math.max(0, ((x0 - reach) / R) | 0), cx1 = Math.min(w - 1, ((x0 + reach) / R) | 0), cy0 = Math.max(0, ((y0 - reach) / R) | 0), cy1 = Math.min(h - 1, ((y0 + reach) / R) | 0);
+      for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+        const px = (cx + .5) * R, py = (cy + .5) * R, dx = px - x0, dy = py - y0, d2 = dx * dx + dy * dy;
+        if (d2 > reach * reach) continue;
+        if (half < Math.PI && d2 > 4 && Math.abs(U.angNorm(Math.atan2(dy, dx) - face)) > half) continue;
+        const i = cy * w + cx; if (T.c[i] >= THREAT.cap) continue;
+        if (d2 > 9 && !MAP.los(G.map, x0, y0, px, py)) continue;
+        T.c[i] = Math.min(THREAT.cap, T.c[i] + wt);
+      }
+    }
+  }
+
+  /* Dodging (2026-12-20, docs/plan/infantry-ai.md): a grenade or satchel lying by a squad's men is a thing CoH3 players
+     see and run from. Checked every step, not once a second, since the fuse is 1.25-3 s: once a thrown charge has been on
+     the ground DODGE.react s (a player's reaction), a squad with a man within its blast + DODGE.pad m runs DODGE.run m
+     straight away from it, DODGE.chance of the time (an AI that dodges every grenade is no fun to play against). AI
+     squads only (CoH3 leaves it to the player). Stand-ins. */
+  const DODGE = { react: .4, pad: 1.5, run: 8, chance: .75 };
+  /* where a grenade catches most of a squad's men: the man with the most mates within r (and how many that is) */
+  const GREN = { clump: 3 };
+  function bunch(sq, r) {
+    let best = null, bn = 0;
+    const al = sq.models.filter(m => m.alive);
+    for (const m of al) { let n = 0; for (const o of al) if (U.dist2(o.x, o.y, m.x, m.y) < r * r) n++; if (n > bn) { bn = n; best = m; } }
+    return best ? { x: best.x, y: best.y, n: bn } : { x: sq.x, y: sq.y, n: 0 };
+  }
+  function dodge(G, slot) {
+    const ps = G.projectiles; if (!ps || !ps.length) return;
+    const nav = MAP.navGrids(G.map).inf;
+    for (const p of ps) {
+      if (p.kind !== 'grenade' || p.owner === slot || !p.ab || !p.ab.aoe || p.ab.smoke || p.snare || G.t < (p.land || p.t0) + DODGE.react || p.dodged && p.dodged[slot]) continue;
+      (p.dodged || (p.dodged = {}))[slot] = true;
+      const R = p.ab.aoe + DODGE.pad;
+      for (const e of G.ents) {
+        if (e.dead || e.owner !== slot || e.type !== 'squad' || e.retreating || e.garrison != null || e.crew || e.suppState === 2) continue;
+        if (Math.abs(e.x - p.x) > R + 8 || Math.abs(e.y - p.y) > R + 8) continue;
+        if (!e.models.some(m => m.alive && U.dist2(m.x, m.y, p.x, p.y) < R * R)) continue;
+        if (G.rng() > DODGE.chance) continue;
+        let a = Math.atan2(e.y - p.y, e.x - p.x); if (U.dist2(e.x, e.y, p.x, p.y) < .25) a = e.heading + Math.PI;
+        const q = MAP.nearestOpen(nav, G.map, U.clamp(p.x + Math.cos(a) * (R + DODGE.run), 2, G.map.w - 2), U.clamp(p.y + Math.sin(a) * (R + DODGE.run), 2, G.map.h - 2));
+        SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face: e.heading }); e.commitT = G.t + 3; e.dodges = (e.dodges || 0) + 1;
+      }
+    }
+  }
+  /* backUp: a medium or heavy tank steps back to a spot behind it closer than this in reverse, when its target is in front (stand-in) */
+  const RANGE = { backUp: 25, every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
   /* where this unit must not walk into: machine-gun lanes for infantry, anti-tank reach for vehicles */
   function dangerZones(G, e, visibleEnemies) {
     const out = [];
@@ -700,10 +888,10 @@ const AI = (() => {
     return (bestCache[defId] = p && { d: p.d, vs: vsTank ? 'armour' : 'infantry' });
   }
   /* move a squad or vehicle to its best fighting distance by a safe way; true if it was given an order */
-  function engage(G, me, S, e, visibleEnemies, pts, resume) {
+  function engage(G, me, S, e, visibleEnemies, pts, resume, units) {
     if (e.crew || e.retreating || e.garrison != null || e.order.type === 'attack' || e.order.type === 'build' || e.order.type === 'repair' || e.fixing) return false;
     if (e.type === 'squad' && (e.suppState === 2 || !e.models.some(m => m.alive))) return false;
-    if ((e.rangeT || 0) > G.t) return false;
+    if ((e.rangeT || 0) > G.t || (e.commitT || 0) > G.t) return false;
     const maxR = COMBAT.maxRangeOf(e);
     // the target: what this unit hurts most, nearer first
     let t = null, ts = 0;
@@ -712,21 +900,29 @@ const AI = (() => {
       const v = COMBAT.unitDps(e, o, Math.min(d, maxR)) / (1 + d / 40); if (v > ts) { ts = v; t = o; }
     }
     if (!t) return false;
+    const veh = e.type === 'vehicle';
     e.rangeT = G.t + RANGE.every;
     const plan = rangePlan(G, e, t, visibleEnemies); if (!plan) return false;
     const zones = dangerZones(G, e, visibleEnemies), already = new Set(zones.filter(z => inZone(G, z, e.x, e.y)));
     const grid = e.type === 'vehicle' ? MAP.navGrids(G.map).veh : MAP.navGrids(G.map).inf;
     // taking a point: stay inside its circle
     const cap = (e.type === 'squad' || e.def.capture) && pts.find(p => p.owner !== me.slot && Math.hypot(p.x - e.x, p.y - e.y) < p.radius);
-    const cover = (x, y) => e.type !== 'squad' ? 0 : ({ heavy: 3, light: 1.5, negative: -2 }[MAP.coverAt(G.map, x, y, t.x, t.y)] || 0);
+    // under fire, cover counts for more and walking in the open costs more (MOVE)
+    const shot = e.type === 'squad' && shotAt(G, e), CV = shot ? { heavy: MOVE.shotCover.heavy, light: MOVE.shotCover.light, garrison: MOVE.shotCover.heavy, negative: -2 } : { heavy: 3, light: 1.5, garrison: 3, negative: -2 };
+    // (a squad that has to close to fight, Riflemen against Grenadiers, still closes: the walking cost only applies when it
+    // is already at or inside its best range; with it always on, US squads stopped closing and lost 12 of 48 AI matches against 17)
+    const travelCost = shot && plan.d >= Math.hypot(e.x - t.x, e.y - t.y) - 3 ? MOVE.shotTravel : RANGE.travel, others = e.type === 'squad' && units ? squadSpots(G, e, units) : [];
+    const cover = (x, y) => e.type !== 'squad' ? 0 : (CV[MAP.coverAt(G.map, x, y, t.x, t.y)] || 0);
     const d0 = Math.hypot(e.x - t.x, e.y - t.y);
-    const here = plan.score(d0) + (e.type === 'squad' ? ({ heavy: 3, light: 1.5, garrison: 3, negative: -2 }[COMBAT.squadCover(G, e)] || 0) : 0) - (already.size ? 4 : 0);
+    const here = plan.score(d0) + (e.type === 'squad' ? (CV[COMBAT.squadCover(G, e)] || 0) : 0) - (already.size ? 4 : 0);
     const away = Math.atan2(e.y - t.y, e.x - t.x);
     let best = null, bs = here, blocked = 0, closer = 0;
     const tries = [];
     for (const r of [plan.d, plan.d - 4, plan.d + 4]) if (r >= 3 && r <= plan.maxR) for (const a of RANGE.angles) tries.push([r, away + a]);
     // a cover spot near the best distance on the way
     if (e.type === 'squad') for (const c of coverSpots(G, t.x + Math.cos(away) * plan.d, t.y + Math.sin(away) * plan.d, Math.atan2(t.y - e.y, t.x - e.x), 8, e.x, e.y)) tries.push([null, null, c.x, c.y]);
+    // and cover close by the squad itself, so a squad under fire can take the wall beside it instead of a better distance across open ground
+    if (e.type === 'squad') for (const c of coverSpots(G, e.x, e.y, Math.atan2(t.y - e.y, t.x - e.x), COVER_SEEK.react, e.x, e.y)) tries.push([null, null, c.x, c.y]);
     for (const [r, a, cx, cy] of tries) {
       let x = cx != null ? cx : t.x + Math.cos(a) * r, y = cy != null ? cy : t.y + Math.sin(a) * r;
       if (x < 2 || y < 2 || x > G.map.w - 2 || y > G.map.h - 2) continue;
@@ -745,7 +941,7 @@ const AI = (() => {
       }
       if (d < d0 - 3) { closer++; if (inside || way) blocked++; }
       if (inside || way) continue;   // never into a lane or across one on purpose
-      const sc = plan.score(d) + cover(x, y) - (via ? Math.hypot(via.x - e.x, via.y - e.y) + Math.hypot(x - via.x, y - via.y) : trav) * RANGE.travel;
+      const sc = plan.score(d) + cover(x, y) - (via ? Math.hypot(via.x - e.x, via.y - e.y) + Math.hypot(x - via.x, y - via.y) : trav) * travelCost - (crowded(others, x, y) ? MOVE.spreadCost : 0);
       if (sc > bs + RANGE.minGain) { bs = sc; best = { x, y, via }; }
     }
     // every way closer is covered by a gun: hold, and ask for smoke, shells or a vehicle on it
@@ -755,8 +951,13 @@ const AI = (() => {
     }
     if (!best) return false;
     if (best.via) { SIM.issue(G, [e.id], { type: 'move', x: best.via.x, y: best.via.y }); SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) }, true); e.rangeT = G.t + RANGE.every * 3; }
+    // a step back from a target in front: reverse, front plate still to it (CoH3), instead of turning tail
+    else if (veh && ANGLE.cls.includes(e.def.cls) && Math.hypot(best.x - e.x, best.y - e.y) < RANGE.backUp && Math.abs(U.angNorm(Math.atan2(best.y - e.y, best.x - e.x) - e.heading)) > 2 &&
+             Math.abs(U.angNorm(Math.atan2(t.y - e.y, t.x - e.x) - e.heading)) < 1 && MAP.lineClear(grid, G.map, e.x, e.y, best.x, best.y))
+      SIM.issue(G, [e.id], { type: 'reverse', x: best.x, y: best.y });
     else SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) });
     if (resume) SIM.issue(G, [e.id], resume, true);
+    if (e.type === 'squad') e.commitT = G.t + MOVE.commit + Math.hypot(best.x - e.x, best.y - e.y) / (e.def.speed || 3.6);
     return true;
   }
   /* a gun pinning our approach was called out: smoke it, shell it, send a vehicle that can kill it */
@@ -896,21 +1097,58 @@ const AI = (() => {
     for (const g of goals) g.takers = units.filter(e => canCapture(e) && !e.retreating && (U.dist2(e.x, e.y, g.p.x, g.p.y) < (g.p.radius + 4) ** 2 ||
       e.order && e.order.x != null && U.dist2(e.order.x, e.order.y, g.p.x, g.p.y) < (g.p.radius + 4) ** 2)).length;
     answerCall(G, me, S, units);
+    const infZones = dangerZones(G, { type: 'squad' }, visibleEnemies);   // set-up enemy machine guns' lanes
+    // a squad walking a path that now runs through a lane it isn't in (the gun set up after the path was found): find
+    // the way again, round it (threatLayer)
+    if (infZones.length) for (const e of units) {
+      if (e.type !== 'squad' || e.crew || e.retreating || !e.path || !e.path.length || (e.relaneT || 0) > G.t) continue;
+      const inside = new Set(infZones.filter(z => inZone(G, z, e.x, e.y)));
+      let x = e.x, y = e.y, hit = false;
+      for (const w of e.path) { if (wayDanger(G, infZones, x, y, w.x, w.y, inside)) { hit = true; break; } x = w.x; y = w.y; }
+      if (hit) { const end = e.path[e.path.length - 1]; SIM.setPath(G, e, end.x, end.y); e.relaneT = G.t + 5; }
+    }
     for (const e of units) {
       if (e.type === 'squad' && e.def.emplaced) { emplacementFire(G, me, e, visibleEnemies); continue; }
       if (e.type === 'vehicle' && S.ferry && S.ferry[e.id]) continue;   // ferrying squads (below)
       if (e.type === 'squad' && e.order.type === 'board' && !(G.t - e.lastHit < 3)) continue;   // walking to its ride
-      // pull back when losing
+      // pull back when losing (a one-man squad, the sniper: below half health, not at the first hit)
       if (e.type === 'squad') {
         const al = e.models.filter(m => m.alive).length;
-        if (!e.retreating && ((al <= Math.ceil(e.maxModels / (e.def.builder ? 2 : 3)) || e.def.builder && al < e.maxModels && G.t - e.lastHit < 3) && G.t - e.lastHit < 5 || e.suppState === 2 && G.rng() < .3)) { SIM.issue(G, [e.id], { type: 'retreat' }); continue; }
+        const solo = e.maxModels === 1 && e.models[0].alive ? e.models[0].hp / e.models[0].maxHp < SNIPE.retreatHp : null;
+        if (!e.retreating && (((solo != null ? solo : al <= Math.ceil(e.maxModels / (e.def.builder ? 2 : 3))) || e.def.builder && al < e.maxModels && G.t - e.lastHit < 3) && G.t - e.lastHit < 5 || e.suppState === 2 && G.rng() < .3)) { SIM.issue(G, [e.id], { type: 'retreat' }); continue; }
         if (e.retreating) continue;
         // just back from a retreat: wait to refill
         if (al < e.maxModels && SIM.nearReinforcePoint(G, e) && me.res.mp > e.def.reinforce) { if (e.order.type !== 'idle') SIM.issue(G, [e.id], { type: 'stop' }); continue; }
-      } else if (e.type === 'vehicle' && vehicleFix(G, me, e, visibleEnemies)) continue;
+      } else if (e.type === 'vehicle') { const fixing = vehicleFix(G, me, e, visibleEnemies); angleArmour(G, e, visibleEnemies); if (fixing) continue; }
+      // a builder shot at while working leaves the job for cover (a half-dug position is finished later, see fortify);
+      // it used to keep digging in the open and lost about a third of its men that way
+      if (e.type === 'squad' && e.def.builder && (e.order.type === 'build' || e.order.type === 'repair') && shotAt(G, e) && COMBAT.squadCover(G, e) !== 'heavy') {
+        const foe = visibleEnemies.filter(o => o.type !== 'building').sort((a, b) => U.dist2(a.x, a.y, e.x, e.y) - U.dist2(b.x, b.y, e.x, e.y))[0];
+        if (foe && U.dist2(foe.x, foe.y, e.x, e.y) < 45 * 45) {
+          const face = Math.atan2(foe.y - e.y, foe.x - e.x), away = face + Math.PI;
+          const sp = coverSpot(G, e.x + Math.cos(away) * 5, e.y + Math.sin(away) * 5, face, MOVE.builderCover, e.x, e.y);
+          const q = sp || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, U.clamp(e.x + Math.cos(away) * 14, 2, G.map.w - 2), U.clamp(e.y + Math.sin(away) * 14, 2, G.map.h - 2));
+          SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face }); e.commitT = G.t + MOVE.commit; continue;
+        }
+      }
       if (e.def.builder && (e.order.type === 'build' || e.order.type === 'repair' || e.order.type === 'defuse')) continue;
       // a snare or satchel on its way: let it land
       if (e.type === 'squad' && e.order.type === 'ability' && D.ABILITIES[e.order.id] && (D.ABILITIES[e.order.id].snare || D.ABILITIES[e.order.id].satchel)) continue;
+      // a squad that can't hurt a tank gets out of its reach instead of standing in front of it (CoH3 players pull
+      // infantry off armour they can't fight); to cover if there is some. A squad with a snare ready stays and throws it
+      // (charges, below)
+      const snareReady = e.type === 'squad' && (e.def.abilities || []).some(k => D.ABILITIES[k].snare && (e.cooldowns[k] || 0) < G.t && SIM.canAfford(me, D.ABILITIES[k].cost));
+      if (e.type === 'squad' && !e.crew && e.garrison == null && !snareReady && (e.armourT || 0) < G.t && !e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at')) {
+        const tank = visibleEnemies.filter(o => o.type === 'vehicle' && !COMBAT.isLight(o) && o.def.weapons.length && U.dist2(o.x, o.y, e.x, e.y) < MOVE.armourR * MOVE.armourR)
+          .sort((a, b) => U.dist2(a.x, a.y, e.x, e.y) - U.dist2(b.x, b.y, e.x, e.y))[0];
+        if (tank) {
+          e.armourT = G.t + MOVE.armourEvery;
+          const a = Math.atan2(e.y - tank.y, e.x - tank.x), face = a + Math.PI, nav = MAP.navGrids(G.map).inf;
+          const bx = U.clamp(tank.x + Math.cos(a) * MOVE.armourBack, 2, G.map.w - 2), by = U.clamp(tank.y + Math.sin(a) * MOVE.armourBack, 2, G.map.h - 2);
+          const sp = coverSpot(G, bx, by, face, 8, e.x, e.y), q = sp || MAP.nearestOpen(nav, G.map, bx, by);
+          SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face }); e.commitT = G.t + MOVE.commit; continue;
+        }
+      }
       // repair: a vehicle falling back for it (wherever it is, if the ground round it is clear), else any damaged one near
       if (e.def.builder) {
         const safe = v => !visibleEnemies.some(o => U.dist2(o.x, o.y, v.x, v.y) < 25 * 25);
@@ -952,13 +1190,13 @@ const AI = (() => {
         const cw = SIM.weaponOf(e);
         if (visibleEnemies.some(o => o.type === 'squad' && !o.retreating && U.dist2(o.x, o.y, e.crew.x, e.crew.y) < (cw.rng[2] + 5) ** 2)) continue;
       }
-      // grenades at enemies in cover
+      // grenades at enemies in cover, and at men bunched up (DODGE.clump or more within the blast of one of them)
       if (e.type === 'squad' && e.def.abilities && (me.res.mu > 40 || e.crew)) {   // the HE barrage is free
         const ab = e.def.abilities.find(a => !D.ABILITIES[a].shots && a !== 'breach' && !D.ABILITIES[a].smoke && D.ABILITIES[a].target === 'ground' && !D.ABILITIES[a].satchel && (e.cooldowns[a] || 0) < G.t);
         if (ab) {
           const A = D.ABILITIES[ab];
-          const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon));
-          if (tgt && G.rng() < .5) { const m = tgt.models.find(q => q.alive); SIM.issue(G, [e.id], { type: 'ability', id: ab, x: m.x, y: m.y }); continue; }
+          const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump));
+          if (tgt && G.rng() < .5) { const b = bunch(tgt, A.aoe || 4); SIM.issue(G, [e.id], { type: 'ability', id: ab, x: b.x, y: b.y }); continue; }
         }
         // smoke off an enemy machine gun that has us suppressed
         if (e.def.abilities.includes('smokeGrenade') && e.suppState >= 1 && (e.cooldowns.smokeGrenade || 0) < G.t && me.res.mu >= 30) {
@@ -1007,7 +1245,8 @@ const AI = (() => {
         if (v) { SIM.issue(G, [e.id], { type: 'recrew', target: v.id }); continue; }
       }
       // fight from the best distance, by a safe way
-      if (e.type !== 'vehicle' || !e.def.reinforces) { if (engage(G, me, S, e, visibleEnemies, pts)) continue; }
+      if (isSniper(e) && sniper(G, me, e, visibleEnemies, units)) continue;
+      if (e.type !== 'vehicle' || !e.def.reinforces) { if (engage(G, me, S, e, visibleEnemies, pts, null, units)) continue; }
       // a tank or gun with nothing to fight near it shells an enemy cache, bunker or gun pit it can see
       if (e.type === 'vehicle' && e.order.type !== 'attack' && e.def.weapons.length && D.W[e.def.weapons[0]].kind === 'cannon' && !visibleEnemies.some(o => U.dist2(o.x, o.y, e.x, e.y) < 45 * 45)) {
         const h = G.map.houses.find(h => h.pit && !h.dead && h.owner === enemy && h.built >= 1 && (h.cache || h.bunker || h.gun) && FOG.seen(G, slot, h.x, h.y) && U.dist2(h.x, h.y, e.x, e.y) < 60 * 60);
@@ -1015,8 +1254,9 @@ const AI = (() => {
       }
       // a garrison mostly holds its house
       if (e.garrison != null && G.rng() > .04) continue;
-      // caught in the open in a fight: take the nearest cover across the line of fire (CoH3 players do this all game)
-      if (e.type === 'squad' && !e.crew && e.garrison == null && !(e.def.builder && e.order.type === 'build') && (e.coverT || 0) < G.t &&
+      // caught in the open in a fight: take the nearest cover across the line of fire (CoH3 players do this all game);
+      // a commit (MOVE) covers the walk to a spot, not standing shot in the open after it
+      if (e.type === 'squad' && !e.crew && e.garrison == null && !(e.def.builder && e.order.type === 'build') && (e.coverT || 0) < G.t && ((e.commitT || 0) < G.t || !(e.path && e.path.length)) &&
           (G.t - e.lastHit < 3 || G.t - e.lastFire < 3) && e.suppState < 2) {
         const sc = COMBAT.squadCover(G, e);
         if (sc === 'none' || sc === 'negative') {
@@ -1028,7 +1268,7 @@ const AI = (() => {
             let spot = coverSpot(G, e.x, e.y, face, COVER_SEEK.react, e.x, e.y);
             if (spot && cap && Math.hypot(spot.x - cap.x, spot.y - cap.y) > cap.radius - .8) spot = null;
             e.coverT = G.t + COVER_SEEK.cooldown;
-            if (spot) { SIM.issue(G, [e.id], { type: 'move', x: spot.x, y: spot.y, face }); continue; }
+            if (spot) { SIM.issue(G, [e.id], { type: 'move', x: spot.x, y: spot.y, face }); e.commitT = G.t + MOVE.commit; continue; }
           }
         }
       }
@@ -1049,24 +1289,40 @@ const AI = (() => {
         const cw = SIM.weaponOf(e), reach = cw ? cw.rng[2] : 40;
         if (visibleEnemies.some(o => U.dist2(o.x, o.y, e.crew.x, e.crew.y) < reach * reach) || G.rng() > .05) continue;
       }
-      // pick a goal: high value, near, not already crowded
-      let best = null, bs = -1e9;
-      const capper = canCapture(e);
+      // pick a goal: high value, near, not already crowded, not through a machine gun's lane; keep the one we are
+      // walking to unless another is clearly better (it re-picked every few seconds and walked back and forth)
+      let best = null, bs = -1e9, cur = null, curS = -1e9;
+      const capper = canCapture(e), lanes = e.type === 'squad' && !e.crew ? infZones : [], inLane = new Set(lanes.filter(z => inZone(G, z, e.x, e.y)));
       for (const g of goals) {
         if (!capper && g.p.owner !== slot && !g.takers) continue;
         const d = Math.hypot(g.p.x - e.x, g.p.y - e.y);
         // builders take only points close to home: losing the only builder stalls the whole tech tree
         if (e.def.builder && Math.hypot(g.p.x - hq.x, g.p.y - hq.y) > 75) continue;
         const isMg = e.crew && e.def.crewWeapon === 'tripod_mg';
-        const s = g.v * 40 - d * .35 - g.assigned * 25 + (e.type === 'vehicle' && g.p.type === 'victory' ? 20 : 0) + (isMg ? (g.p.owner === slot ? 35 : g.p.owner === enemy ? -25 : 0) : 0);
+        let s = g.v * 40 - d * .35 - g.assigned * 25 + (e.type === 'vehicle' && g.p.type === 'victory' ? 20 : 0) + (isMg ? (g.p.owner === slot ? 35 : g.p.owner === enemy ? -25 : 0) : 0);
+        if (lanes.length && wayDanger(G, lanes, e.x, e.y, g.p.x, g.p.y, inLane)) s -= MOVE.laneCost;
+        if (e.goalP === g.p) { cur = g; curS = s; }
         if (s > bs) { bs = s; best = g; }
       }
+      if (cur && cur !== best && curS > bs - MOVE.goalStick) best = cur;
       if (!best) continue;
-      if (capper) { best.assigned++; best.takers++; }
+      // still walking to the same point: let it get there (a fresh order only moved the spot a few metres, or back)
+      if (best === cur && e.path && e.path.length && !e.crew) { if (capper) { best.assigned++; best.takers++; } continue; }
+      e.goalP = best.p;
+      if (capper && !isSniper(e)) { best.assigned++; best.takers++; }
       const p = best.p;
       // team weapons sit a little back from the point, facing the enemy
       const toward = enemyHq ? Math.atan2(enemyHq.y - p.y, enemyHq.x - p.x) : 0;
+      // a sniper watches the point from cover well behind it, and doesn't walk onto it
+      if (isSniper(e)) {
+        const bx = U.clamp(p.x - Math.cos(toward) * SNIPE.back, 3, G.map.w - 3), by = U.clamp(p.y - Math.sin(toward) * SNIPE.back, 3, G.map.h - 3);
+        const sp = coverSpot(G, bx, by, toward, SNIPE.coverR, bx, by), q = sp || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, bx, by);
+        if (U.dist2(q.x, q.y, e.x, e.y) > 6 * 6) SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face: toward });
+        continue;
+      }
       let tx = p.x + G.rng.range(-4, 4), ty = p.y + G.rng.range(-4, 4);
+      // not on top of another of our squads (or where one is heading): a few tries round the point
+      if (e.type === 'squad' && !e.crew) { const others = squadSpots(G, e, units); for (let k = 0; k < 6 && crowded(others, tx, ty); k++) { const a = G.rng() * U.TAU, r = G.rng.range(2, Math.max(3, p.radius - 1)); tx = p.x + Math.cos(a) * r; ty = p.y + Math.sin(a) * r; } }
       if (e.crew) { tx = p.x - Math.cos(toward) * 8; ty = p.y - Math.sin(toward) * 8; }
       if (!(e.crew && e.def.crewWeapon === 'tripod_mg') && e.garrison != null && G.map.houses[e.garrison] && G.map.houses[e.garrison].pit && U.dist2(e.x, e.y, p.x, p.y) < 25 * 25) continue;   // already holding it from a position
       // a machine gun: behind cover, in a house or in a fighting position by the point, whichever watches most of the
@@ -1094,6 +1350,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { step, assist, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot };
+  return { DODGE, SNIPE, MOVE, THREAT, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;

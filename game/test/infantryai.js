@@ -1,0 +1,71 @@
+// Infantry AI rules that a match seldom shows on cue (docs/plan/infantry-ai.md). node game/test/infantryai.js
+//   dodge:   an AI squad with a stick grenade landing among its men runs out of the blast, most of the time; the same squad with no AI
+//            AI with dodging off loses more men (over 12 throws)
+//   lanes:   a path across a set-up enemy MG's lane, found with the AI's danger layer, spends under half the metres in
+//            the lane that the shortest path does (12 guns, random spots and facings)
+//   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
+// Prints 'infantryai ok' when every check holds.
+const path = require('path'), fs = require('fs');
+const src = p => path.join(__dirname, '..', 'src', p);
+global.U = require(src('util.js')); global.DATA = require(src('data.js')); global.MAP = require(src('map.js'));
+global.FOG = require(src('fog.js')); global.COMBAT = require(src('combat.js')); global.SIM = require(src('sim.js')); global.AI = require(src('ai.js'));
+const layout = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'art', 'crew_layout.json')));
+let bad = 0; const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) bad++; };
+function openSpot(G) {   // a stretch of open, flat ground away from both bases
+  const nav = MAP.navGrids(G.map).inf;
+  const cx = G.map.w / 2 - 40, cy = G.map.h / 2 - 40;   // the open ground round the middle, whatever the map's size
+  for (let y = cy; y < cy + 80; y += 3) for (let x = cx; x < cx + 80; x += 3) { let ok = true; for (let dx = -8; dx <= 8 && ok; dx += 2) for (let dy = -8; dy <= 8 && ok; dy += 2) if (!MAP.walkable(nav, G.map, x + dx, y + dy)) ok = false; if (ok) return { x, y }; }
+  return { x: G.map.w / 2, y: G.map.h / 2 };
+}
+function grenadeAt(dodgeChance, seed) {
+  AI.DODGE.chance = dodgeChance;
+  const G = SIM.create({ seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const at = openSpot(G), sq = SIM.spawnSquad(G, 'us_riflemen', 0, at.x, at.y), thrower = SIM.spawnSquad(G, 'de_grenadiers', 1, at.x + 30, at.y);
+  thrower.models.forEach(m => { m.weapon = null; });   // only the grenade hurts
+  for (let i = 0; i < 40; i++) SIM.step(G, SIM.DT);
+  const n0 = sq.models.filter(m => m.alive).length, m = sq.models.find(q => q.alive);
+  COMBAT.throwGrenade(G, thrower, thrower.models[1], m.x, m.y, DATA.ABILITIES.stickGrenade);
+  G.ai = { 0: { t: 1e9 } };   // only the per-step dodge runs, not the once-a-second orders (they walk the squad off anyway)
+  for (let i = 0; i < 4 / SIM.DT; i++) { AI.step(G, 0); SIM.step(G, SIM.DT); }
+  return { lost: n0 - sq.models.filter(q => q.alive).length, moved: !!sq.dodges };
+}
+let lostAi = 0, lostNo = 0, moved = 0;
+const chance = AI.DODGE.chance;
+for (let s = 0; s < 12; s++) { const a = grenadeAt(chance, 300 + s), b = grenadeAt(0, 300 + s); lostAi += a.lost; lostNo += b.lost; if (a.moved) moved++; }
+AI.DODGE.chance = chance;
+console.log(`grenade among a Riflemen squad, 12 throws: men lost with dodging ${lostAi}, without ${lostNo}; dodged ${moved} times`);
+check(moved >= 6 && moved < 12, 'the AI squad runs from most grenades lying among its men (not every one)');
+check(lostAi < lostNo, 'dodging loses fewer men than not dodging');
+let laneShort = 0, laneSafe = 0, lenShort = 0, lenSafe = 0;
+for (let seed = 1; seed <= 12; seed++) {
+  const G = SIM.create({ seed: 500 + seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const nav = MAP.navGrids(G.map).inf, q = MAP.nearestOpen(nav, G.map, 60 + G.rng() * 80, 60 + G.rng() * 80);
+  const mg = SIM.spawnSquad(G, 'de_hmg', 1, q.x, q.y), face = G.rng() * Math.PI * 2; SIM.setup(G, mg, face);
+  for (let i = 0; i < 80; i++) SIM.step(G, SIM.DT);
+  SIM.spawnSquad(G, 'us_scouts', 0, mg.crew.x + Math.cos(face) * 15, mg.crew.y + Math.sin(face) * 15); FOG.update(G);   // to see the gun
+  const cx = mg.crew.x + Math.cos(face) * 25, cy = mg.crew.y + Math.sin(face) * 25, px = -Math.sin(face), py = Math.cos(face);
+  const A = MAP.nearestOpen(nav, G.map, cx + px * 28, cy + py * 28), B = MAP.nearestOpen(nav, G.map, cx - px * 28, cy - py * 28);
+  AI.threatLayer(G, 0);
+  const z = AI.dangerZones(G, { type: 'squad' }, [mg])[0];
+  const walk = p => { let x = A.x, y = A.y, L = 0, inl = 0; for (const w of p) { const d = Math.hypot(w.x - x, w.y - y), k = Math.max(1, Math.ceil(d)); for (let i = 1; i <= k; i++) if (AI.inZone(G, z, x + (w.x - x) * i / k, y + (w.y - y) * i / k)) inl += d / k; L += d; x = w.x; y = w.y; } return [L, inl]; };
+  const a = walk(MAP.findPath(G.map, A.x, A.y, B.x, B.y, false)), b = walk(MAP.findPath(G.map, A.x, A.y, B.x, B.y, false, G.threat[0]));
+  lenShort += a[0]; laneShort += a[1]; lenSafe += b[0]; laneSafe += b[1];
+}
+console.log(`across an MG lane, 12 guns: metres in the lane ${laneShort.toFixed(0)} shortest way, ${laneSafe.toFixed(0)} the AI's way; path length ${lenShort.toFixed(0)} / ${lenSafe.toFixed(0)}`);
+check(laneSafe < laneShort * .5, 'the AI path spends under half as long in the lane');
+check(lenSafe < lenShort * 2, 'and is less than twice as long');
+function sniperHit(frac) {
+  const G = SIM.create({ seed: 77, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const at = openSpot(G), sn = SIM.spawnSquad(G, 'us_sniper', 0, at.x, at.y);
+  SIM.spawnSquad(G, 'de_grenadiers', 1, at.x + 44, at.y);
+  for (let i = 0; i < 20; i++) SIM.step(G, SIM.DT);
+  const m = sn.models[0]; m.hp = m.maxHp * frac; sn.lastHit = G.t;
+  for (let i = 0; i < 1.5 / SIM.DT; i++) { AI.step(G, 0); SIM.step(G, SIM.DT); }
+  return sn.retreating;
+}
+check(!sniperHit(.8), 'a sniper hit once (80% health) does not retreat');
+check(sniperHit(.3), 'a sniper below half health retreats');
+console.log(bad ? bad + ' problems' : 'infantryai ok');
