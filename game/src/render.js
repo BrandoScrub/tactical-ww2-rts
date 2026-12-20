@@ -394,6 +394,7 @@ const RENDER = (() => {
     td: g => { g.beginPath(); g.moveTo(-9, 7); g.lineTo(9, 7); g.lineTo(7, -1); g.lineTo(-7, -3); g.closePath(); g.fill(); g.fillRect(4, -4, 8, 2); },
     house: g => { g.beginPath(); g.moveTo(-8, 0); g.lineTo(0, -8); g.lineTo(8, 0); g.closePath(); g.fill(); g.fillRect(-6, 0, 12, 7); },
     infantry: g => { g.beginPath(); g.arc(0, -6, 3, 0, U.TAU); g.fill(); g.fillRect(-3, -3, 6, 10); },
+    medic: g => { g.fillRect(-2.5, -8, 5, 16); g.fillRect(-8, -2.5, 16, 5); },
     shield: g => { g.beginPath(); g.moveTo(-7, -7); g.lineTo(7, -7); g.lineTo(6, 2); g.lineTo(0, 8); g.lineTo(-6, 2); g.closePath(); g.fill(); },
   };
   /* Unit icon (CoH3 decorator): a shield with the side's colour band on top and the unit glyph. Health is the icon

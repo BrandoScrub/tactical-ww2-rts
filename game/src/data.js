@@ -229,7 +229,7 @@ const DATA = (() => {
       weapons: ['jeep30'], vet: [600, 1800, 3600], length: 3.4, width: 1.6, soft: true },
     us_halftrack: { name: 'M3 Armored Personnel Carrier', side: 'us', cls: 'light', art: 'us_half_track', role: 'Light Vehicle / Transport', glyph: 'halftrack',
       cost: { mp: 240, fu: 35 }, pop: 6, time: 60, upkeep: 9, hp: 300, armor: [7.5, 7, 5], targetSize: 16, speed: 7.2, accel: 2.5, rot: 60, sight: 35,
-      weapons: ['m2hb'], vet: [1200, 3600, 7200], length: 6.2, width: 2.2, reinforces: true, soft: true },
+      weapons: ['m2hb'], vet: [1200, 3600, 7200], length: 6.2, width: 2.2, reinforces: true, soft: true, transport: 2, conversions: ['medical'] },
     us_m8: { name: 'M8 Greyhound Armored Car', side: 'us', cls: 'light', art: 'us_armoured_car', role: 'Light Vehicle / Anti-infantry', glyph: 'armoredcar',
       cost: { mp: 260, fu: 50 }, pop: 8, time: 20, upkeep: 12, hp: 360, armor: [40, 30, 20], targetSize: 18, speed: 6.75, accel: 4.5, rot: 60, sight: 35,
       weapons: ['m8_37', 'm8coax'], vet: [1100, 3300, 6600], length: 5, width: 2.5 },
@@ -283,7 +283,7 @@ const DATA = (() => {
       weapons: ['pz2_20', 'mg34coax'], vet: [1000, 3000, 6000], length: 4.8, width: 2.3 },
     de_251: { name: '251 Medium Carrier', side: 'de', cls: 'light', art: 'de_half_track', role: 'Light Vehicle / Transport', glyph: 'halftrack',
       cost: { mp: 220, fu: 30 }, pop: 6, time: 60, upkeep: 9, hp: 320, armor: [9.5, 9.5, 6], targetSize: 16, speed: 7.2, accel: 3, rot: 60, sight: 35,
-      weapons: ['mg42ht'], vet: [900, 2700, 5400], length: 5.8, width: 2.1, reinforces: true, soft: true },
+      weapons: ['mg42ht'], vet: [900, 2700, 5400], length: 5.8, width: 2.1, reinforces: true, soft: true, transport: 2, conversions: ['medical'] },
     de_stug: { name: 'StuG III G Assault Gun', side: 'de', cls: 'medium', art: 'de_assault_gun', role: 'Assault Gun / Anti-vehicle', glyph: 'td',
       cost: { mp: 300, fu: 80 }, pop: 10, time: 45, upkeep: 15, hp: 600, armor: [225, 135, 80], targetSize: 18, speed: 5, accel: 2.25, rot: 40, sight: 35,
       weapons: ['stug75'], vet: [1300, 3900, 7800], length: 6.8, width: 2.9 },
@@ -307,9 +307,15 @@ const DATA = (() => {
     us_barracks: { name: 'Barracks', side: 'us', hp: 1500, size: [12, 9], glyph: 'infantry', cost: { mp: 120, fu: 15 }, time: 15, produce: ['us_riflemen', 'us_mortar', 'us_jeep'], reinforce: true, tab: 1 },
     us_wsc: { name: 'Weapon Support Center', side: 'us', hp: 1500, size: [12, 9], glyph: 'shield', cost: { mp: 100, fu: 15 }, time: 15, produce: ['us_hmg', 'us_bazooka', 'us_sniper', 'us_halftrack'], reinforce: true, tab: 2 },
     us_motorpool: { name: 'Motor Pool', side: 'us', hp: 2000, size: [14, 11], glyph: 'halftrack', cost: { mp: 200, fu: 40 }, time: 40, req: [['us_barracks', 'us_wsc']], produce: ['us_m8', 'us_at_gun', 'us_chaffee', 'us_stuart'], tab: 3 },
+    /* Medical Station (CoH3 triage_center_us, coh3-data 2026): ordered from the HQ like the others, 100 mp 15 fu, 15 s,
+       1200 health, inside your territory. Heals infantry within 35 m (0.4 a tick = 3.2 health a second) and reinforces
+       within 20 m. CoH3's Medics upgrade (80 mu: two medics carry the fallen back) isn't in: there are no casualties
+       to collect here. The footprint is a stand-in. `support`: not a tier, no tab; any number may stand. */
+    us_medical: { name: 'Medical Station', side: 'us', hp: 1200, size: [10, 7], glyph: 'medic', cost: { mp: 100, fu: 15 }, time: 15, produce: [], reinforce: true, support: true,
+      heal: { rate: 3.2, reach: 35 }, about: 'Heals your infantry within 35 m when they are out of combat, and reinforces them nearby.', standIn: 'footprint' },
     us_depot: { name: 'Tank Depot', side: 'us', hp: 2000, size: [16, 12], glyph: 'tank', cost: { mp: 300, fu: 140 }, time: 80, req: ['us_motorpool'], produce: ['us_sherman', 'us_dozer', 'us_hellcat', 'us_m10', 'us_pershing'], tab: 4 },
 
-    de_hq: { name: 'Headquarters', side: 'de', hp: 3000, size: [14, 10], glyph: 'house', produce: ['de_pioneers', 'de_kettenkrad', 'de_bike'], reinforce: true, retreat: true },
+    de_hq: { name: 'Headquarters', side: 'de', hp: 3000, size: [14, 10], glyph: 'house', produce: ['de_pioneers', 'de_kettenkrad', 'de_bike'], reinforce: true, retreat: true, upgrades: ['medical'] },
     de_infanterie: { name: 'Infanterie Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'infantry', cost: { mp: 80, fu: 15 }, time: 15, produce: ['de_grenadiers', 'de_hmg', 'de_mortar', 'de_sniper'], reinforce: true, tab: 1 },
     de_luftwaffe: { name: 'Luftwaffe Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'shield', cost: { mp: 150, fu: 50 }, time: 40, req: ['de_infanterie'], produce: ['de_schreck', 'de_flak30', 'de_221', 'de_222', 'de_marder', 'de_pz2', 'de_wirbelwind'], reinforce: true, tab: 2 },
     de_pzgren: { name: 'Panzergrenadier Kompanie', side: 'de', hp: 2000, size: [14, 10], glyph: 'halftrack', cost: { mp: 150, fu: 40 }, time: 40, req: ['de_infanterie'], produce: ['de_panzergrenadiers', 'de_251', 'de_at_gun', 'de_nebel', 'de_stug'], reinforce: true, tab: 3 },
@@ -380,9 +386,33 @@ const DATA = (() => {
     de_teller: { name: 'Teller Mine', side: 'de', kind: 'at', cost: { mu: 50 }, time: 10, dmg: 40, aoe: 2.5, vehDmg: 200, trigger: .6, standIn: 'damage, blast, trigger distance' },
   };
 
+  /* Healing (CoH3, coh3-data 2026). Infantry heal only near a medical source, out of combat (4 s since last hit;
+     stand-in, as the Medical Bunker). CoH3 auras heal 0.4 a tick at 8 ticks a second = 3.2 health a second.
+       US: the Medical Station (BUILDINGS.us_medical) and the M3's Medical Conversion.
+       Wehrmacht: the HQ's Medical Station upgrade (medical_station_hq_ger: 200 mp, 25 s; healing_aura_hq_ger, 35 m),
+       the 251's Medical Conversion, and the Pioneers' Medical Bunker (BUNKER.medical).
+     Half-track conversions (medical_halftrack_us 50 mu, medical_halftrack_ger 60 mu, 30 s each; healing_aura_halftrack_*
+     15 m): heals when the half-track stands still; it keeps carrying and reinforcing (CoH3's medical half-tracks do).
+     Here a conversion is fitted anywhere, out of combat and standing still. */
+  const HEAL = {
+    quiet: 4,
+    hqUpgrades: {
+      medical: { name: 'Medical Station', cost: { mp: 200 }, time: 25, rate: 3.2, reach: 35, about: 'The HQ heals your infantry within 35 m when they are out of combat.' },
+    },
+    conversions: {
+      medical: { name: 'Medical Conversion', cost: { us: { mu: 50 }, de: { mu: 60 } }, time: 30, rate: 3.2, reach: 15, about: 'Heals infantry within 15 m while it stands still; still carries and reinforces.' },
+    },
+  };
+
+  /* Transports (CoH3 halftrack_us / halftrack_ger, coh3-data 2026): two squad slots, a squad climbs in within 10 m,
+     unloading takes 1 s, and when the vehicle is destroyed half of the men inside die (percent_unload_on_death 0.5).
+     Passengers can't fire (enable_trigger_attack_in_hold False) and are reinforced from the vehicle. Team weapons and
+     emplacements can't board (CoH3 tows them; towing isn't in). Reinforce reach 20 m (reinforce_radius). */
+  const TRANSPORT = { load: 10, unload: 1, deathLoss: .5, reinforceReach: 20 };
+
   const FACTIONS = {
-    us: { name: 'US Forces', hq: 'us_hq', builder: 'us_engineers', buildings: ['us_barracks', 'us_wsc', 'us_motorpool', 'us_depot'], colour: '#5aa6ff' },
-    de: { name: 'Wehrmacht', hq: 'de_hq', builder: 'de_pioneers', buildings: ['de_infanterie', 'de_luftwaffe', 'de_pzgren', 'de_panzer'], colour: '#ff6a5a' },
+    us: { name: 'US Forces', hq: 'us_hq', builder: 'us_engineers', buildings: ['us_barracks', 'us_wsc', 'us_motorpool', 'us_depot'], support: ['us_medical'], colour: '#5aa6ff' },
+    de: { name: 'Wehrmacht', hq: 'de_hq', builder: 'de_pioneers', buildings: ['de_infanterie', 'de_luftwaffe', 'de_pzgren', 'de_panzer'], support: [], colour: '#ff6a5a' },
   };
 
   /* Cover: CoH3 lowers accuracy and damage against covered targets; suppression is shrugged off faster in cover.
@@ -406,6 +436,6 @@ const DATA = (() => {
      not been shot at for recoverDelay seconds (series rule; the delay itself is a stand-in). */
   const SUPP = { suppressed: .2, pinned: .65, recover: .07, recoverDelay: 1.5, cap: 1, standIn: 'recover, recoverDelay' };
 
-  return { CLASSES, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, MINES, SWEEPER, FACTIONS, COVER, ECON, SUPP };
+  return { CLASSES, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, MINES, SWEEPER, FACTIONS, COVER, ECON, SUPP, HEAL, TRANSPORT };
 })();
 if (typeof module !== 'undefined') module.exports = DATA;

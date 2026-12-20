@@ -129,6 +129,7 @@ const SIM = (() => {
       if (e.dead || e.type === 'building') continue;
       if (e.owner < 0) continue;
       const P = G.players[e.owner]; P.pop += e.def.pop; P.upkeep += e.def.upkeep * (e.type === 'squad' ? e.models.filter(m => m.alive).length / e.maxModels : 1);
+      for (const c of e.cargo || []) { P.pop += c.def.pop; P.upkeep += c.def.upkeep * c.models.filter(m => m.alive).length / c.maxModels; }   // squads riding in a transport
     }
     for (const e of G.ents) if (e.type === 'building') for (const q of e.queue) G.players[e.owner].pop += (D.SQUADS[q.unit] || D.VEHICLES[q.unit]).pop;
   }
@@ -241,9 +242,11 @@ const SIM = (() => {
       case 'garrison': if (canGarrison(e)) orderGarrison(G, e, G.map.houses[o.house]); break;
       case 'pickup': orderPickup(G, e, dropById(G, o.drop)); break;
       case 'recrew': { const v = G.byId.get(o.target); if (v && v.type === 'vehicle' && v.owner < 0 && canPickUp(e)) { if (e.garrison != null) leaveHouse(G, e, v.x, v.y); e.order = { type: 'recrew', target: v.id }; e.forceTarget = null; e.slots = null; setPath(G, e, v.x, v.y); } break; }
-      case 'unload': if (e.type === 'squad' && e.garrison != null) { leaveHouse(G, e, o.x, o.y); e.order = { type: 'idle' }; } break;
+      case 'unload': if (e.type === 'squad' && e.garrison != null) { leaveHouse(G, e, o.x, o.y); e.order = { type: 'idle' }; } else if (e.type === 'vehicle') orderUnload(G, e, o); break;
+      case 'board': { const v = G.byId.get(o.target); if (canBoard(e, v, true)) orderBoard(G, e, v); else if (e.type === 'squad' && v) event(G, e.owner, 'error', boardBlock(e, v), v.x, v.y); break; }
       case 'stop': e.order = { type: 'idle' }; e.path = null; e.target = null; e.retreating = false; e.forceTarget = null; e.forceHouse = null; e.autoRev = false; e.faceTo = null; break;
       case 'move': case 'attackMove': case 'reverse':
+        if (e.type === 'vehicle') e.unloadAt = null;
         if (e.type === 'vehicle' && e.crit && e.crit.engine === 2) { event(G, e.owner, 'error', e.def.name + ' is immobilised: repair it first', e.x, e.y); return; }
         // a team weapon told to go where it already stands just turns to face the new way
         if (e.crew && e.crew.state !== 'packed' && Math.hypot(o.x - e.crew.x, o.y - e.crew.y) < 3) { if (o.face != null && Math.abs(U.angNorm(o.face - e.crew.heading)) > .3) setup(G, e, o.face); return; }
@@ -277,21 +280,21 @@ const SIM = (() => {
       case 'jobs': if (e.type === 'squad' && e.def.builder) beginJobs(e, o.jobs.slice()); break;
       case 'repair': if (e.type === 'squad' && e.def.builder) { e.order = { type: 'repair', target: o.target, house: o.house }; e.path = null; e.buildQueue = []; } break;
       case 'ability': useAbility(G, e, o); break;
-      case 'upgrade': upgradeSquad(G, e, o.id); break;
+      case 'upgrade': if (e.type === 'vehicle') convertVehicle(G, e, o.id); else upgradeSquad(G, e, o.id); break;
       case 'setup': if (e.crew) { e.order = { type: 'idle' }; e.path = null; if (e.def.emplaced) { e.crew.heading = o.heading; e.pitHead = null; } else setup(G, e, o.heading); } break;
       case 'convert': if (e.type === 'squad' && e.def.builder) orderConvert(G, e, o); break;
       case 'defuse': orderDefuse(G, e, o); break;
     }
   }
   /* ---------------- queued orders ---------------- */
-  const QUEUEABLE = new Set(['move', 'attackMove', 'reverse', 'attack', 'garrison', 'unload', 'pickup', 'recrew', 'repair', 'ability', 'jobs', 'convert', 'defuse']);
+  const QUEUEABLE = new Set(['move', 'attackMove', 'reverse', 'attack', 'garrison', 'unload', 'board', 'pickup', 'recrew', 'repair', 'ability', 'jobs', 'convert', 'defuse']);
   /* doing something: walking, fighting a target, building, or with orders already waiting */
   function busy(e) { return e.order.type !== 'idle' || !!(e.path && e.path.length) || !!(e.buildQueue && e.buildQueue.length) || !!(e.queue && e.queue.length); }
   /* a queued order keeps a map position (drawn as a waypoint) even when it names a target, a house or a job */
   function pushQueue(G, e, o) {
     const q = { ...o, fromQueue: true };
     if (q.x == null) {
-      const at = o.type === 'garrison' || o.type === 'convert' || ((o.type === 'repair' || o.type === 'attack') && o.house != null) ? G.map.houses[o.house] : o.type === 'pickup' ? dropById(G, o.drop) : o.type === 'defuse' ? (G.mines || [])[o.mine] : o.type === 'jobs' ? jobPos(G, o.jobs[0]) : o.target != null ? G.byId.get(o.target) : null;
+      const at = o.type === 'board' ? G.byId.get(o.target) : o.type === 'garrison' || o.type === 'convert' || ((o.type === 'repair' || o.type === 'attack') && o.house != null) ? G.map.houses[o.house] : o.type === 'pickup' ? dropById(G, o.drop) : o.type === 'defuse' ? (G.mines || [])[o.mine] : o.type === 'jobs' ? jobPos(G, o.jobs[0]) : o.target != null ? G.byId.get(o.target) : null;
       if (at) { q.x = at.x; q.y = at.y; }
     }
     e.queue = e.queue || [];
@@ -364,12 +367,28 @@ const SIM = (() => {
       const q = b.queue[o.index]; if (!q) return; pay(P, unitDef(q.unit).cost, -1); b.queue.splice(o.index, 1); popRecount(G);
     } else if (o.type === 'rally' || o.type === 'move') { b.rally = { x: o.x, y: o.y }; }
     else if (o.type === 'construct' && b.def.retreat) constructFromHq(G, b, o);
+    else if (o.type === 'upgrade') upgradeBuilding(G, b, o.id);
+  }
+  /* a building's own upgrade (the Wehrmacht HQ's Medical Station): paid at once, researched while it keeps producing */
+  function buildingUpgradeBlock(G, b, id) {
+    const U2 = D.HEAL.hqUpgrades[id], P = G.players[b.owner];
+    if (!U2 || !(b.def.upgrades || []).includes(id)) return 'Not here';
+    if (b.upgrades && b.upgrades.has(id)) return 'Done';
+    if (b.upgrading) return 'Researching';
+    if (b.built < 1) return 'Under construction';
+    if (!canAfford(P, U2.cost)) return 'Not enough resources';
+    return null;
+  }
+  function upgradeBuilding(G, b, id) {
+    if (buildingUpgradeBlock(G, b, id)) return;
+    const U2 = D.HEAL.hqUpgrades[id]; pay(G.players[b.owner], U2.cost);
+    b.upgrading = { id, t: 0, total: U2.time };
   }
   /* Base buildings are ordered from the HQ (CoH3): placed, paid for, and they raise themselves over their build time.
      Engineers and Pioneers do not build them (they build field defences and repair). */
   function constructFromHq(G, hq, o) {
     const P = G.players[hq.owner], def = D.BUILDINGS[o.what];
-    if (!def || def.side !== P.side || !P.F.buildings.includes(o.what)) return;
+    if (!def || def.side !== P.side || !(P.F.buildings.includes(o.what) || (P.F.support || []).includes(o.what))) return;
     const why = canPlace(G, hq.owner, o.what, o.x, o.y) || buildReqMissing(G, hq.owner, o.what) || (!canAfford(P, def.cost) ? 'Not enough resources' : null);
     if (why) { event(G, hq.owner, 'error', why, o.x, o.y); return; }
     pay(P, def.cost);
@@ -387,6 +406,10 @@ const SIM = (() => {
         b.built = Math.min(1, b.built + dt / b.def.time); b.hp = Math.min(b.maxHp, b.hp + b.maxHp * .9 * dt / b.def.time);
         if (b.built >= 1) { G.players[b.owner].built.add(b.defId); event(G, b.owner, 'built', b.def.name + ' complete', b.x, b.y); }
         continue;
+      }
+      if (b.upgrading) {
+        b.upgrading.t += dt;
+        if (b.upgrading.t >= b.upgrading.total) { (b.upgrades = b.upgrades || new Set()).add(b.upgrading.id); event(G, b.owner, 'upgrade', D.HEAL.hqUpgrades[b.upgrading.id].name + ' ready', b.x, b.y); b.upgrading = null; }
       }
       const q = b.queue[0]; if (!q) continue;
       q.t += dt;
@@ -493,7 +516,7 @@ const SIM = (() => {
       if (Array.isArray(r)) { if (!r.some(x => P.built.has(x))) return 'Requires ' + r.map(x => D.BUILDINGS[x].name).join(' or '); }
       else if (!P.built.has(r)) return 'Requires ' + D.BUILDINGS[r].name;
     }
-    const exists = G.ents.some(b => b.type === 'building' && b.owner === owner && b.defId === id && !b.dead);
+    const exists = !def.support && G.ents.some(b => b.type === 'building' && b.owner === owner && b.defId === id && !b.dead);
     if (exists) return 'Already built';
     return null;
   }
@@ -588,10 +611,138 @@ const SIM = (() => {
       if (h.role === 'repair') {
         for (const v of G.ents) if (v.type === 'vehicle' && !v.dead && v.owner === h.owner && v.hp < v.maxHp && v.speed < .6 && G.t - v.lastHit > 5 && U.dist2(v.x, v.y, h.x, h.y) < R2) { v.hp = Math.min(v.maxHp, v.hp + B.rate * dt); if (v.crit && v.hp >= v.maxHp * .9) v.crit = null; }
         for (const o of G.map.houses) if (o.pit && !o.dead && o.owner === h.owner && o.built >= 1 && o.hp < o.maxHp && G.t - (o.hitT || -99) > 5 && U.dist2(o.x, o.y, h.x, h.y) < R2) o.hp = Math.min(o.maxHp, o.hp + B.rate * dt);
-      } else if (h.role === 'medical') {
-        for (const sq of G.ents) if (sq.type === 'squad' && !sq.dead && sq.owner === h.owner && G.t - sq.lastHit > 4 && U.dist2(sq.x, sq.y, h.x, h.y) < R2) for (const m of sq.models) if (m.alive && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + B.rate * dt);
       }
     }
+  }
+
+  /* ---------------- healing (CoH3: infantry heal only near a medical source, out of combat; see DATA.HEAL) ----------------
+     Sources: the US Medical Station, the Wehrmacht HQ once its Medical Station upgrade is done, a half-track with the
+     Medical Conversion standing still, and the Medical Bunker. Overlapping sources don't add up: the best one heals. */
+  function healSources(G) {
+    const out = [];
+    for (const b of G.ents) {
+      if (b.dead || b.owner < 0) continue;
+      if (b.type === 'building' && b.built >= 1) {
+        if (b.def.heal) out.push({ owner: b.owner, x: b.x, y: b.y, R: b.def.heal.reach, rate: b.def.heal.rate });
+        for (const id of b.upgrades || []) { const U2 = D.HEAL.hqUpgrades[id]; if (U2 && U2.rate) out.push({ owner: b.owner, x: b.x, y: b.y, R: U2.reach, rate: U2.rate }); }
+      } else if (b.type === 'vehicle' && b.conversion === 'medical' && b.speed < .6) {
+        const C = D.HEAL.conversions.medical; out.push({ owner: b.owner, x: b.x, y: b.y, R: C.reach, rate: C.rate, v: b });
+      }
+    }
+    for (const h of G.map.houses) if (h.pit && !h.dead && h.role === 'medical' && h.owner >= 0) out.push({ owner: h.owner, x: h.x, y: h.y, R: D.BUNKER.medical.reach + h.w / 2, rate: D.BUNKER.medical.rate });
+    return out;
+  }
+  function healRateAt(srcs, owner, x, y) {
+    let r = 0;
+    for (const s of srcs) if (s.owner === owner && s.rate > r && U.dist2(s.x, s.y, x, y) < s.R * s.R) r = s.rate;
+    return r;
+  }
+  function stepHealing(G, dt) {
+    const srcs = healSources(G); if (!srcs.length) return;
+    const heal = (sq, rate) => { for (const m of sq.models) if (m.alive && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + rate * dt); };
+    for (const sq of G.ents) {
+      if (sq.type !== 'squad' || sq.dead || sq.owner < 0 || G.t - sq.lastHit < D.HEAL.quiet) continue;
+      const r = healRateAt(srcs, sq.owner, sq.x, sq.y); if (r) heal(sq, r);
+    }
+    // the men riding in a medical half-track are treated on board
+    for (const s of srcs) if (s.v && G.t - s.v.lastHit >= D.HEAL.quiet) for (const sq of s.v.cargo || []) heal(sq, s.rate);
+  }
+
+  /* ---------------- transports (CoH3 half-tracks: two squads ride inside, see DATA.TRANSPORT) ----------------
+     A squad that boards leaves the battlefield: it is taken out of G.ents (nothing can see, shoot or select it) and
+     rides in v.cargo until it is unloaded or the vehicle dies. Its id is kept, so control groups find it again. */
+  function boardBlock(sq, v) {
+    if (!v || v.dead || v.type !== 'vehicle' || !v.def.transport) return 'That can\'t carry troops';
+    if (sq.type !== 'squad' || sq.def.crewWeapon || sq.def.emplaced) return 'Team weapons can\'t ride in a half-track';
+    if (v.owner !== sq.owner) return 'Not your vehicle';
+    if ((v.cargo || []).length >= v.def.transport) return v.def.name + ' is full';
+    return null;
+  }
+  function canBoard(sq, v) { return !!sq && sq.type === 'squad' && !sq.retreating && !boardBlock(sq, v); }
+  function orderBoard(G, sq, v) {
+    if (sq.garrison != null) leaveHouse(G, sq, v.x, v.y);
+    if (sq.crew && sq.crew.state !== 'packed') teardown(G, sq);
+    sq.order = { type: 'board', target: v.id }; sq.forceTarget = null; sq.slots = null; sq.buildQueue = [];
+    setPath(G, sq, v.x, v.y); sq.boardAt = { x: v.x, y: v.y };
+  }
+  function stepBoard(G, sq) {
+    const v = G.byId.get(sq.order.target);
+    if (!v || v.dead || v.owner !== sq.owner) { sq.order = { type: 'idle' }; return; }
+    if ((v.cargo || []).length >= v.def.transport) { event(G, sq.owner, 'error', v.def.name + ' is full', v.x, v.y); sq.order = { type: 'idle' }; sq.path = null; return; }
+    const al = sq.models.filter(m => m.alive); if (!al.length) return;
+    const R = D.TRANSPORT.load;
+    if (Math.hypot(sq.x - v.x, sq.y - v.y) < R || al.some(m => Math.hypot(m.x - v.x, m.y - v.y) < R * .6)) { (G.boarding = G.boarding || []).push([sq, v]); return; }
+    // the vehicle drove on: walk to where it is now
+    if (!sq.path || !sq.path.length || Math.hypot(v.x - sq.boardAt.x, v.y - sq.boardAt.y) > 4) { setPath(G, sq, v.x, v.y); sq.boardAt = { x: v.x, y: v.y }; }
+  }
+  /* done after the main loop: a squad can't leave G.ents while the loop walks it */
+  function finishBoarding(G) {
+    if (!G.boarding || !G.boarding.length) return;
+    const list = G.boarding; G.boarding = [];
+    for (const [sq, v] of list) {
+      if (sq.dead || v.dead || sq.carrier != null || (v.cargo || []).length >= v.def.transport || !G.ents.includes(sq)) continue;
+      (v.cargo = v.cargo || []).push(sq); sq.carrier = v.id;
+      sq.order = { type: 'idle' }; sq.path = null; sq.queue = []; sq.slots = null; sq.moving = false; sq.forceTarget = null; sq.target = null; sq.camo = false;
+      for (const m of sq.models) { m.x = v.x; m.y = v.y; m.spath = null; m.goalX = null; m.vx = 0; m.vy = 0; }
+      G.ents.splice(G.ents.indexOf(sq), 1); G.byId.delete(sq.id);
+      event(G, sq.owner, 'garrison', sq.def.name + ' boarded the ' + v.def.name, v.x, v.y);
+    }
+  }
+  function orderUnload(G, v, o) {
+    if (!(v.cargo || []).length) return;
+    v.unloadT = null;
+    if (o.x != null && Math.hypot(o.x - v.x, o.y - v.y) > 6) { orderEnt(G, v, { type: 'move', x: o.x, y: o.y, fromQueue: true }); v.unloadAt = { x: o.x, y: o.y }; return; }
+    v.order = { type: 'idle' }; v.path = null; v.unloadAt = null; v.unloadT = G.t + D.TRANSPORT.unload;
+  }
+  /* everyone out, behind the vehicle; `loss` of the men die (the vehicle was destroyed) */
+  function unloadAll(G, v, loss) {
+    const cargo = v.cargo || []; v.cargo = []; v.unloadT = null; v.unloadAt = null;
+    const nav = MAP.navGrids(G.map).inf, back = v.heading + Math.PI, L = v.def.length / 2 + 1.6;
+    cargo.forEach((sq, k) => {
+      const side = (k - (cargo.length - 1) / 2) * 3.2;
+      const bx = v.x + Math.cos(back) * L - Math.sin(back) * side, by = v.y + Math.sin(back) * L + Math.cos(back) * side;
+      const c = MAP.nearestOpen(nav, G.map, bx, by);
+      sq.carrier = null; sq.x = c.x; sq.y = c.y; sq.heading = v.heading; sq.order = { type: 'idle' }; sq.path = null; sq.slots = null;
+      const al = sq.models.filter(m => m.alive);
+      al.forEach((m, i) => { const p = MAP.nearestOpen(nav, G.map, c.x + ((i % 3) - 1) * 1.1, c.y + (Math.floor(i / 3) - .5) * 1.1); m.x = p.x; m.y = p.y; m.inside = false; m.heading = m.aim = v.heading; });
+      if (!G.ents.includes(sq)) G.ents.push(sq);
+      G.byId.set(sq.id, sq);
+      if (loss) {
+        const n = Math.floor(al.length * loss);
+        for (const m of al.slice().sort(() => G.rng() - .5).slice(0, n)) COMBAT.damageModel(G, sq, m, m.hp + 1, null);
+        sq.supp = Math.max(sq.supp || 0, .6);
+      }
+    });
+    if (cargo.length && !loss) event(G, v.owner, 'garrison', 'Unloaded from the ' + v.def.name, v.x, v.y);
+    popRecount(G);
+  }
+  function stepCargo(G, v, dt) {
+    if (v.unloadT != null && G.t >= v.unloadT && Math.abs(v.speed) < 1) { unloadAll(G, v, 0); return; }
+    for (const sq of v.cargo) {
+      sq.x = v.x; sq.y = v.y; sq.lastHit = Math.max(sq.lastHit, v.lastHit);
+      for (const m of sq.models) { m.x = v.x; m.y = v.y; }
+      if (!sq.models.some(m => m.alive)) continue;
+      stepSquadSupport(G, sq, dt);
+      for (const m of sq.models) { m.x = v.x; m.y = v.y; }
+    }
+  }
+  /* the half-track's Medical Conversion: paid at once, fitted over its time anywhere (stand-in: CoH3 also needs no base) */
+  function conversionBlock(G, v, id) {
+    const C = D.HEAL.conversions[id], P = G.players[v.owner];
+    if (!C || !(v.def.conversions || []).includes(id)) return 'Not for this vehicle';
+    if (v.conversion === id) return 'Fitted';
+    if (v.converting) return 'Converting';
+    if (!canAfford(P, C.cost[P.side] || C.cost)) return 'Not enough munitions';
+    return null;
+  }
+  function convertVehicle(G, v, id) {
+    if (conversionBlock(G, v, id)) return;
+    const C = D.HEAL.conversions[id], P = G.players[v.owner];
+    pay(P, C.cost[P.side] || C.cost); v.converting = { id, t: 0, total: C.time };
+  }
+  function stepConversion(G, v, dt) {
+    v.converting.t += dt;
+    if (v.converting.t >= v.converting.total) { v.conversion = v.converting.id; event(G, v.owner, 'upgrade', D.HEAL.conversions[v.conversion].name + ' fitted', v.x, v.y); v.converting = null; }
   }
   function nearEdge(sq, b) {
     const ang = Math.atan2(sq.y - b.y, sq.x - b.x);
@@ -864,6 +1015,8 @@ const SIM = (() => {
   /* abandoned vehicles: the crew bails out, the hulk is neutral until a squad climbs in (two men become its crew) */
   function abandonVehicle(G, v) {
     const was = v.owner;
+    if (v.cargo && v.cargo.length) unloadAll(G, v, 0);
+    v.converting = null; v.unloadAt = null; v.unloadT = null;
     v.hp = Math.max(1, v.maxHp * COMBAT.CRIT.abandonHp); v.owner = -1; v.order = { type: 'idle' }; v.path = null; v.speed = 0; v.queue = []; v.forceTarget = null;
     event(G, was, 'lost', v.def.name + ' abandoned by its crew!', v.x, v.y);
     popRecount(G);
@@ -1174,6 +1327,7 @@ const SIM = (() => {
   }
   function vehicleArrive(G, v) {
     v.autoRev = false;
+    if (v.unloadAt) { v.unloadAt = null; v.order = { type: 'idle' }; v.unloadT = G.t + D.TRANSPORT.unload; return; }
     if (v.queue && v.queue.length && v.order.type !== 'attack') { v.order = { type: 'idle' }; nextQueued(G, v); return; }
     if (v.order.type !== 'attack') { if (v.order.faceSet && v.order.type !== 'reverse') v.faceTo = v.order.face; v.order = { type: 'idle' }; }
   }
@@ -1277,7 +1431,7 @@ const SIM = (() => {
     for (const e of G.ents) {
       if (e.dead || e.owner !== sq.owner) continue;
       if (e.type === 'building' && e.def.reinforce && e.built >= 1 && U.dist2(e.x, e.y, sq.x, sq.y) < (Math.max(e.w, e.d) / 2 + 16) ** 2) return e;
-      if (e.type === 'vehicle' && e.def.reinforces && U.dist2(e.x, e.y, sq.x, sq.y) < 12 * 12) return e;
+      if (e.type === 'vehicle' && e.def.reinforces && U.dist2(e.x, e.y, sq.x, sq.y) < D.TRANSPORT.reinforceReach ** 2) return e;
     }
     for (const h of G.map.houses) if (h.role === 'medical' && !h.dead && h.owner === sq.owner && U.dist2(h.x, h.y, sq.x, sq.y) < (D.BUNKER.medical.reach + h.w / 2) ** 2) return { type: 'bunker', x: h.x, y: h.y, def: {} };
     return null;
@@ -1317,8 +1471,7 @@ const SIM = (() => {
       }
     }
     if (rp && !inCombat) {
-      // heal near base buildings (CoH3 HQs heal with Medical Stations; here every reinforce point heals slowly)
-      for (const m of sq.models) if (m.alive && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + (rp.type === 'building' && rp.def.retreat ? 6 : 2) * dt);
+      // healing is no longer done here: only medical sources heal (CoH3), see stepHealing
       if (alive && alive < sq.maxModels && P.autoReinforce && !sq.retreating && !sq.def.emplaced) {
         sq.reinforceT += dt;
         const cost = { mp: sq.def.reinforce };
@@ -1423,19 +1576,24 @@ const SIM = (() => {
         if (e.order.type === 'garrison') stepGarrisonOrder(G, e);
         if (e.order.type === 'pickup') stepPickup(G, e);
         if (e.order.type === 'recrew') stepRecrew(G, e);
+        if (e.order.type === 'board') stepBoard(G, e);
         if (e.garrison != null) stepGarrisoned(G, e, dt); else stepSquadMove(G, e, dt);
         stepSquadSupport(G, e, dt);
       } else if (e.type === 'vehicle') {
         stepVehicleMove(G, e, dt);
         vehicleWatch(G, e);
+        if (e.cargo && e.cargo.length) stepCargo(G, e, dt);
+        if (e.converting) stepConversion(G, e, dt);
       }
       if (e.type !== 'building' && e.queue && e.queue.length && !e.dead && readyForNext(e)) nextQueued(G, e);   // a building's queue is its production line
     }
+    finishBoarding(G);
     COMBAT.step(G, dt);
     stepDrops(G);
     stepMines(G, dt);
     stepBuildings(G, dt);
     stepBunkers(G, dt);
+    stepHealing(G, dt);
     stepCapture(G, dt);
     stepEconomy(G, dt);
     if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) FOG.update(G);
@@ -1451,6 +1609,7 @@ const SIM = (() => {
     e.dead = true; e.reap = G.t + .1; e.deadT = G.t;
     if (e.type === 'squad' && e.garrison != null) { const h = G.map.houses[e.garrison]; if (h && h.occ === e.id) h.occ = null; }
     if (e.type === 'building') { stampBuilding(G, e, false); G.fx.push({ kind: 'boom', x: e.x, y: e.y, t: G.t, big: 2 }); if (e.def.cost) { const still = G.ents.some(b => b !== e && !b.dead && b.type === 'building' && b.owner === e.owner && b.defId === e.defId); if (!still) G.players[e.owner].built.delete(e.defId); } }
+    if (e.type === 'vehicle' && e.cargo && e.cargo.length) unloadAll(G, e, D.TRANSPORT.deathLoss);
     if (e.type === 'vehicle') {
       G.wrecks = G.wrecks || [];
       const w = { defId: e.defId, art: e.def.art, x: e.x, y: e.y, heading: e.heading, turret: e.turret, t: G.t, side: e.def.side };
@@ -1463,7 +1622,7 @@ const SIM = (() => {
     popRecount(G);
   }
 
-  return { DT, busy, canMine, mineAt, hasSweeper, cachePoint, liveCache, manEmplacement, abandonVehicle, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
+  return { DT, busy, canBoard, boardBlock, conversionBlock, buildingUpgradeBlock, healSources, healRateAt, unloadAll, canMine, mineAt, hasSweeper, cachePoint, liveCache, manEmplacement, abandonVehicle, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
     vetBonus, addXp, event, kill, crewSlot, crewReady, weaponOf, isPinned, updateTerritory, connected, nearReinforcePoint, popRecount, setPath, enemyOf, setup, teardown };
 })();
 if (typeof module !== 'undefined') module.exports = SIM;

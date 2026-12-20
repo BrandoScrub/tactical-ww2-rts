@@ -57,6 +57,8 @@ const HUD = (() => {
     cache: g => { g.fillStyle = '#6f7a4a'; g.fillRect(-14, -4, 9, 16); g.fillRect(-4, -4, 9, 16); g.fillStyle = '#9a7a4e'; g.fillRect(6, 2, 10, 10); g.fillRect(4, -9, 10, 10); g.strokeStyle = '#2a2016'; g.lineWidth = 1; g.strokeRect(6, 2, 10, 10); g.strokeRect(4, -9, 10, 10); },
     bunker: g => { g.fillStyle = '#a9a9a2'; g.beginPath(); g.moveTo(-15, 12); g.lineTo(-12, -6); g.lineTo(12, -6); g.lineTo(15, 12); g.closePath(); g.fill(); g.fillStyle = '#7d8a5a'; g.fillRect(-12, -10, 24, 5); g.fillStyle = '#222'; g.fillRect(-8, 0, 16, 3); },
     howitzer: g => { g.lineWidth = 4; g.beginPath(); g.moveTo(-6, 4); g.lineTo(14, -10); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-6, 4); g.lineTo(-15, 13); g.moveTo(-6, 4); g.lineTo(-3, 14); g.stroke(); g.beginPath(); g.arc(-4, 6, 6, 0, 7); g.stroke(); },
+    board: g => { g.fillStyle = '#c9b88c'; g.fillRect(-15, -2, 24, 10); g.fillRect(-15, 8, 16, 4); g.beginPath(); g.arc(5, 10, 4, 0, 7); g.fill(); g.fillStyle = '#5ad6ff'; g.beginPath(); g.moveTo(2, -16); g.lineTo(14, -16); g.lineTo(14, -12); g.lineTo(8, -5); g.lineTo(2, -12); g.closePath(); g.fill(); },
+    unloadv: g => { g.fillStyle = '#c9b88c'; g.fillRect(-15, -2, 24, 10); g.fillRect(-15, 8, 16, 4); g.beginPath(); g.arc(5, 10, 4, 0, 7); g.fill(); g.fillStyle = '#5ad6ff'; g.beginPath(); g.moveTo(8, -16); g.lineTo(14, -9); g.lineTo(14, -5); g.lineTo(2, -5); g.lineTo(2, -9); g.closePath(); g.fill(); },
     medical: g => { g.fillStyle = '#fff'; g.fillRect(-13, -13, 26, 26); g.fillStyle = '#d02a2a'; g.fillRect(-4, -11, 8, 22); g.fillRect(-11, -4, 22, 8); },
     mgbunker: g => { g.fillStyle = '#a9a9a2'; g.fillRect(-14, -2, 28, 14); g.lineWidth = 3; g.beginPath(); g.moveTo(-2, 2); g.lineTo(16, -8); g.stroke(); },
     sticky: g => { g.fillStyle = '#c9b88c'; g.beginPath(); g.arc(-2, 4, 10, 0, 7); g.fill(); g.fillStyle = '#5a4a30'; g.fillRect(-6, -2, 8, 12); g.strokeStyle = '#e8dcc0'; g.beginPath(); g.moveTo(5, -4); g.lineTo(14, -14); g.stroke(); },
@@ -174,9 +176,18 @@ const HUD = (() => {
         const def = SIM.unitDef(u), why = SIM.prodBlock(G, e, u);
         out[keys[i]] = { img: unitIcon(u), label: def.name, tip: `<b>${def.name}</b><div class="role">${def.role}</div>${clsLine(def)}${rangeLine(u)}${def.standIn ? '<div class="note">Stand-in: ' + def.standIn + '</div>' : ''}<div>${costStr(def.cost)} &middot; ${def.pop} pop &middot; ${def.time}s</div>`, cost: def.cost, disabled: !!why, why, act: () => issue(G, [e.id], { type: 'produce', unit: u }) };
       });
-      out[7] = { img: ico('rally'), label: 'Set rally point', tip: '<b>Set rally point</b><div>New units walk here after they are produced.</div>', act: () => { ui.mode = { type: 'rally', id: e.id }; } };
+      if (e.def.produce.length) out[7] = { img: ico('rally'), label: 'Set rally point', tip: '<b>Set rally point</b><div>New units walk here after they are produced.</div>', act: () => { ui.mode = { type: 'rally', id: e.id }; } };
       // the HQ card holds one place-building button per tier (reference board 08, item 6): both armies order their base
       // buildings here and they raise themselves (CoH3); engineers and pioneers don't build them
+      // support buildings (the US Medical Station) and the HQ's own upgrades (the Wehrmacht's Medical Station)
+      if (e.def.retreat) (P.F.support || []).forEach((bid, i) => {
+        const def = D.BUILDINGS[bid], why = SIM.buildReqMissing(G, 0, bid) || (!SIM.canAfford(P, def.cost) ? 'Not enough resources' : null);
+        out[4 + i] = { img: buildingIcon(bid), label: def.name, tip: `<b>${def.name}</b><div>${def.about || ''}</div><div>${costStr(def.cost)} &middot; ${def.time}s build</div><div class="note">Ordered from the HQ; it builds itself. Place it inside your territory.</div>`, cost: def.cost, disabled: !!why, why, act: () => startPlace(bid, e.id) };
+      });
+      (e.def.upgrades || []).forEach((id, i) => {
+        const U2 = D.HEAL.hqUpgrades[id], done = e.upgrades && e.upgrades.has(id), why = SIM.buildingUpgradeBlock(G, e, id);
+        out[5 + i] = { img: ico('medical'), label: U2.name, tip: `<b>${U2.name}</b><div>${U2.about}</div><div>${costStr(U2.cost)} &middot; ${U2.time}s</div>${e.upgrading && e.upgrading.id === id ? `<div>Researching: ${Math.round(e.upgrading.t / e.upgrading.total * 100)}%</div>` : ''}`, cost: U2.cost, disabled: !!why, why: done ? 'Done' : why, done, act: () => issue(G, [e.id], { type: 'upgrade', id }) };
+      });
       if (e.def.retreat) P.F.buildings.forEach((bid, i) => {
         const def = D.BUILDINGS[bid], why = SIM.buildReqMissing(G, 0, bid) || (!SIM.canAfford(P, def.cost) ? 'Not enough resources' : null);
         if (why === 'Already built') return;
@@ -224,6 +235,14 @@ const HUD = (() => {
     out[1] = { img: ico('stop'), label: 'Stop', tip: '<b>Stop</b>', act: () => issue(G, sel.map(s => s.id), { type: 'stop' }) };
     if (e.type === 'vehicle') out[2] = { img: ico('reverse'), label: 'Reverse', tip: '<b>Reverse</b><div>Back away keeping the front armour on the enemy.</div>', act: () => { ui.mode = { type: 'reverse' }; } };
     out[3] = { img: ico('retreat'), label: 'Retreat', tip: '<b>Retreat</b><div>Fall back to the headquarters. Retreating squads take less fire and recover from suppression.</div>', act: () => issue(G, sel.map(s => s.id), { type: 'retreat' }) };
+    if (e.type === 'vehicle' && e.def.transport) {
+      const tr = sel.filter(s => s.type === 'vehicle' && s.cargo && s.cargo.length), n = (e.cargo || []).length;
+      out[6] = { img: ico('unloadv'), label: 'Unload', tip: `<b>Unload</b><div>Everyone out behind the vehicle (${D.TRANSPORT.unload}s). Holds ${e.def.transport} squads; right-click it with infantry to board. Shift queues it after the move.</div><div>${n ? n + ' aboard: ' + e.cargo.map(c => c.def.name).join(', ') : 'Empty'}</div>`, disabled: !tr.length, why: 'Nobody aboard', act: () => issue(G, tr.map(s => s.id), { type: 'unload' }, ui.queue || false) };
+    }
+    if (e.type === 'vehicle') (e.def.conversions || []).forEach((id, i) => {
+      const C = D.HEAL.conversions[id], why = SIM.conversionBlock(G, e, id), done = e.conversion === id;
+      out[8 + i] = { img: ico('medical'), label: C.name, tip: `<b>${C.name}</b><div>${C.about}</div><div>${costStr(C.cost[P.side] || C.cost)} &middot; ${C.time}s</div>${e.converting ? `<div>Converting: ${Math.round(e.converting.t / e.converting.total * 100)}%</div>` : ''}`, cost: C.cost[P.side] || C.cost, disabled: !!why, why, done, act: () => issue(G, [e.id], { type: 'upgrade', id }) };
+    });
     if (e.type === 'squad' && e.garrison != null) out[2] = { img: ico('unload'), label: 'Exit building', tip: '<b>Exit building</b><div>Leave the house. Any move order also brings the squad out.</div>', act: () => issue(G, sel.filter(s => s.garrison != null).map(s => s.id), { type: 'unload' }) };
     if (e.type === 'squad') {
       let a = 4;
@@ -335,8 +354,9 @@ const HUD = (() => {
     const name = `<div class="own" style="color:${RENDER.TEAM[e.owner] || '#bbb'}">${own ? 'You' : e.owner < 0 ? 'Nobody' : 'Enemy'} &middot; ${P.F.name}</div><h3>${e.def.name}</h3>`;
     if (e.type === 'building') {
       const hp = Math.max(0, e.hp / e.maxHp);
-      put(body, name + (e.def.reinforce ? '<div class="hl">Can reinforce infantry.</div>' : '') +
-        `<div class="desc">${e.built < 1 ? 'Under construction: ' + Math.round(e.built * 100) + '%' : 'Produces: ' + e.def.produce.map(u => SIM.unitDef(u).name).join(', ') + '.'}</div>` +
+      const heals = e.def.heal || (e.upgrades && e.upgrades.has('medical'));
+      put(body, name + (e.def.reinforce ? `<div class="hl">Can reinforce infantry.${heals ? ' Heals infantry within ' + (e.def.heal || D.HEAL.hqUpgrades.medical).reach + ' m out of combat.' : ''}</div>` : '') +
+        `<div class="desc">${e.built < 1 ? 'Under construction: ' + Math.round(e.built * 100) + '%' : e.def.produce.length ? 'Produces: ' + e.def.produce.map(u => SIM.unitDef(u).name).join(', ') + '.' : (e.def.about || '')}${e.upgrading ? ' Researching ' + D.HEAL.hqUpgrades[e.upgrading.id].name + ': ' + Math.round(e.upgrading.t / e.upgrading.total * 100) + '%.' : ''}</div>` +
         (own && e.queue.length ? `<div class="queue">${e.queue.map((q, i) => `<div class="qi" data-q="${i}" title="Click to cancel"><img src="${unitIcon(q.unit)}"><i style="width:${i ? 0 : Math.round(q.t / q.total * 100)}%"></i></div>`).join('')}</div>` : '') +
         `<div class="hp"><i style="width:${hp * 100}%;background:${RENDER.HEALTH_COL(hp)}"></i><span>${Math.ceil(e.hp)} / ${e.maxHp}</span></div>`);
       put(sc, own && e.def.retreat ? `<button class="toggle ${P.autoReinforce ? 'on' : ''}" data-act="reinforce" title="Automatic reinforcement: squads that have lost men refill near base buildings and pay manpower for each man. Toggle off to keep the manpower."><img src="${ico('reinforce')}"><span class="k">T</span></button>` : '');
@@ -356,6 +376,7 @@ const HUD = (() => {
       (e.type === 'squad' && !e.retreating && e.supp > .03 ? `<div class="supp" title="Suppression: past the first mark the squad is suppressed (slower, less accurate), past the second it is pinned (only a retreat order works). It wears off out of fire, faster in cover."><span>Suppression</span><b><i style="width:${Math.round(Math.min(1, e.supp / D.SUPP.cap) * 100)}%;background:${e.suppState === 2 ? RENDER.STATE.pinned.fill : e.suppState === 1 ? RENDER.STATE.suppressed.fill : '#c9a865'}"></i><u style="left:${D.SUPP.suppressed / D.SUPP.cap * 100}%"></u><u style="left:${D.SUPP.pinned / D.SUPP.cap * 100}%"></u></b></div>` : '') +
       `<div class="weap">${weapons.join(' &middot; ')}</div>` +
       (e.type === 'vehicle' ? `<div class="armor">Armour ${e.def.armor.join(' / ')} (front / side / rear)</div>` : '') +
+      (e.type === 'vehicle' && e.def.transport ? `<div class="hl">Carries ${e.def.transport} squads${(e.cargo || []).length ? ': ' + e.cargo.map(c => c.def.name + ' (' + c.models.filter(m => m.alive).length + ')').join(', ') : ' (empty)'}.${e.conversion === 'medical' ? ' Medical: heals infantry near it when stopped.' : e.converting ? ' Converting: ' + Math.round(e.converting.t / e.converting.total * 100) + '%' : ''}</div>` : '') +
       `<div class="hp"><i style="width:${Math.round(hpf * 100)}%;background:${RENDER.HEALTH_COL(hpf)}"></i></div>`);
     put(sc, (e.upgrades && e.upgrades.size ? [...e.upgrades].map(u => `<div class="eq" title="${(e.def.upgrades.find(x => x.id === u) || {}).name}"><img src="${ico(u === 'flame' ? 'flame' : 'lmg')}"></div>`).join('') : ''));
   }
@@ -640,6 +661,14 @@ const HUD = (() => {
       issue(G, units, { type: 'attack', target: t.id }, Q); marker(wx, wy, '#ff6a5a'); return;
     }
     if (t && t.owner === 1) { issue(G, units, { type: 'attack', target: t.id }, Q); marker(wx, wy, '#ff6a5a'); return; }
+    // our own half-track: the nearest infantry squads climb in, as many as it has room for (builders repair it instead
+    // when only builders are selected and it is damaged)
+    if (t && t.owner === 0 && t.type === 'vehicle' && t.def.transport && !(t.hp < t.maxHp && sel.every(s => s.def && s.def.builder))) {
+      const inf = sel.filter(s => SIM.canBoard(s, t)).sort((a, b) => U.dist2(a.x, a.y, t.x, t.y) - U.dist2(b.x, b.y, t.x, t.y)).slice(0, t.def.transport - (t.cargo || []).length);
+      if (inf.length) { issue(G, inf.map(s => s.id), { type: 'board', target: t.id }, Q); marker(t.x, t.y, '#7fe0ff'); if (!ui.touch) flash(inf.length > 1 ? 'Boarding' : inf[0].def.name + ' boarding'); return; }
+      const why = sel.find(s => s.type === 'squad') ? SIM.boardBlock(sel.find(s => s.type === 'squad'), t) : null;
+      if (why) { flash(why); return; }
+    }
     if (t && t.owner === 0 && t.type !== 'squad' && t.hp < t.maxHp && !(t.type === 'building' && t.built < 1)) {
       const builders = sel.filter(s => s.def && s.def.builder).map(s => s.id);
       if (builders.length) { issue(G, builders, { type: 'repair', target: t.id }, Q); return; }
@@ -708,6 +737,7 @@ const HUD = (() => {
     const t = entAt(x, y), mine = selEnts().filter(s => s.owner === 0);
     // a point's icon with units selected: take it
     if (mine.length && mine[0].type !== 'building' && pointIconAt(x, y)) { rightUp(fake(x, y, ui.queue)); return; }
+    if (t && t.owner === 0 && t.type === 'vehicle' && t.def.transport && mine.some(s => SIM.canBoard(s, t)) && !ui.multi) { rightUp(fake(x, y, ui.queue)); return; }
     if (t && t.owner === 0 && !(mine.length && mine.some(s => s.def && s.def.builder) && t.type !== 'squad' && t.hp < t.maxHp && !(t.built < 1) && !ui.multi)) { mouse.drag = null; leftUp(fake(x, y, ui.multi)); return; }
     if (mine.length && mine[0].type !== 'building' || mine.length && mine[0].type === 'building' && !t) { rightUp(fake(x, y, ui.queue)); return; }
     mouse.drag = null; leftUp(fake(x, y));
