@@ -1424,9 +1424,10 @@ const SIM = (() => {
       if (!hit) continue;
       q.alive = false; q.firedT = G.t;
       const src = G.byId.get(q.by) || null;
+      const victim = hit.owner;   // read before the blast: a vehicle it knocks out is abandoned and changes owner
       COMBAT.mineBlast(G, q, def, hit, src);
-      G.players[hit.owner].mineHits = (G.players[hit.owner].mineHits || 0) + 1;
-      event(G, hit.owner, 'lost', hit.def.name + ' hit a mine', q.x, q.y);
+      G.players[victim].mineHits = (G.players[victim].mineHits || 0) + 1;
+      event(G, victim, 'lost', hit.def.name + ' hit a mine', q.x, q.y);
     }
   }
 
