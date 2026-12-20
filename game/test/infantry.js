@@ -49,7 +49,7 @@ for (let g = 0; g < games; g++) {
       prevAlive.set(e.id, al.length);
       if (e.dead || !al.length) continue;
       if (!seen.has(e.id)) { seen.add(e.id); A(k, 'fielded'); }
-      xpOf.set(e.id, [k, e.xp, al.length]);
+      xpOf.set(e.id, [k, e.xp, al.length, e.dodges || 0]);
       if (!sample) continue;
       A(k, 'time', sdt);
       const enemies = G.ents.filter(o => !o.dead && o.owner === 1 - e.owner && o.type !== 'building' && FOG.visible(G, e.owner, o));
@@ -113,7 +113,7 @@ for (let g = 0; g < games; g++) {
       if (G.map.points.some(p => p.owner !== e.owner && Math.hypot(p.x - e.x, p.y - e.y) < p.radius)) A(k, 'tCapturing', sdt);
     }
   }
-  for (const [, [k, xp]] of xpOf) A(k, 'xp', xp);
+  for (const [, [k, xp, , dg]] of xpOf) { A(k, 'xp', xp); A(k, 'dodges', dg); }
   // kills: count by xp? use G.stats if present
   process.stderr.write(`game ${g} done t=${G.t.toFixed(0)} over=${JSON.stringify(G.over)}\n`);
 }
@@ -132,7 +132,8 @@ const ROWS = [['fielded', t => String(t.fielded || 0)], ['minutes alive', t => (
   ['orders/min', t => r(t, 'orders', 'time', 60, 1)], ['about-turns/min (new move > 90 deg off within 6 s)', t => r(t, 'reversals', 'time', 60, 2)],
   ['stuck 3 s, per min', t => r(t, 'stuck3s', 'time', 60, 2)], ['on a road in contact %', t => r(t, 'tRoadContact', 'tContact')], ['capturing %', t => r(t, 'tCapturing', 'time')],
   ['men lost/min', t => r(t, 'menLost', 'time', 60, 2)], ['of them: walking %', t => r(t, 'lostMoving', 'menLost')], ['of them: retreating %', t => r(t, 'lostRetreating', 'menLost')], ['of them: building %', t => r(t, 'lostBuilding', 'menLost')],
-  ['xp/min', t => r(t, 'xp', 'time', 60)], ['retreats/min', t => r(t, 'retreats', 'time', 60, 2)]];
+  ['xp/min', t => r(t, 'xp', 'time', 60)], ['grenades thrown/min', t => (60 * Object.keys(t).filter(a => a.startsWith('ability:') && /Grenade/.test(a) && !/smoke/.test(a)).reduce((a, b) => a + t[b], 0) / t.time).toFixed(2)],
+  ['grenade dodges/min', t => r(t, 'dodges', 'time', 60, 2)], ['retreats/min', t => r(t, 'retreats', 'time', 60, 2)]];
 const ks = [...INF].filter(k => T[k]);
 console.log('| | ' + ks.join(' | ') + ' |'); console.log('|---'.repeat(ks.length + 1) + '|');
 for (const [n, f] of ROWS) console.log('| ' + n + ' | ' + ks.map(k => f(T[k])).join(' | ') + ' |');
