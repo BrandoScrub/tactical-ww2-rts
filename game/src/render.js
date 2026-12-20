@@ -1515,8 +1515,12 @@ const RENDER = (() => {
       c.strokeStyle = ok ? '#6f6' : '#f55'; c.lineWidth = 2; c.beginPath(); c.ellipse(sx, sy, g.r * 31 * k, g.r * 15.5 * k, 0, 0, U.TAU); c.stroke();
       if (g.err) { c.fillStyle = '#fbb'; c.font = '600 13px Inter'; c.textAlign = 'center'; c.fillText(g.err, sx, sy - 30 * k); c.textAlign = 'left'; }
     } else if (g.kind === 'line') {
-      const [ax, ay] = toScreen(g.x, g.y), [bx, by] = toScreen(g.x2, g.y2);
-      c.strokeStyle = 'rgba(120,255,160,.85)'; c.lineWidth = 4 * k; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+      // sections that can't go there (through a house, on top of other cover) show red and are left out
+      const secs = g.secs || [{ ax: g.x, ay: g.y, bx: g.x2, by: g.y2 }];
+      c.lineWidth = 4 * k;
+      for (const q of secs) { const [ax, ay] = toScreen(q.ax, q.ay), [bx, by] = toScreen(q.bx, q.by); c.strokeStyle = q.err ? 'rgba(255,90,80,.85)' : 'rgba(120,255,160,.85)'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
+      const bad = secs.find(q => q.err);
+      if (bad) { const [sx, sy] = toScreen(g.x2, g.y2); c.fillStyle = '#fbb'; c.font = '600 13px Inter'; c.fillText(secs.every(q => q.err) ? bad.err : 'Red sections are left out', sx + 10, sy - 10); }
     } else if (g.kind === 'target') {
       const [sx, sy] = toScreen(g.x, g.y); c.strokeStyle = g.err ? '#f66' : '#ffcf4a'; c.lineWidth = 2;
       c.beginPath(); c.ellipse(sx, sy, (g.r || 4) * 31 * k, (g.r || 4) * 15.5 * k, 0, 0, U.TAU); c.stroke();

@@ -146,8 +146,10 @@ const MAP = (() => {
     for (const l of def.sandbags || []) addLine('sandbags', l, { cover: 'heavy', hp: 220 });
     /* sandbags ringing the points (map-placed, heavy cover): arcs facing the map centre for resource points, three
        even arcs round a victory point, so both sides' points are dug in alike. An arc that would lie on a road is
-       turned round the point, a step at a time, until it is clear of it. */
+       turned round the point, a step at a time, until it is clear of it, and likewise off walls, hedges, other
+       sandbags and houses (they used to be laid straight over a wall that crossed the ring). */
     const onRoad = (x, y) => inside(x | 0, y | 0) && m.road[idx(x | 0, y | 0)] > 0;
+    const taken = (x, y) => onRoad(x, y) || coversIn(m, x, y, 1.2).length > 0 || houseAt(m, x, y, 1.5);
     if (def.pointBags !== false) for (const p of m.points) {
       const n = p.type === 'victory' ? 3 : p.type === 'standard' ? 1 : 2, r = p.radius + 3.5, span = .55;
       const base = Math.atan2(H / 2 - p.y, W / 2 - p.x) + (p.type === 'victory' ? Math.PI / 2 : n === 2 ? -Math.PI / 2 * .6 : 0);
@@ -158,7 +160,7 @@ const MAP = (() => {
         let a = null;
         for (const step of [0, .25, -.25, .5, -.5, .75, -.75, 1, -1, 1.3, -1.3]) {
           const t = a0 + step, ps = arcAt(t);
-          if (ps.every(([x, y]) => inside(x | 0, y | 0) && !onRoad(x, y)) && used.every(u => Math.abs(U.angNorm(u - t)) > span * 2.2)) { a = t; break; }
+          if (ps.every(([x, y]) => inside(x | 0, y | 0) && !taken(x, y)) && used.every(u => Math.abs(U.angNorm(u - t)) > span * 2.2)) { a = t; break; }
         }
         if (a == null) continue;
         used.push(a);
@@ -167,8 +169,9 @@ const MAP = (() => {
       }
     }
 
-    /* ---- trees: olive groves planted in rows in olive fields, cypress lines, single trees; light cover, stop vehicles ---- */
-    const tree = (kind, x, y) => { if (clear(x, y)) m.trees.push({ x, y, kind, s: R.range(.85, 1.2), seed: R.int(0, 1e6) }); };
+    /* ---- trees: olive groves planted in rows in olive fields, cypress lines, single trees; light cover, stop vehicles.
+       None grows out of a wall, hedge or sandbag line. ---- */
+    const tree = (kind, x, y) => { if (clear(x, y) && !coversIn(m, x, y, kind === 'olive' ? 1.8 : 1.2).length) m.trees.push({ x, y, kind, s: R.range(.85, 1.2), seed: R.int(0, 1e6) }); };
     for (const f of m.fields) if (f.kind === 'olive') {
       const c = Math.cos(f.rot), s = Math.sin(f.rot);
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -540,6 +543,26 @@ const MAP = (() => {
       for (const o of m.houses) if (o.id > h.id && !o.pit && Math.abs(o.x - h.x) < (o.w + h.w) / 2 + 1 && Math.abs(o.y - h.y) < (o.d + h.d) / 2 + 1) problems.push(`houses at ${at(h.x, h.y)} and ${at(o.x, o.y)} overlap`);
       for (const p of m.points) if (Math.abs(p.x - h.x) < h.w / 2 + p.radius - 1 && Math.abs(p.y - h.y) < h.d / 2 + p.radius - 1) warn.push(`house at ${at(h.x, h.y)} is inside a point's circle`);
       for (const b of m.bases) if (U.dist2(h.x, h.y, b.x, b.y) < 34 * 34) problems.push(`house at ${at(h.x, h.y)} is inside a base (keep 34 m from the HQ)`);
+    }
+    // things that make no sense where they stand: a house on a road's verge, a wall or hedge through a house or along a
+    // road, cover lines lying on top of each other, a crater in the road or a house
+    const roadAt = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h ? m.road[(y | 0) * m.w + (x | 0)] : 0;
+    for (const h of m.houses) if (!h.pit) {
+      let touch = false;
+      for (let y = Math.floor(h.y - h.d / 2 - 1); y < h.y + h.d / 2 + 1 && !touch; y++) for (let x = Math.floor(h.x - h.w / 2 - 1); x < h.x + h.w / 2 + 1; x++) if (roadAt(x, y)) { touch = true; break; }
+      if (touch) problems.push(`house at ${at(h.x, h.y)} is less than 1 m from a road (keep houses off the verge)`);
+    }
+    const along = (c, n) => Array.from({ length: n + 1 }, (_, i) => [c.ax + (c.bx - c.ax) * i / n, c.ay + (c.by - c.ay) * i / n]);
+    for (const c of m.covers) if (c.alive) {
+      const S = along(c, Math.max(4, Math.ceil(Math.hypot(c.bx - c.ax, c.by - c.ay) * 2)));
+      const inner = S.filter(([x, y]) => Math.hypot(x - c.ax, y - c.ay) > .9 && Math.hypot(x - c.bx, y - c.by) > .9);   // the ends may meet the next piece of a line
+      for (const h of m.houses) if (!h.dead && inner.some(([x, y]) => Math.abs(x - h.x) < h.w / 2 + .6 && Math.abs(y - h.y) < h.d / 2 + .6)) problems.push(`a ${c.kind} at ${at(c.ax, c.ay)} runs into the house at ${at(h.x, h.y)}`);
+      if (inner.some(([x, y]) => roadAt(x, y) === 2)) problems.push(`a ${c.kind} at ${at(c.ax, c.ay)} lies across a road`);
+      for (const o of m.covers) if (o.alive && o.id > c.id && inner.some(([x, y]) => U.segDist2(x, y, o.ax, o.ay, o.bx, o.by) < .6 * .6)) problems.push(`a ${c.kind} at ${at(c.ax, c.ay)} lies on a ${o.kind} at ${at(o.ax, o.ay)}`);
+    }
+    for (const c of m.craters) {
+      if (roadAt(c.x, c.y) === 2) problems.push(`crater at ${at(c.x, c.y)} is in a road`);
+      if (houseAt(m, c.x, c.y, c.r)) problems.push(`crater at ${at(c.x, c.y)} is in a house`);
     }
     for (const c of m.covers) if (c.alive && (c.kind === 'wall' || c.kind === 'hedge')) for (const b of m.bases) if (U.segDist2(b.x, b.y, c.ax, c.ay, c.bx, c.by) < 30 * 30) { problems.push(`a ${c.kind} at ${at(c.ax, c.ay)} is inside a base (keep 30 m from the HQ)`); break; }
     for (const p of m.points) for (const q of m.points) if (q.id > p.id && U.dist2(p.x, p.y, q.x, q.y) < (p.radius + q.radius + 4) ** 2) problems.push(`points at ${at(p.x, p.y)} and ${at(q.x, q.y)} are too close`);
