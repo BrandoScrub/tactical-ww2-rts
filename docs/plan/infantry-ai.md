@@ -137,11 +137,24 @@ Results, main fe3b8fe → PR 2, 6 scenario matches × 10 min (every squad on the
 `balance.js 16 20`, seeds 101 / 501, US wins: main 9 / 7 (16 of 32), PR 2 7 / 7 (14 of 32); German sniper kills
 1.0–1.1 → 1.6–1.8 a game (it is built 0.1–0.3 times a game).
 
+### PR 3: danger-aware paths (2026-12-20)
+
+- `AI.threatLayer`: each second an AI side marks on a 2 m grid the ground its visible enemies can shoot, with a sight
+  line from them: a set-up MG's arc and reach cost 4 a metre, other squads' reach (up to 35 m) 1, vehicles that shoot
+  infantry 1.5, at most 8 a cell (`THREAT`, stand-ins).
+- `MAP.findPath(..., cost)`: A* adds that to every metre walked; the straight-line shortcut and the string-pull no
+  longer cut back through danger the path went round. `SIM.setPath` uses it for AI infantry only (CoH3 squads go
+  where the player sends them).
+- A squad whose path now crosses a lane it isn't in (the gun set up after the path was found) finds its way again.
+
+`node game/test/infantryai.js`: across 12 set-up MG lanes, metres walked inside the lane 488 → 133 (−73%), paths
+674 → 1046 m (+55%). In whole matches the time-in-lane and under-fire numbers barely move (they are mostly squads
+standing at points, not walking). `balance.js 16 20`, seeds 101 / 501 / 901, US wins: main 5 / 9 / 10 (24 of 48),
+PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
+
 ### Next (PR 2 and later)
 
-1. **Danger-aware paths:** an A* cost layer per side, rebuilt once a second from visible enemies: cells in a set-up MG
-   lane or within an enemy squad's reach with no cover cost more, cells beside cover less. Used for AI infantry moves
-   and player attack-move.
+1. ~~Danger-aware paths~~: PR 3. Still open: cells beside cover could cost less, so squads hug walls on the way.
 2. ~~Snipers~~ and ~~grenade dodge~~: PR 2. Still open: moving out of a mortar barrage once its first shell lands
    (team weapons do this since PR #42), and closing to grenade range on a good target.
 3. **Close-range squads close by cover:** Riflemen and Panzergrenadiers advance cover to cover toward their best
