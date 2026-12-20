@@ -12,18 +12,18 @@ const AI = (() => {
   /* a house or field work a squad can go into: not a cache, a gun pit or a converted bunker */
   const holdable = h => !h.noGarrison && !h.role;
   const CAP = { de_brummbaer: 1, de_wirbelwind: 1, de_nebel: 1, de_flak30: 1, de_kettenkrad: 1, us_dozer: 1, de_tiger: 1, us_pershing: 1, de_stoss: 2, us_scouts: 1, de_bike: 1, us_jeep: 1, de_mortar: 2, us_mortar: 2, de_hmg: 2, us_hmg: 2, de_sniper: 1, us_sniper: 1, de_251: 1, us_halftrack: 1 };
-  /* fighting vehicles (fuel cost, not a transport) wanted before teching to tier 3 and 4: without this the AI saved its
-     fuel for the next building for the whole game and never fielded a vehicle */
   /* Tech order and when each step is taken: once `army` squads are out or after `t` seconds, and (until `vehUntil` s) once
      `veh` fighting vehicles are out. Like a CoH3 player, the German AI picks one tier-2 Kompanie for the match (either
-     unlocks the Panzer Kompanie) and adds the other only late. (Before: it built both, then wanted two vehicles before
-     the Panzer Kompanie, and the fuel never added up to a tank in 20 minutes.) standIn: the gate numbers. */
+     unlocks the Panzer Kompanie) and adds the other only late; one vehicle, not two, before the top building. (Before:
+     the German AI built both, then wanted two vehicles before the Panzer Kompanie, and the fuel never added up to a tank
+     in 20 minutes.) The vehicle wanted before the top building is why the AI fields any at all: without it, it saved
+     its fuel for the next building the whole game. standIn: the gate numbers. */
   const TECH = {
     us: () => [
       { b: 'us_barracks', army: 0, t: 0 },
       { b: 'us_wsc', army: 4, t: 220 },
-      { b: 'us_motorpool', army: 6, t: 330, veh: 1, vehUntil: 600 },
-      { b: 'us_depot', army: 8, t: 480, veh: 2, vehUntil: 840 },
+      { b: 'us_motorpool', army: 6, t: 330 },
+      { b: 'us_depot', army: 8, t: 480, veh: 1, vehUntil: 840 },
     ],
     de: (S, G) => {
       const first = S.branch || (S.branch = G.rng() < .5 ? 'de_luftwaffe' : 'de_pzgren'), other = first === 'de_luftwaffe' ? 'de_pzgren' : 'de_luftwaffe';
