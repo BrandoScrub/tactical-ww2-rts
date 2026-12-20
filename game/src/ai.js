@@ -643,7 +643,7 @@ const AI = (() => {
      Below FIX.low health (or FIX.crit with an engine or gun critical), a vehicle breaks off, backs away from armour or guns in front of it, then
      drives to the repair spot behind the HQ and waits there; the nearest engineers come and fix it. It returns to the
      fight at FIX.done. An immobilised one stays and fights, and engineers go to it when the ground round it is clear. */
-  const FIX = { low: .25, crit: .4, done: .92, backOff: 14, spotSpace: 6 };
+  const FIX = { low: .25, crit: .4, done: .92, backOff: 14, spotSpace: 6, hide: 21 };
   function repairSpot(G, slot, v) {
     const hq = SIM.hqOf(G, slot); if (!hq) return null;
     const ax = hq.rally.x - hq.x, ay = hq.rally.y - hq.y, L = Math.hypot(ax, ay) || 1;
@@ -685,9 +685,22 @@ const AI = (() => {
     // armour or anti-tank in front: back off first, front plate toward them
     const threat = visibleEnemies.find(o => U.dist2(o.x, o.y, e.x, e.y) < 45 * 45 && (o.type === 'vehicle' || (SIM.weaponOf(o) && SIM.weaponOf(o).kind === 'at') || (o.models && o.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at'))));
     if (threat && !e.backT) {
-      const away = Math.atan2(e.y - threat.y, e.x - threat.x), bx = e.x + Math.cos(away) * FIX.backOff, by = e.y + Math.sin(away) * FIX.backOff;
-      const q = MAP.nearestOpen(MAP.navGrids(G.map).veh, G.map, bx, by, MAP.mainRegion(G.map, true));
-      e.backT = G.t + 6; SIM.issue(G, [e.id], { type: 'reverse', x: q.x, y: q.y }); return true;
+      const away = Math.atan2(e.y - threat.y, e.x - threat.x), grid = MAP.navGrids(G.map).veh;
+      // reverse to the nearest spot behind it (FIX.hide m at most) that no visible gun or tank can see: behind a house,
+      // a crest, trees. It turns for home out of their sight; with none close, the old 14 m. 736 skirmishes: vehicles that
+      // died on the way to repair 104 -> 94 (of about 430 that broke off), all vehicles lost 192 -> 185
+      let q = null;
+      if (FIX.hide) {
+        const guns = visibleEnemies.filter(o => o.type === 'vehicle' || (SIM.weaponOf(o) && SIM.weaponOf(o).kind === 'at') || (o.models && o.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at')));
+        for (let r = 6; r <= FIX.hide && !q; r += 3) for (const a of [0, .45, -.45, .9, -.9]) {
+          const x = e.x + Math.cos(away + a) * r, y = e.y + Math.sin(away + a) * r;
+          if (!MAP.walkable(grid, G.map, x, y) || !MAP.lineClear(grid, G.map, e.x, e.y, x, y)) continue;
+          if (guns.every(o => !MAP.los(G.map, o.x, o.y, x, y))) { q = { x, y }; break; }
+        }
+      }
+      const hid = !!q;
+      if (!q) q = MAP.nearestOpen(grid, G.map, e.x + Math.cos(away) * FIX.backOff, e.y + Math.sin(away) * FIX.backOff, MAP.mainRegion(G.map, true));
+      e.backT = G.t + (hid ? Math.hypot(q.x - e.x, q.y - e.y) / (e.def.speed * .45) + 1 : 6); SIM.issue(G, [e.id], { type: 'reverse', x: q.x, y: q.y }); return true;
     }
     if (e.order.type === 'reverse' && e.backT > G.t) return true;
     if (e.order.type !== 'move' || Math.hypot(e.order.x - spot.x, e.order.y - spot.y) > 3) SIM.issue(G, [e.id], { type: 'move', x: spot.x, y: spot.y });

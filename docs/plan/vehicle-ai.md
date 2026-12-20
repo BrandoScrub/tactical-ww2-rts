@@ -31,6 +31,17 @@ Result on main at 84b9826 (mines, snares, transports in), 368 skirmishes (16 per
 Cause of the old behaviour: `stepVehicleMove` dropped `faceTo` whenever the vehicle had fired in the last 3 s, so any tank
 in a fight kept the heading it arrived with. AI moves away from a target were driven forward, so it arrived tail-on.
 
+**Second PR: back into cover before turning home.** A hurt AI vehicle falling back for repair reverses to the nearest
+spot behind it (up to `FIX.hide`, 21 m) that no visible enemy gun or tank can see, then turns for home; with no such
+spot close by it backs off 14 m as before. 736 skirmishes (32 per vehicle) on main at 7c87b91: vehicles that died on
+the way to repair 104 → 94 of about 430 that broke off; all vehicles lost 192 → 185.
+
+Tried in the same runs and dropped: keeping vehicles out of snare and satchel reach (each enemy squad with a sticky bomb,
+Panzerfaust or satchel counted as a danger zone of its throwing range + 3 m). Time within 12 m of enemy infantry fell
+5.9% → 4.2% and enemy tanks killed rose 132 → 144, but vehicles lost rose 192 → 200 (staying 21 m off infantry pushed
+them into anti-tank gun and tank reach); with the cover retreat as well, 202. Needs a smarter version (only for light
+vehicles, or only while the snare is off cooldown as far as the AI could know).
+
 **Tried and dropped** (on main at 11c9610, same 368 skirmishes, 88 vehicles lost before):
 
 - Reversing all the way out of the threat's reach when falling back for repair (instead of 14 m then turning): 109
@@ -44,11 +55,12 @@ in a fight kept the heading it arrived with. AI moves away from a target were dr
 Numbered by size of the gap. Numbers from `vehicles_study.js` on main at 84b9826, before the PR above (scen = the 368
 skirmishes; match = 12 AI-vs-AI matches of 25 min).
 
-1. **The AI never fields its tanks.** In 12 full matches neither AI built a Sherman, Pz IV, Panther, Tiger, Pershing,
+1. **The AI never fields its tanks.** (After PR #54, 12 matches on 7c87b91: 4 StuGs and 1 M10, still no Panzer IV,
+   Sherman or heavier. Left for the faction balance work.) In 12 full matches neither AI built a Sherman, Pz IV, Panther, Tiger, Pershing,
    M10, Hellcat, Brummbär or dozer; three StuGs in 12 matches. Every vehicle fight is light vehicles and the Marder.
    This is production (`spend` in `ai.js`), not movement, but it is why the AI's armour plays nothing like CoH3's,
    where a medium tank arrives around minutes 10-14. Biggest gap; suggest its own thread.
-2. **Retreating shows the rear.** A hurt vehicle reverses 14 m, then turns and drives home with its rear to whatever
+2. **Retreating shows the rear** (partly done: it now backs into cover first when there is some). A hurt vehicle reverses 14 m, then turns and drives home with its rear to whatever
    hurt it, and many that break off die before reaching repair (scen: dozer 8 of 16, Wirbelwind 7 of 16, Sherman 5 of
    16, Brummbär 5 of 14). In CoH3 players back a hurt tank out and pop smoke (several tanks have smoke dischargers).
    Proposal: vehicle smoke as an ability the AI uses when it breaks off; a reverse speed per vehicle from CoH3 data
@@ -61,7 +73,7 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
 4. **Light vehicles zig-zag.** The 222, Panzer II, dozer, Stuart, 221, M8, motorcycle and jeep take 14-18 new spots a
    minute (heavies 6-8). Slowing re-planning down cost more vehicles. Proposal: re-plan on events (new threat seen,
    target dead, hit from a new side) and keep the current spot otherwise, unless it is now in anti-tank reach.
-5. **Light tanks and the dozer drive into infantry.** Dozer 15%, Kettenkrad 15%, Panzer II 12%, Stuart 11%, Sherman
+5. **Light tanks and the dozer drive into infantry** (one try dropped, see above). Dozer 15%, Kettenkrad 15%, Panzer II 12%, Stuart 11%, Sherman
    and Wirbelwind 10% of their life within 12 m of enemy infantry, which now carry snares and satchels. CoH3 AI kites
    infantry at the edge of its range. The 12 m floor in `rangePlan` is only used when choosing spots, not on the way.
 6. **Tanks fight alone.** In full matches vehicles had no friendly squad within 30 m for much of their combat time
