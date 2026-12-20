@@ -22,7 +22,11 @@ async def run(p, name, ctx_args):
     await pg.click('#mm-watch')
     await pg.wait_for_function("window.G && G.spectate && document.querySelector('.specbar .fogb')", timeout=60000)
     # let both armies spread out a little, then hold still
-    await pg.evaluate("() => { for (let i = 0; i < 90 / SIM.DT; i++) { AI.step(G, 1); AI.step(G, 0); SIM.step(G, SIM.DT); } }")
+    # (and, since the fog view is what is checked, on until each side has an enemy unit it can't see: when the armies
+    # meet early every unit can be in sight, which says nothing about the fog button)
+    await pg.evaluate("""() => { for (let i = 0; i < 90 / SIM.DT; i++) { AI.step(G, 1); AI.step(G, 0); SIM.step(G, SIM.DT); }
+        const hid = s => G.ents.some(e => !e.dead && e.owner === 1 - s && e.type !== 'building' && !FOG.visible(G, s, e));
+        for (let i = 0; i < 120 / SIM.DT && !(hid(0) && hid(1)); i++) { AI.step(G, 1); AI.step(G, 0); SIM.step(G, SIM.DT); } }""")
     await pg.evaluate("() => { HUD.ui.paused = true; }")
     count = """() => { const r = [0, 1].map(s => G.ents.filter(e => !e.dead && e.owner === s && e.type !== 'building'));
                        return { all: r.map(a => a.length), shown: r.map(a => a.filter(e => FOG.shown(G, e)).length),

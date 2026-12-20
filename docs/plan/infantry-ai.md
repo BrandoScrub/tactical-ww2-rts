@@ -1,0 +1,129 @@
+# Infantry AI: how squads move and fight
+
+Review of every infantry squad (not team weapons or vehicles; other threads cover those), started 2026-12-20.
+How each one paths, uses cover, sets up and fights in AI-vs-AI matches, what it lacks next to CoH3, and the fixes.
+
+## How it was measured
+
+`node game/test/infantry.js [games] [minutes] [seed] [out.json]` runs AI-vs-AI matches and samples every infantry
+squad five times a second. `SCEN=1` places every infantry squad of both sides by its HQ at the start (in normal matches
+the Panzergrenadiers, Stoßtruppen and the US sniper almost never get built); `RICH=1` tops up resources. It prints one
+row per measure, one column per squad type. "Under fire" means hit in the last 3 s; cover is judged per man against
+the nearest visible enemy, the way the game rolls it.
+
+Baseline (main at 11c9610): 16 normal matches of 20 min (seeds 101 and 501), 12 rich matches of 16 min, 20 scenario
+matches of 10 min.
+
+## What every squad gets wrong (main, before PR 1)
+
+| | Riflemen | Engineers | Scouts | Bazooka | US sniper | Grenadiers | Pioneers | Panzergren. | Stoßtruppen | Panzerschreck | DE sniper |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| under fire in the open % | 63–79 | 72–84 | 70–73 | 70–84 | 48–95 | 54–61 | 64–67 | 45–65 | 61–62 | 64–76 | 65–88 |
+| under fire while walking % | 51–55 | 47–73 | 50–61 | 46–54 | 68–79 | 32–45 | 46–54 | 40–43 | 23–48 | 50–59 | 53–87 |
+| about-turns a minute | 2.0–3.7 | 1.0–3.4 | 2.9–3.7 | 1.3–1.8 | 2.5–3.6 | 2.0–3.0 | 0.7–1.1 | 2.5–5.0 | 3.3–4.2 | 2.8–4.1 | 1.1–3.8 |
+| in a set-up MG lane, s/min | 0.6–3.5 | 0.3–1.5 | 1.1–3.3 | 0.5–3.3 | 0.5–1.5 | 0.2–1.6 | 0–0.4 | 0.1–1.4 | 0–0.5 | 0–1.8 | 0–0.7 |
+| by a tank with no AT weapon, s/min | 2.6–4.1 | 1.6–2.3 | 2.4–8.4 | – | 0–0.9 | 0–3.3 | 0–1.4 | 0 | 0–0.1 | – | 0–2.0 |
+| another squad within 8 m % | 21–41 | 10–33 | 14–34 | 19–41 | 22–40 | 17–40 | 9–25 | 23–36 | 21–24 | 20–41 | 13–33 |
+| firing distance / best range, m | 24 / 9 | 25 / 7–14 | 24 / – | 23 / – | 38–40 / 49 | 24–26 / 34 | 23–26 / 7–14 | 25–27 / 24 | 22–28 / – | 27 / – | 37–41 / 49 |
+
+Ranges are over the three kinds of run. "About-turn": a new move order more than 90° off the last one within 6 s.
+
+**All squads**
+
+- **Orders fight each other.** Three AI rules move a squad: best fighting range (`engage`, every 3 s), "caught in the
+  open, take cover" and the point picker. They undid each other: range sends the squad to a spot in the open, cover
+  pulls it to a wall, range moves it off the wall 3 s later. 11–16 orders and 2–5 about-turns a minute, and half the
+  time under fire is spent walking. The point picker also re-sent squads to a new random spot by the same point about
+  every 12 s while they walked.
+- **Pathing ignores danger.** `MAP.findPath` is A* on the 1 m grid with a small road bonus; it knows nothing of cover,
+  enemy sight or machine-gun lanes. Only `engage` avoids MG lanes, so walks to a point ran through them (US Riflemen
+  3.3 s/min in a set-up lane). 20–35% of time in contact is spent on roads.
+- **Cover is scarce where they stand.** When a squad stood shot at in the open, there was no cover within 10 m in
+  57% of that time. The AI can't fix that alone: Valle del Tevere has little cover inside the capture circles, and a
+  squad taking a point must stay in the circle.
+- **Squads stack.** 20–40% of the time another squad of ours is within 8 m; men stand 2–3.5 mates within 4 m of each
+  other, so a grenade (4–5 m) or a mortar shell catches several.
+- **No answer to tanks.** Squads with no anti-tank weapon stood within 22 m of tanks they can't scratch.
+- **Grenades:** thrown only at heavy cover or team weapons (0.1–0.25 a minute), never at a stacked squad; nobody
+  moves out of an incoming grenade or barrage. CoH3 players dodge grenades all game, and CoH2/CoH3 CPU opponents are
+  known to as well (community knowledge, no official source found).
+- **High ground** is almost never used (1–14% of shots from 2.5 m higher); squads don't look for it.
+- **Range:** close-range squads don't close by cover: Riflemen (best ~9 m) fight at ~24 m, the Grenadiers' game.
+
+**Per squad**
+
+- **Riflemen:** worst MG-lane walkers and the most stacked. Fight outside their best range. Breach and frag rare.
+- **Engineers / Pioneers:** kept digging when shot at: up to 36% (Engineers) and 30% (Pioneers) of their men were lost
+  while building. 40–60% of their losses come while walking between jobs.
+- **Scouts:** treated as Riflemen; the most time beside enemy tanks (up to 8 s/min) and the most often stuck
+  (0.2–0.5 times a minute). No recon behaviour (scouting ahead, spotting for mortars).
+- **Bazooka / Panzerschreck:** with no vehicle in sight they stand in the open not firing (2–4 s/min); against
+  vehicles they fire from ~30 m, the edge of their 35 m reach, good.
+- **Snipers (both):** walk 60–67% of their life and 70–87% of their time under fire is spent walking. One hit makes
+  them retreat (the "lost a third of its men" rule rounds to one man), 1–2 retreats a minute. CoH3 snipers sit still,
+  camouflaged, at 40+ m and relocate after a few shots.
+- **Grenadiers:** the best-behaved: fight near their range, most breaches. Still stack and walk in the open.
+- **Panzergrenadiers / Stoßtruppen:** most about-turns (up to 5 a minute); seldom built by the AI at all.
+
+## Fixes
+
+### PR 1: movement core (2026-12-20)
+
+`game/src/ai.js`, numbers in `MOVE` (all stand-ins):
+
+- **Commit:** a squad sent to a fighting or cover spot gets there and stays 5 s before `engage` or the cover rule
+  move it again. A squad that arrives and is shot in the open may still take nearby cover.
+- **Under fire:** heavy cover scores 5 (was 3), light 2.5 (1.5), and cover right by the squad is among the spots
+  `engage` weighs. A squad already at or inside its best range also pays 0.12 a metre walked (was 0.05); one that has
+  to close to fight (Riflemen against Grenadiers) doesn't, or it never closes.
+- **Spread:** spots within 7 m of another of our squads, or where one is heading, score 2 less; point destinations
+  are re-rolled up to 6 times to keep 7 m apart.
+- **Points:** a squad keeps the point it is walking to unless another scores 15 better, and isn't re-sent while it
+  walks; a point whose straight way in crosses a set-up enemy MG lane scores 60 less.
+- **Tanks:** a squad with no anti-tank weapon and no snare ready, within 22 m of a tank it can't hurt, falls back to
+  32 m, to cover if there is some. A squad with a sticky bomb or Panzerfaust ready stays and throws it.
+- **Builders:** shot at while building (not in heavy cover, enemy within 45 m), they leave for cover; a half-dug
+  position is finished later (`fortify`).
+
+Results, main (8b0e0c9, with mines and snares) → PR 1, same seeds (6 normal matches × 18 min / 6 scenario × 10 min):
+
+| | normal | scenario |
+|---|---|---|
+| about-turns a minute (Riflemen / Grenadiers) | 2.34 → 0.82 / 1.91 → 0.92 | 2.38 → 0.70 / 3.30 → 1.13 |
+| orders a minute (Riflemen / Grenadiers) | 14.7 → 6.2 / 10.2 → 6.5 | 16.8 → 5.8 / 12.4 → 6.0 |
+| by a tank with no AT, s/min (Riflemen / Engineers) | 5.0 → 1.1 / 2.0 → 0.5 | 1.4 → 0.2 / 1.0 → 0.8 |
+| in an MG lane, s/min (Riflemen / Scouts) | 4.0 → 3.3 / 3.5 → 2.3 | 0.1 → 0.0 / 0.3 → 0.3 |
+| under fire while walking % (Riflemen / Scouts) | 55 → 42 / 60 → 42 | 49 → 44 / 50 → 43 |
+| under fire in the open % (Riflemen / Scouts) | 75 → 64 / 71 → 62 | 80 → 75 / 70 → 61 |
+| another squad within 8 m % (Riflemen / Grenadiers) | 25 → 13 / 12 → 17 | 38 → 22 / 30 → 17 |
+| men lost while building % (Engineers / Pioneers) | 9 → 0 / 10 → 5 | 1 → 0 / 40 → 0 |
+
+Squads still spend most of their time under fire in the open: when one stood shot at in the open, there was no
+cover within 10 m 57% of the time (above). That needs danger-aware paths and, likely, more cover by the points (a map
+question).
+
+`node game/test/balance.js 16 20`, seeds 101 / 501 / 901, US wins: main 8 / 7 / 2 (17 of 48), PR 1 7 / 6 / 4 (17 of
+48). With the walking cost on for every squad under fire it was 12 of 48 (US squads stopped closing to their range);
+with no under-fire weighting at all, 16. The seeds alone swing the US from 2 to 8 wins in 16 on main.
+Rechecked on main 5b8aa0d (transports, hold fire, prone, ammunition), seeds 101 / 501: main 5 / 11 (16 of 32),
+PR 1 6 / 7 (13 of 32). That run also hit a crash in the mines code (a tank knocked out by a mine is abandoned
+before the hit is counted against its owner); main fixed the same thing in PR #42.
+
+### Next (PR 2 and later)
+
+1. **Danger-aware paths:** an A* cost layer per side, rebuilt once a second from visible enemies: cells in a set-up MG
+   lane or within an enemy squad's reach with no cover cost more, cells beside cover less. Used for AI infantry moves
+   and player attack-move.
+2. **Snipers:** pick a spot at 40–48 m in cover, stay still (camouflage), relocate after a few shots or when shot at;
+   a one-man squad retreats only below half health.
+3. **Grenade and barrage dodge (AI):** a squad with an enemy grenade, satchel or barrage landing within its blast
+   steps 6 m out of it; AI grenades also go at stacked squads (3+ men within 4 m), not only at heavy cover.
+4. **Close-range squads close by cover:** Riflemen and Panzergrenadiers advance cover to cover toward their best
+   range when the target is in the open, or flank a target in heavy cover (lowers "firing into heavy cover").
+5. **Wider men spacing in a fight** (about 3 m), so one grenade can't catch half a squad.
+6. **AT squads** with no vehicle in sight hold back in cover behind the line instead of standing in the open.
+7. **Scouts:** run ahead of the army to points and spot (sight 45 m), keep out of fights.
+8. **High ground:** a small bonus for spots 2.5 m+ higher than the target in `engage`.
+
+Open question for the owner: should **player** squads get any of this (cover on arrival already matches CoH3)? CoH3
+leaves it to the player, so for now it is AI-only, plus the player's attack-move through `AI.assist`.
