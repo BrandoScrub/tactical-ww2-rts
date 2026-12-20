@@ -1,8 +1,8 @@
 """Tactical map and hold fire through real input, PC and phone.
 PC: M opens the map; a click on your squad's icon selects it, a right-click on a point's icon sends it to capture, a
-right-click on ground moves it, a box drag selects; F switches hold fire on and off; a double-click looks there and
+right-click on ground moves it, a box drag selects; T switches hold fire on and off; a double-click looks there and
 closes the map; M and Esc close it. Phone: the map button opens it, tap a squad then ground to move it, the hold-fire
-button on the card, the close button. Prints 'tacmap ok' when every step holds."""
+switch beside the card, the close button. Prints 'tacmap ok' when every step holds."""
 import asyncio, os, sys
 from playwright.async_api import async_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html'
@@ -48,21 +48,21 @@ async def run(p, name, ctx_args):
     o = await pg.evaluate(f"() => {{ const e = G.byId.get({pos[2]}); return {{ type: e.order.type, x: e.order.x, y: e.order.y }}; }}")
     check(o['type'] == 'move' and abs(o['x'] - pt[2]) < 12 and abs(o['y'] - pt[3]) < 12, f'an order on a point icon sends it there ({o})')
     if phone:
-        # the map covers the screen: close it, then hold fire from the card
+        # the map covers the screen: close it, then hold fire from the switch beside the card
         await pg.tap('.tacx'); await pg.wait_for_timeout(300)
         check(not await pg.evaluate("() => HUD.ui.tac"), 'the close button closes the map')
-    # hold fire from the card (PC: F, with the map still open)
-    if phone: await pg.tap('.card .slot:nth-child(8)')
-    else: await pg.keyboard.press('f')
+    # hold fire from the switch beside the card (PC: T, with the map still open)
+    if phone: await pg.tap('.slotcol [data-act=hold]')
+    else: await pg.keyboard.press('t')
     await pg.wait_for_timeout(300)
     hf = await pg.evaluate(f"() => !!G.byId.get({pos[2]}).holdFire")
-    armed = await pg.evaluate("() => document.querySelector('.card .slot:nth-child(8)').classList.contains('armed')")
+    armed = await pg.evaluate("() => { HUD.update(); const b = document.querySelector('.slotcol [data-act=hold]'); return !!(b && b.classList.contains('on')); }")
     check(hf and armed, f'hold fire switches on and its button lights ({hf}, {armed})')
     await pg.evaluate("() => HUD.drawTac()")
     await pg.wait_for_timeout(200)
     await pg.screenshot(path=f'{SHOTS}/tac-{name}-holdfire.png')
-    if phone: await pg.tap('.card .slot:nth-child(8)')
-    else: await pg.keyboard.press('f')
+    if phone: await pg.tap('.slotcol [data-act=hold]')
+    else: await pg.keyboard.press('t')
     await pg.wait_for_timeout(300)
     hf = await pg.evaluate(f"() => !!G.byId.get({pos[2]}).holdFire")
     check(not hf, 'pressed again, hold fire switches off')

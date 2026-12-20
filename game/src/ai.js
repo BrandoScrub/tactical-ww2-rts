@@ -27,6 +27,7 @@ const AI = (() => {
     const mine = G.ents.filter(e => !e.dead && e.owner === slot);
     spend(G, me, mine, S);
     fortify(G, me, mine, S);
+    mines(G, me, mine, S);
     command(G, me, mine, S);
   }
 
@@ -90,9 +91,9 @@ const AI = (() => {
         // and a sandbag line 4 m in front of it, across the line of fire
         const fx = x + Math.cos(face) * 4.2, fy = y + Math.sin(face) * 4.2, px = -Math.sin(face) * 3, py = Math.cos(face) * 3;
         const sb = { type: 'build', what: 'sandbags', x: fx - px, y: fy - py, x2: fx + px, y2: fy + py };
-        // only on open ground: not into a house, a wall or the position itself
-        const nav = MAP.navGrids(G.map).inf; let clear = true;
-        for (let t = 0; t <= 1.0001 && clear; t += .125) { const qx = sb.x + (sb.x2 - sb.x) * t, qy = sb.y + (sb.y2 - sb.y) * t; if (!MAP.walkable(nav, G.map, qx, qy) || MAP.houseAt(G.map, qx, qy, 1)) clear = false; }
+        // only on open ground: not into a house, onto a wall or other cover, across a road, or into the position itself
+        const nav = MAP.navGrids(G.map).inf; let clear = SIM.lineSections(G, 'sandbags', sb.x, sb.y, sb.x2, sb.y2).every(q => !q.err);
+        for (let t = 0; t <= 1.0001 && clear; t += .125) { const qx = sb.x + (sb.x2 - sb.x) * t, qy = sb.y + (sb.y2 - sb.y) * t; if (!MAP.walkable(nav, G.map, qx, qy) || MAP.houseAt(G.map, qx, qy, 1) || G.map.road[(qy | 0) * G.map.w + (qx | 0)]) clear = false; }
         if (clear) b.fortQueue = sb;
         return;
       }
@@ -644,6 +645,72 @@ const AI = (() => {
       if (engage(G, me, S, e, vis, G.map.points, { type: 'attackMove', x: am.x, y: am.y })) e.engaged = true;
     }
   }
+  /* Snares and satchels (CoH3 players throw them at vehicles in reach and at guns and garrisons that sit still).
+     A snare goes at the nearest enemy vehicle within its range plus SNARE_AI.chase m; a satchel at a set-up team
+     weapon, a garrison, an enemy field work or a vehicle that has stopped, within its range plus SATCHEL_AI.chase m,
+     with SATCHEL_AI.spare munitions left over. Stand-in numbers. */
+  const SNARE_AI = { chase: 6 }, SATCHEL_AI = { chase: 6, spare: 20 };
+  function charges(G, me, e, visibleEnemies) {
+    const abs = e.def.abilities || [];
+    const sn = abs.find(a => D.ABILITIES[a].snare && (e.cooldowns[a] || 0) < G.t && SIM.canAfford(me, D.ABILITIES[a].cost));
+    if (sn) {
+      const A = D.ABILITIES[sn];
+      const v = visibleEnemies.filter(o => o.type === 'vehicle' && o.owner >= 0).map(o => ({ o, d: Math.hypot(o.x - e.x, o.y - e.y) - o.def.length / 2 })).filter(t => t.d < A.range + SNARE_AI.chase).sort((a, b) => a.d - b.d)[0];
+      if (v) { SIM.issue(G, [e.id], { type: 'ability', id: sn, x: v.o.x, y: v.o.y, target: v.o.id }); return true; }
+    }
+    const sa = abs.find(a => D.ABILITIES[a].satchel && (e.cooldowns[a] || 0) < G.t && me.res.mu >= (D.ABILITIES[a].cost.mu || 0) + SATCHEL_AI.spare);
+    if (sa) {
+      const A = D.ABILITIES[sa], reach = A.range + SATCHEL_AI.chase;
+      const still = o => o.type === 'squad' ? (o.garrison != null || (o.crew && o.crew.state === 'deployed')) : o.type === 'vehicle' && o.speed < .5;
+      const t = visibleEnemies.filter(o => o.owner >= 0 && still(o) && U.dist2(o.x, o.y, e.x, e.y) < reach * reach).sort((a, b) => U.dist2(a.x, a.y, e.x, e.y) - U.dist2(b.x, b.y, e.x, e.y))[0]
+        || G.map.houses.find(h => h.pit && !h.dead && h.built >= 1 && h.owner === 1 - me.slot && (h.gun || h.cache || h.bunker) && U.dist2(h.x, h.y, e.x, e.y) < reach * reach && FOG.seen(G, me.slot, h.x, h.y));
+      if (t) {
+        const at = t.type === 'squad' && t.crew && t.crew.state === 'deployed' ? t.crew : t;
+        SIM.issue(G, [e.id], { type: 'ability', id: sa, x: at.x, y: at.y }); return true;
+      }
+    }
+    return false;
+  }
+
+  /* Mines (CoH3 engineers mine the way into points they hold). Now and then a free builder with munitions to spare
+     lays one on the enemy's route into the held point nearest the front, MINES_AI.near-far m out from the point, at
+     the most squeezed stretch; an anti-tank mine once enemy armour has been seen (or late), else an anti-personnel
+     one. A few at a time. A builder fits the Hazard Removal Package once one of ours has hit a mine or the match runs
+     long, and a sweeper defuses mines it found when no enemy is near. Stand-in numbers. */
+  const MINES_AI = { from: 150, every: 25, max: 4, spare: 15, near: 7, far: 22, gap: 5, atFrom: 480, sweepFrom: 420, sweepSpare: 10, defuseR: 30, quiet: 25 };
+  function mines(G, me, mine, S) {
+    const slot = me.slot, builders = mine.filter(e => e.type === 'squad' && e.def.builder && !e.retreating);
+    const quiet = e => !G.ents.some(o => !o.dead && o.owner === 1 - slot && o.type !== 'building' && U.dist2(o.x, o.y, e.x, e.y) < MINES_AI.quiet * MINES_AI.quiet && FOG.visible(G, slot, o));
+    const idle = e => e.order.type === 'idle' && !e.buildQueue.length && !e.fortQueue && !(e.queue && e.queue.length) && G.t - e.lastHit > 6;
+    // sweep: defuse what our sweepers found
+    for (const b of builders) {
+      if (!SIM.hasSweeper(b) || !idle(b) || !quiet(b)) continue;
+      const q = (G.mines || []).filter(m => m.alive && m.owner !== slot && m.seen[slot] && U.dist2(m.x, m.y, b.x, b.y) < MINES_AI.defuseR ** 2 && !mine.some(o => o.order && o.order.type === 'defuse' && o.order.mine === m.id))
+        .sort((a, c) => U.dist2(a.x, a.y, b.x, b.y) - U.dist2(c.x, c.y, b.x, b.y))[0];
+      if (q) SIM.issue(G, [b.id], { type: 'defuse', mine: q.id });
+    }
+    // fit a minesweeper on one builder
+    if (!builders.some(SIM.hasSweeper) && ((me.mineHits || 0) > 0 || G.t > MINES_AI.sweepFrom) && me.res.mu >= D.SWEEPER.cost.mu + MINES_AI.sweepSpare) {
+      const b = builders.find(e => idle(e) && !e.upgrading && SIM.nearReinforcePoint(G, e) && (e.def.upgrades || []).some(u => u.id === 'sweeper'));
+      if (b) SIM.issue(G, [b.id], { type: 'upgrade', id: 'sweeper' });
+    }
+    // lay
+    if (G.t < MINES_AI.from || (S.mineT || 0) > G.t) return;
+    S.mineT = G.t + MINES_AI.every;
+    const ours = (G.mines || []).filter(m => m.alive && m.owner === slot);
+    if (ours.length >= MINES_AI.max) return;
+    const b = builders.find(e => (e.def.mines || []).length && idle(e) && quiet(e)); if (!b) return;
+    const kind = (S.armour || 0) > 0 || G.t > MINES_AI.atFrom ? 'at' : 'ap', id = b.def.mines.find(m => D.MINES[m].kind === kind) || b.def.mines[0], def = D.MINES[id];
+    if (me.res.mu < (def.cost.mu || 0) + MINES_AI.spare) return;
+    const hq = SIM.hqOf(G, slot), foe = SIM.hqOf(G, 1 - slot); if (!hq || !foe) return;
+    const held = G.map.points.filter(p => p.owner === slot && Math.hypot(p.x - hq.x, p.y - hq.y) < 110).sort((a, c) => Math.hypot(a.x - foe.x, a.y - foe.y) - Math.hypot(c.x - foe.x, c.y - foe.y));
+    for (const p of held.slice(0, 3)) {
+      const spots = approach(G, slot, p).filter(q => { const d = Math.hypot(q.x - p.x, q.y - p.y); return d > p.radius + MINES_AI.near - 4 && d < p.radius + MINES_AI.far; })
+        .filter(q => !ours.some(m => U.dist2(m.x, m.y, q.x, q.y) < MINES_AI.gap * MINES_AI.gap) && !SIM.canMine(G, slot, id, q.x, q.y)).sort((a, c) => c.w - a.w);
+      if (spots.length) { SIM.issue(G, [b.id], { type: 'build', what: id, x: spots[0].x, y: spots[0].y }); return; }
+    }
+  }
+
   function command(G, me, mine, S) {
     const slot = me.slot, enemy = 1 - slot, pts = G.map.points;
     const hq = SIM.hqOf(G, slot); if (!hq) return;
@@ -676,7 +743,9 @@ const AI = (() => {
         // just back from a retreat: wait to refill
         if (al < e.maxModels && SIM.nearReinforcePoint(G, e) && me.res.mp > e.def.reinforce) { if (e.order.type !== 'idle') SIM.issue(G, [e.id], { type: 'stop' }); continue; }
       } else if (e.type === 'vehicle' && vehicleFix(G, me, e, visibleEnemies)) continue;
-      if (e.def.builder && (e.order.type === 'build' || e.order.type === 'repair')) continue;
+      if (e.def.builder && (e.order.type === 'build' || e.order.type === 'repair' || e.order.type === 'defuse')) continue;
+      // a snare or satchel on its way: let it land
+      if (e.type === 'squad' && e.order.type === 'ability' && D.ABILITIES[e.order.id] && (D.ABILITIES[e.order.id].snare || D.ABILITIES[e.order.id].satchel)) continue;
       // repair: a vehicle falling back for it (wherever it is, if the ground round it is clear), else any damaged one near
       if (e.def.builder) {
         const safe = v => !visibleEnemies.some(o => U.dist2(o.x, o.y, v.x, v.y) < 25 * 25);
@@ -685,6 +754,7 @@ const AI = (() => {
           .sort((a, b) => (b.fixing ? 1 : 0) - (a.fixing ? 1 : 0) || U.dist2(a.x, a.y, e.x, e.y) - U.dist2(b.x, b.y, e.x, e.y))[0];
         if (hurt) { SIM.issue(G, [e.id], { type: 'repair', target: hurt.id }); continue; }
       }
+      if (e.type === 'squad' && charges(G, me, e, visibleEnemies)) continue;
       // anti-tank: go for visible vehicles
       const atWeapon = e.type === 'squad' ? e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at') || (SIM.weaponOf(e) && SIM.weaponOf(e).kind === 'at') : !!e.def.weapons.length && D.W[e.def.weapons[0]].kind === 'cannon' && D.W[e.def.weapons[0]].pen[0] >= 150;
       if (atWeapon) {
@@ -717,7 +787,7 @@ const AI = (() => {
       }
       // grenades at enemies in cover
       if (e.type === 'squad' && e.def.abilities && (me.res.mu > 40 || e.crew)) {   // the HE barrage is free
-        const ab = e.def.abilities.find(a => !D.ABILITIES[a].shots && a !== 'breach' && !D.ABILITIES[a].smoke && (e.cooldowns[a] || 0) < G.t);
+        const ab = e.def.abilities.find(a => !D.ABILITIES[a].shots && a !== 'breach' && !D.ABILITIES[a].smoke && D.ABILITIES[a].target === 'ground' && !D.ABILITIES[a].satchel && (e.cooldowns[a] || 0) < G.t);
         if (ab) {
           const A = D.ABILITIES[ab];
           const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon));

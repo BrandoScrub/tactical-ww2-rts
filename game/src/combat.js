@@ -382,14 +382,61 @@ const COMBAT = (() => {
     G.projectiles.push({ kind: 'grenade', ax: m.x, ay: m.y, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, t0: G.t, t1: G.t + ab.fuse + d / 18, land: G.t + d / 18, ab, src: sq.id, owner: sq.owner, arc: .4 });
     m.since = 0; m.aim = Math.atan2(y - m.y, x - m.x);
   }
+  /* An anti-tank snare at one vehicle (CoH3 Sticky Bomb, Panzerfaust). It lands where the vehicle is; a vehicle that has
+     driven clear of it by then (more than SNARE.miss m past its hull) is missed. A sticky bomb that lands on the hull
+     sticks and goes off after its fuse wherever the vehicle drives. */
+  const SNARE = { miss: 2.5, rocketSpeed: 70, throwSpeed: 18, standIn: 'miss distance' };
+  function fireSnare(G, sq, m, v, ab) {
+    const d = Math.hypot(v.x - m.x, v.y - m.y), fly = d / (ab.rocket ? SNARE.rocketSpeed : SNARE.throwSpeed);
+    G.projectiles.push({ kind: ab.rocket ? 'rocket' : 'grenade', ax: m.x, ay: m.y, x: v.x, y: v.y, t0: G.t, t1: G.t + fly + (ab.fuse || 0), land: G.t + fly, ab, src: sq.id, owner: sq.owner, snare: v.id, arc: ab.rocket ? 0 : .4 });
+    if (ab.rocket) G.fx.push({ kind: 'muzzle', x: m.x, y: m.y, t: G.t, big: 1, life: .25 });
+    m.since = 0; m.aim = Math.atan2(v.y - m.y, v.x - m.x);
+  }
+  function snareHit(G, v, ab, src) {
+    const dmg = ab.dmg + (src && src.vet >= 2 ? 40 : 0);   // CoH3: +40 damage at veterancy 2
+    damageVehicle(G, v, dmg, src);
+    G.fx.push({ kind: 'pen', x: v.x, y: v.y, t: G.t, life: .8 });
+    G.fx.push({ kind: 'boom', x: v.x, y: v.y, t: G.t, big: .5, life: 1.2 });
+    if (v.dead || v.owner < 0) return;
+    const c = v.crit || (v.crit = { engine: 0, gun: false, shockT: 0 });
+    c.shockT = G.t + CRIT.shock;
+    let what = 'Crew shocked';
+    if (v.hp <= v.maxHp * .5 && c.engine < 1) { c.engine = 1; what = 'Engine damaged, crew shocked'; }
+    SIM.event(G, v.owner, 'lost', v.def.name + ' snared: ' + what, v.x, v.y);
+  }
+  /* a mine goes off: the blast hurts men nearby (vehicles are dealt with here, not by the blast) */
+  function mineBlast(G, q, def, hit, src) {
+    explode(G, q.x, q.y, def.dmg, def.aoe, 0, src, q.owner, def.kind === 'at' ? 1.3 : .8, 'mine');
+    if (hit.type !== 'vehicle') return;
+    damageVehicle(G, hit, def.vehDmg, src);
+    if (hit.dead || hit.owner < 0) return;
+    const c = hit.crit || (hit.crit = { engine: 0, gun: false, shockT: 0 });
+    // anti-personnel: engine damage. Anti-tank: heavy engine damage; on an engine already damaged it is wrecked (stand-in)
+    const was = c.engine;
+    c.engine = def.kind === 'at' ? (was >= 1 ? 2 : 1) : Math.max(1, was);
+    if (c.engine !== was) SIM.event(G, hit.owner, 'lost', hit.def.name + ': ' + CRIT.names[c.engine === 2 ? 'engine2' : 'engine1'], hit.x, hit.y);
+    if (c.engine === 2 && hit.path) { hit.path = null; if (hit.order.type !== 'attack') hit.order = { type: 'idle' }; }
+  }
   function stepProjectiles(G, dt) {
     const keep = [];
     for (const p of G.projectiles) {
+      // a snare reaching its vehicle: on it (sticks), or the vehicle has got clear
+      if (p.snare && !p.stuck && !p.missed && G.t >= p.land) {
+        const v = G.byId.get(p.snare);
+        if (v && !v.dead && Math.hypot(v.x - p.x, v.y - p.y) < v.def.length / 2 + SNARE.miss) p.stuck = true; else p.missed = true;
+      }
+      if (p.snare && p.stuck) { const v = G.byId.get(p.snare); if (v && !v.dead) { p.x = v.x; p.y = v.y; } }
       if (G.t < p.t1) { keep.push(p); continue; }
       const src = G.byId.get(p.src);
+      if (p.snare) {
+        const v = G.byId.get(p.snare);
+        if (p.stuck && v && !v.dead) snareHit(G, v, p.ab, src);
+        else G.fx.push({ kind: 'boom', x: p.x, y: p.y, t: G.t, big: .5, life: 1.2 });
+        continue;
+      }
       if (p.kind === 'grenade' && p.ab.smoke) popSmoke(G, p.x, p.y, p.ab.smoke);
       else if (p.kind === 'mortar' && p.smoke) popSmoke(G, p.x, p.y, p.smoke);
-      else if (p.kind === 'grenade') explode(G, p.x, p.y, p.ab.dmg, p.ab.aoe, 20, src, p.owner, 1, 'grenade');
+      else if (p.kind === 'grenade') explode(G, p.x, p.y, p.ab.dmg, p.ab.aoe, p.ab.satchel ? 1000 : 20, src, p.owner, p.ab.satchel ? 1.8 : 1, p.ab.satchel ? 'satchel' : 'grenade');
       else if (p.kind === 'mortar') explode(G, p.x, p.y, p.w.dmg, p.w.aoe, p.w.pen[0], src, p.owner, 1.2, 'mortar');
       else if (p.vs) {
         const v = G.byId.get(p.vs);
@@ -436,7 +483,7 @@ const COMBAT = (() => {
         if (near < R2 && e.owner !== owner) addSupp(G, e, BLAST.supp * size * (1 - near / R2 * .7), x, y, src);
       } else if (e.type === 'vehicle') {
         const r = Math.hypot(e.x - x, e.y - y); if (r > radius + e.def.length / 2) continue;
-        if (G.rng() < Math.min(1, pen / e.def.armor[2])) damageVehicle(G, e, dmg * .4 * Math.max(.2, 1 - r / (radius + 2)), src);
+        if (G.rng() < Math.min(1, pen / e.def.armor[2])) damageVehicle(G, e, dmg * (kind === 'satchel' ? 1 : .4) * Math.max(.2, 1 - r / (radius + 2)), src);
       } else if (e.type === 'building') {
         if (Math.abs(e.x - x) < e.w / 2 + radius && Math.abs(e.y - y) < e.d / 2 + radius) damageBuilding(G, e, dmg * .5, src);
       }
@@ -557,6 +604,6 @@ const COMBAT = (() => {
     for (const m of al) { if (cw && m === al[0]) { if (up) s += weaponDps(cw, t, d); continue; } if (m.weapon) s += weaponDps(D.W[m.weapon], t, d); }
     return s;
   }
-  return { EMPLACED, hitEmplacement, weaponDps, unitDps, isLight, BLAST, RANGING, MORTAR, mortarScore, isMg, isTeam, HIGH, highGround, CRIT, step, throwGrenade, facingArmor, squadCover, maxRangeOf, explode, damageModel };
+  return { SNARE, fireSnare, mineBlast, EMPLACED, hitEmplacement, weaponDps, unitDps, isLight, BLAST, RANGING, MORTAR, mortarScore, isMg, isTeam, HIGH, highGround, CRIT, step, throwGrenade, facingArmor, squadCover, maxRangeOf, explode, damageModel };
 })();
 if (typeof module !== 'undefined') module.exports = COMBAT;

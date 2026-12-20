@@ -134,6 +134,7 @@ def main(args):
         lambda: run('weapon profiles, fighting ranges, MG lanes', ['node', 'game/test/ranges.js'], ok='ranges: all good'),
         lambda: run('caches, bunkers, howitzers, new units', ['node', 'game/test/fieldworks.js'], ok='fieldworks ok'),
         lambda: run('Hellcat, dozer, Kettenkrad, 221, Marder, Wirbelwind, Brummbär, Flak 30, Nebelwerfer', ['node', 'game/test/newunits.js'], ok='newunits ok'),
+        lambda: run('mines, sweepers, snares, satchels', ['node', 'game/test/mines.js'], ok='mines ok'),
     ]
     if not quick: steps.append(lambda: run('AI against AI, 8 matches', ['node', 'game/test/soak.js', '8', '18'], ok='no problems'))
     steps += [

@@ -208,5 +208,5 @@ Generated from `art/assets.json` by `python3 tools/list_units.py` (rerun it afte
 - The StuG has no side skirts (they would hide the wheels); the M10 turret top is a dark plate, not a real opening.
 - The pinned `artkit/preview.py` draws a wide top layer (a turret with a long gun) off its hull. The fix is on the engine's
   branch `fix-preview-top-layer`, not merged yet; re-pin after it is. `tools/preview_*.py` here never had the problem.
-- Game: buildings are flat stand-ins (no models yet); battlegroups are structure only; no garrisons, transports, mines or
+- Game: buildings are flat stand-ins (no models yet); battlegroups are structure only; no transports or
   off-map abilities yet; seven units fill CoH3 slots we have no art for (marked `standIn` in `game/src/data.js`).
