@@ -16,6 +16,8 @@ source). Read the ones that touch your task before working, and update them in t
 - `texture-requests.md`: the ChatGPT texture prompts, done and to-do lists, where to resume. Fix tile seams and colour
   matching before textures go in.
 - `coh-autobattler-design.md`: AutoBattler decisions and progress. Update after each merged AutoBattler feature.
+- `infantry-ai.md`: how infantry squads move and fight, what each lacks next to CoH3, the fixes done and next.
+  `node game/test/infantry.js` measures it.
 - `new-unit-art.md` (PR #39/#40 units; still to be folded into the gap analysis as item 31) and
   `air-call-in-models.md` (aircraft and parachutes, kept for later).
 
