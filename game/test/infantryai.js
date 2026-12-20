@@ -3,6 +3,8 @@
 //            AI with dodging off loses more men (over 12 throws)
 //   lanes:   a path across a set-up enemy MG's lane, found with the AI's danger layer, spends under half the metres in
 //            the lane that the shortest path does (12 guns, random spots and facings)
+//   barrage: a Riflemen squad shelled by a mortar barrage leaves after the first shell (AI.leaveBarrage) and loses fewer
+//            men than one that stays (12 barrages)
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
 // Prints 'infantryai ok' when every check holds.
 const path = require('path'), fs = require('fs');
@@ -55,6 +57,21 @@ for (let seed = 1; seed <= 12; seed++) {
 console.log(`across an MG lane, 12 guns: metres in the lane ${laneShort.toFixed(0)} shortest way, ${laneSafe.toFixed(0)} the AI's way; path length ${lenShort.toFixed(0)} / ${lenSafe.toFixed(0)}`);
 check(laneSafe < laneShort * .5, 'the AI path spends under half as long in the lane');
 check(lenSafe < lenShort * 2, 'and is less than twice as long');
+function shelled(leave, seed) {
+  const G = SIM.create({ seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const nav = MAP.navGrids(G.map).inf, q = MAP.nearestOpen(nav, G.map, 60 + G.rng() * 80, 60 + G.rng() * 80);
+  const sq = SIM.spawnSquad(G, 'us_riflemen', 0, q.x, q.y), mo = SIM.spawnSquad(G, 'de_mortar', 1, q.x + 55, q.y); SIM.setup(G, mo, Math.PI);
+  for (let i = 0; i < 120; i++) SIM.step(G, SIM.DT);
+  const n0 = sq.models.filter(m => m.alive).length;
+  SIM.issue(G, [mo.id], { type: 'ability', id: 'barrage', x: sq.x, y: sq.y });
+  for (let i = 0; i < 25 / SIM.DT; i++) { if (leave && i % 20 === 0) AI.leaveBarrage(G, G.players[0], sq); SIM.step(G, SIM.DT); }
+  return n0 - sq.models.filter(m => m.alive).length;
+}
+let shLeave = 0, shStay = 0;
+for (let s = 0; s < 12; s++) { shLeave += shelled(true, 700 + s); shStay += shelled(false, 700 + s); }
+console.log(`mortar barrage on a Riflemen squad, 12 times: men lost leaving ${shLeave}, staying ${shStay}`);
+check(shLeave < shStay * .5, 'a squad that leaves the barrage loses under half as many men');
 function sniperHit(frac) {
   const G = SIM.create({ seed: 77, crewLayout: layout });
   G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));

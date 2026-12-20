@@ -824,6 +824,26 @@ const AI = (() => {
     }
   }
   /* backUp: a medium or heavy tank steps back to a spot behind it closer than this in reverse, when its target is in front (stand-in) */
+  /* Leaving barrages (2026-12-20, docs/plan/infantry-ai.md). Stand-ins:
+     BARRAGE: an enemy shell (mortar, rocket, howitzer) about to land within `r` m of a squad that isn't walking: it
+       moves `move` m away, to cover if there is some, and keeps off for `hold` s. Reacts to the shell landing (as a
+       player sees it), not to the shot. Team weapons have their own rule (teamSafety). */
+  const BARRAGE = { r: 9, move: 13, hold: 10, soon: 1.1 };
+  function leaveBarrage(G, me, e) {
+    if (e.moving || (e.barrageT || 0) > G.t) return false;
+    const sh = G.projectiles.find(p => p.kind === 'mortar' && !p.smoke && p.owner !== me.slot && p.t1 - G.t < BARRAGE.soon && U.dist2(p.x, p.y, e.x, e.y) < BARRAGE.r * BARRAGE.r);
+    if (!sh) return false;
+    const away = Math.atan2(e.y - sh.y, e.x - sh.x), face = e.holdFace != null ? e.holdFace : e.heading;
+    let best = null, bs = 1e9;
+    for (const c of coverSpots(G, e.x + Math.cos(away) * BARRAGE.move * .6, e.y + Math.sin(away) * BARRAGE.move * .6, face, BARRAGE.move, e.x, e.y)) {
+      if (Math.hypot(c.x - sh.x, c.y - sh.y) < BARRAGE.r + 2 || Math.hypot(c.x - e.x, c.y - e.y) < 6) continue;
+      if (c.score < bs) { bs = c.score; best = c; }
+    }
+    const q = best || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, U.clamp(e.x + Math.cos(away) * BARRAGE.move, 3, G.map.w - 3), U.clamp(e.y + Math.sin(away) * BARRAGE.move, 3, G.map.h - 3));
+    SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face });
+    e.barrageT = e.commitT = G.t + BARRAGE.hold; e.barrageDodges = (e.barrageDodges || 0) + 1;
+    return true;
+  }
   const RANGE = { backUp: 25, every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
   /* where this unit must not walk into: machine-gun lanes for infantry, anti-tank reach for vehicles */
   function dangerZones(G, e, visibleEnemies) {
@@ -1119,6 +1139,7 @@ const AI = (() => {
         // just back from a retreat: wait to refill
         if (al < e.maxModels && SIM.nearReinforcePoint(G, e) && me.res.mp > e.def.reinforce) { if (e.order.type !== 'idle') SIM.issue(G, [e.id], { type: 'stop' }); continue; }
       } else if (e.type === 'vehicle') { const fixing = vehicleFix(G, me, e, visibleEnemies); angleArmour(G, e, visibleEnemies); if (fixing) continue; }
+      if (e.type === 'squad' && !e.crew && e.garrison == null && leaveBarrage(G, me, e)) continue;
       // a builder shot at while working leaves the job for cover (a half-dug position is finished later, see fortify);
       // it used to keep digging in the open and lost about a third of its men that way
       if (e.type === 'squad' && e.def.builder && (e.order.type === 'build' || e.order.type === 'repair') && shotAt(G, e) && COMBAT.squadCover(G, e) !== 'heavy') {
@@ -1349,6 +1370,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { DODGE, SNIPE, MOVE, THREAT, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
+  return { DODGE, SNIPE, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;
