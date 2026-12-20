@@ -394,6 +394,7 @@ const RENDER = (() => {
     td: g => { g.beginPath(); g.moveTo(-9, 7); g.lineTo(9, 7); g.lineTo(7, -1); g.lineTo(-7, -3); g.closePath(); g.fill(); g.fillRect(4, -4, 8, 2); },
     house: g => { g.beginPath(); g.moveTo(-8, 0); g.lineTo(0, -8); g.lineTo(8, 0); g.closePath(); g.fill(); g.fillRect(-6, 0, 12, 7); },
     infantry: g => { g.beginPath(); g.arc(0, -6, 3, 0, U.TAU); g.fill(); g.fillRect(-3, -3, 6, 10); },
+    medic: g => { g.fillRect(-2.5, -8, 5, 16); g.fillRect(-8, -2.5, 16, 5); },
     shield: g => { g.beginPath(); g.moveTo(-7, -7); g.lineTo(7, -7); g.lineTo(6, 2); g.lineTo(0, 8); g.lineTo(-6, 2); g.closePath(); g.fill(); },
   };
   /* Unit icon (CoH3 decorator): a shield with the side's colour band on top and the unit glyph. Health is the icon
@@ -1427,8 +1428,9 @@ const RENDER = (() => {
       if (st) { tag(c, STATE[st].label, sx, ty, STATE[st].col); ty += 13; }
       if (e.camo) { tag(c, 'CAMO', sx, ty, '#bfe8b0'); ty += 13; }
       if (e.crew && (e.crew.state === 'setting' || e.crew.state === 'tearing')) { c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy - 2, 18 * s, -Math.PI / 2, -Math.PI / 2 + U.TAU * (1 - e.crew.t / ((SIM.weaponOf(e).setup || 2.5)))); c.stroke(); }
+      if (e.holdFire && e.owner === 0) { tag(c, 'HOLD FIRE', sx, ty, '#ffb0a8'); ty += 13; }
       if (e.building) tag(c, e.order.type === 'repair' ? 'REPAIRING' : 'BUILDING', sx, ty, '#cfe9ff');
-    }
+    } else if (e.type === 'vehicle' && e.holdFire && e.owner === 0) tag(c, 'HOLD FIRE', sx, sy + 20, '#ffb0a8');
     // (health is drawn in the icon above; nothing under it)
     // control group
     if (e.owner === 0 && ui.groupOf) { const g = ui.groupOf(e.id); if (g) { c.fillStyle = '#111'; c.fillRect(sx - 6, sy - 40, 12, 13); c.fillStyle = '#eee'; c.font = '700 10px Inter'; c.textAlign = 'center'; c.fillText(g, sx, sy - 30); c.textAlign = 'left'; } }
@@ -1514,8 +1516,12 @@ const RENDER = (() => {
       c.strokeStyle = ok ? '#6f6' : '#f55'; c.lineWidth = 2; c.beginPath(); c.ellipse(sx, sy, g.r * 31 * k, g.r * 15.5 * k, 0, 0, U.TAU); c.stroke();
       if (g.err) { c.fillStyle = '#fbb'; c.font = '600 13px Inter'; c.textAlign = 'center'; c.fillText(g.err, sx, sy - 30 * k); c.textAlign = 'left'; }
     } else if (g.kind === 'line') {
-      const [ax, ay] = toScreen(g.x, g.y), [bx, by] = toScreen(g.x2, g.y2);
-      c.strokeStyle = 'rgba(120,255,160,.85)'; c.lineWidth = 4 * k; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+      // sections that can't go there (through a house, on top of other cover) show red and are left out
+      const secs = g.secs || [{ ax: g.x, ay: g.y, bx: g.x2, by: g.y2 }];
+      c.lineWidth = 4 * k;
+      for (const q of secs) { const [ax, ay] = toScreen(q.ax, q.ay), [bx, by] = toScreen(q.bx, q.by); c.strokeStyle = q.err ? 'rgba(255,90,80,.85)' : 'rgba(120,255,160,.85)'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
+      const bad = secs.find(q => q.err);
+      if (bad) { const [sx, sy] = toScreen(g.x2, g.y2); c.fillStyle = '#fbb'; c.font = '600 13px Inter'; c.fillText(secs.every(q => q.err) ? bad.err : 'Red sections are left out', sx + 10, sy - 10); }
     } else if (g.kind === 'target') {
       const [sx, sy] = toScreen(g.x, g.y); c.strokeStyle = g.err ? '#f66' : '#ffcf4a'; c.lineWidth = 2;
       c.beginPath(); c.ellipse(sx, sy, (g.r || 4) * 31 * k, (g.r || 4) * 15.5 * k, 0, 0, U.TAU); c.stroke();

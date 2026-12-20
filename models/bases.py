@@ -202,6 +202,39 @@ def us_wsc(w=12, d=9):
     return a
 
 
+def us_medical(w=10, d=7):
+    """Medical Station (CoH3's triage centre): where the wounded are treated and squads refilled. Masses: a long ward
+    tent along the back (the aid ward, beds inside), a white panel with a red cross on its seen end wall (the sign every
+    soldier knows: "medical", from across the field), a fly sheet over stretchers on trestles at the front (triage in the
+    open, the wounded laid out), a big red cross pegged out on the ground beside it (marked for aircraft), a sandbag
+    blast wall at the side and the colours at the back corner. Says: aid post, not a barracks (no squad tents, no drill)."""
+    a = Build('us_medical', 'ward tent with red cross, fly over stretchers in front, ground cross, flag')
+    a.blk('ward_floor', .5, 8.6, .4, 3.8, 0, .25, 'planks', 'a plank floor: the ward is kept out of the mud', tag='base')
+    a.blk('ward_walls', .6, 8.5, .5, 3.7, .25, 1.6, 'us_canvas', 'the ward tent\'s low canvas walls')
+    a.roof('ward_roof', .6, .5, 7.9, 3.2, 1.6, 1.5, 'us_canvas', 'the ward tent roof: a long canvas hall where the wounded lie', over=.25, thick=.08)
+    a.gable_fill('ward_ends', .6, .5, 7.9, 3.2, 1.6, 1.5, 'us_canvas', 'tent ends')
+    a.opening('ward_door', 'y', 3.6, 4.8, 3.7, .25, 1.55, 'the door flap tied back: stretchers carried in from the triage fly')
+    a.blk('cross_panel', 8.5, 8.56, 1.15, 3.05, .55, 2.45, 'air_band', 'a white panel on the seen end wall', tag='signature', grounded=False)
+    a.blk('cross_v', 8.56, 8.6, 1.85, 2.35, .75, 2.25, 'band_red', 'the red cross, upright bar: reads "medical" at a glance', tag='signature', grounded=False)
+    a.blk('cross_h', 8.56, 8.6, 1.35, 2.85, 1.25, 1.75, 'band_red', 'the red cross, cross bar', tag='signature', grounded=False)
+    for i, (x, y) in enumerate(((.8, 4.4), (5.0, 4.4), (.8, 6.6), (5.0, 6.6))):
+        a.beam(f'fly_pole_{i}', (x, y, 0), (x, y, 2.2), .12, 'timber', 'a pole of the triage fly')
+    a.roof('fly', .8, 4.4, 4.2, 2.2, 2.2, .5, 'us_canvas', 'the triage fly: shade over the stretchers, open on all sides', over=.2, thick=.06)
+    for i, x in enumerate((1.4, 3.3)):
+        for j, yy in enumerate((4.9, 5.9)):
+            for k, xx in enumerate((x, x + 1.9)):
+                a.beam(f'trestle_{i}_{j}_{k}', (xx, yy, 0), (xx, yy + .5, .55), .08, 'timber', 'a trestle leg under a stretcher')
+            a.blk(f'stretcher_{i}_{j}', x - .1, x + 2.0, yy, yy + .55, .55, .7, 'us_canvas', 'a stretcher on its trestles: a wounded man waiting to be seen', tag='yard', grounded=False)
+    a.blk('ground_panel', 5.8, 9.6, 4.2, 6.8, 0, .04, 'air_band', 'a white sheet pegged out on the ground', tag='yard')
+    a.blk('ground_cross_v', 7.35, 8.05, 4.4, 6.6, .04, .07, 'band_red', 'the red cross on the ground, for aircraft: an aid post, not a target', tag='yard', grounded=False)
+    a.blk('ground_cross_h', 6.0, 9.4, 5.15, 5.85, .04, .07, 'band_red', 'the ground cross\'s bar', tag='yard', grounded=False)
+    for i, (x, y) in enumerate(((5.6, 3.95), (6.3, 3.95))):
+        a.blk(f'chest_{i}', x, x + .6, y, y + .4, 0, .45, 'planks', 'medical chests by the door: dressings and plasma', tag='yard')
+    a.bags('side_bags', 9.2, .3, 3.4, 'a blast wall closing the open side of the ward', along='y')
+    a.flag('flag', .4, .3, 0, 6.0, 'the colours at the back corner, over the ward')
+    return a
+
+
 def us_motorpool(w=14, d=11):
     """Motor Pool: light vehicles serviced and issued. Masses: an open-fronted timber shed with a lean-to canvas roof
     over two vehicle bays (a garage, read from its dark open front), a timber service ramp in the yard that a jeep
@@ -392,7 +425,7 @@ def de_panzer(w=16, d=12):
 
 ALL = {
     'us_hq': (us_hq, 'landmark'), 'us_barracks': (us_barracks, 'major'), 'us_wsc': (us_wsc, 'major'),
-    'us_motorpool': (us_motorpool, 'major'), 'us_depot': (us_depot, 'major'),
+    'us_motorpool': (us_motorpool, 'major'), 'us_depot': (us_depot, 'major'), 'us_medical': (us_medical, 'major'),
     'de_hq': (de_hq, 'landmark'), 'de_infanterie': (de_infanterie, 'major'), 'de_luftwaffe': (de_luftwaffe, 'major'),
     'de_pzgren': (de_pzgren, 'major'), 'de_panzer': (de_panzer, 'major'),
 }
