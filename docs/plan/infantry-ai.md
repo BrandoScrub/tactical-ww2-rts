@@ -105,6 +105,9 @@ question).
 `node game/test/balance.js 16 20`, seeds 101 / 501 / 901, US wins: main 8 / 7 / 2 (17 of 48), PR 1 7 / 6 / 4 (17 of
 48). With the walking cost on for every squad under fire it was 12 of 48 (US squads stopped closing to their range);
 with no under-fire weighting at all, 16. The seeds alone swing the US from 2 to 8 wins in 16 on main.
+Rechecked on main 5b8aa0d (transports, hold fire, prone, ammunition), seeds 101 / 501: main 5 / 11 (16 of 32),
+PR 1 6 / 7 (13 of 32). That run also found a crash in the mines code (a tank knocked out by a mine is abandoned
+before the hit is counted against its owner), fixed in `SIM.stepMines`.
 
 ### Next (PR 2 and later)
 
