@@ -394,6 +394,7 @@ const RENDER = (() => {
     td: g => { g.beginPath(); g.moveTo(-9, 7); g.lineTo(9, 7); g.lineTo(7, -1); g.lineTo(-7, -3); g.closePath(); g.fill(); g.fillRect(4, -4, 8, 2); },
     house: g => { g.beginPath(); g.moveTo(-8, 0); g.lineTo(0, -8); g.lineTo(8, 0); g.closePath(); g.fill(); g.fillRect(-6, 0, 12, 7); },
     infantry: g => { g.beginPath(); g.arc(0, -6, 3, 0, U.TAU); g.fill(); g.fillRect(-3, -3, 6, 10); },
+    medic: g => { g.fillRect(-2.5, -8, 5, 16); g.fillRect(-8, -2.5, 16, 5); },
     shield: g => { g.beginPath(); g.moveTo(-7, -7); g.lineTo(7, -7); g.lineTo(6, 2); g.lineTo(0, 8); g.lineTo(-6, 2); g.closePath(); g.fill(); },
   };
   /* Unit icon (CoH3 decorator): a shield with the side's colour band on top and the unit glyph. Health is the icon
@@ -1457,8 +1458,9 @@ const RENDER = (() => {
       if (st) { tag(c, STATE[st].label, sx, ty, STATE[st].col); ty += 13; }
       if (e.camo) { tag(c, 'CAMO', sx, ty, '#bfe8b0'); ty += 13; }
       if (e.crew && (e.crew.state === 'setting' || e.crew.state === 'tearing')) { c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy - 2, 18 * s, -Math.PI / 2, -Math.PI / 2 + U.TAU * (1 - e.crew.t / ((SIM.weaponOf(e).setup || 2.5)))); c.stroke(); }
+      if (e.holdFire && e.owner === 0) { tag(c, 'HOLD FIRE', sx, ty, '#ffb0a8'); ty += 13; }
       if (e.building) tag(c, e.order.type === 'repair' ? 'REPAIRING' : 'BUILDING', sx, ty, '#cfe9ff');
-    }
+    } else if (e.type === 'vehicle' && e.holdFire && e.owner === 0) tag(c, 'HOLD FIRE', sx, sy + 20, '#ffb0a8');
     // (health is drawn in the icon above; nothing under it)
     // control group
     if (e.owner === 0 && ui.groupOf) { const g = ui.groupOf(e.id); if (g) { c.fillStyle = '#111'; c.fillRect(sx - 6, sy - 40, 12, 13); c.fillStyle = '#eee'; c.font = '700 10px Inter'; c.textAlign = 'center'; c.fillText(g, sx, sy - 30); c.textAlign = 'left'; } }

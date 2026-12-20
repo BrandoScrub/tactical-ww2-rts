@@ -11,6 +11,7 @@ What it runs, in order (it stops at the first failure and says which):
      together, every map house has art     game/test/houses.js                 no problems
      maps playable and balanced            game/test/maps.js                   maps ok
      queued orders, capture-point orders,  game/test/orders.js                 orders ok
+     hold fire,
      repairs, mortar and MG choices
      unit classes and squad-owned weapons  game/test/classes.js                no problems
      half-dug positions, AI anti-tank      game/test/positions.js              positions ok
@@ -18,12 +19,14 @@ What it runs, in order (it stops at the first failure and says which):
      weapon profiles, ranges, MG lanes     game/test/ranges.js                 ranges: all good
      caches, bunkers, howitzers, new units game/test/fieldworks.js             fieldworks ok
      the units added with their own art    game/test/newunits.js               newunits ok
+     half-track transports, healing        game/test/transports.js             transports ok
      breaking apart, blasts
   3. AI against AI, 8 matches of 18 min     game/test/soak.js 8 18              no problems
   4. the build                              tools/build_web.py dist             (fails if any art file is missing)
   5. the build in a browser, PC and phone   loads with no page errors and all its art, a skirmish starts as each side
   6. real input in the browser              game/test/flow.py de, game/test/mobile.py    no page errors
      Watch AI fog button and folding bar   game/test/spectate.py (PC and phone)          spectate ok
+     tactical map and hold fire            game/test/tacmap.py (PC and phone)            tacmap ok
      map editor: place, draw, move, erase,  game/test/editor.py (PC and phone)            editor ok
      undo, check, files, play
 No local web server is needed: the browser is answered from the files on disk.
@@ -112,7 +115,7 @@ def input_stage():
     """The repo's real-input browser tests, each in its own process, answered from the repository folder."""
     good = True
     for script, args, ok in (('game/test/flow.py', ['de'], 'no page errors'), ('game/test/mobile.py', [], 'no page errors'),
-                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/editor.py', [], 'editor ok')):
+                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/editor.py', [], 'editor ok')):
         good &= run(f'{script} {" ".join(args)}'.strip(), [sys.executable, __file__, '--offline', script] + args, ok=ok, timeout=900)
     return good
 
@@ -133,6 +136,7 @@ def main(args):
         lambda: run('caches, bunkers, howitzers, new units', ['node', 'game/test/fieldworks.js'], ok='fieldworks ok'),
         lambda: run('Hellcat, dozer, Kettenkrad, 221, Marder, Wirbelwind, Brummbär, Flak 30, Nebelwerfer', ['node', 'game/test/newunits.js'], ok='newunits ok'),
         lambda: run('mines, sweepers, snares, satchels', ['node', 'game/test/mines.js'], ok='mines ok'),
+        lambda: run('half-track transports, Medical Station and other healing, AI use', ['node', 'game/test/transports.js'], ok='transports ok'),
     ]
     if not quick: steps.append(lambda: run('AI against AI, 8 matches', ['node', 'game/test/soak.js', '8', '18'], ok='no problems'))
     steps += [
