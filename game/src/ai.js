@@ -22,6 +22,7 @@ const AI = (() => {
   const ARMOUR_MEMORY = 150;
   function step(G, slot) {
     const S = (G.ai || (G.ai = {}))[slot] || (G.ai[slot] = {}), me = G.players[slot];
+    dodge(G, slot);
     if ((S.t || 0) > G.t) return;
     S.t = G.t + 1;
     const mine = G.ents.filter(e => !e.dead && e.owner === slot);
@@ -657,6 +658,70 @@ const AI = (() => {
     return out;
   }
   const crowded = (spots, x, y) => spots.some(([sx, sy]) => U.dist2(sx, sy, x, y) < MOVE.spread * MOVE.spread);
+  /* Snipers (2026-12-20, docs/plan/infantry-ai.md): they walked 60-67% of their life, spent most of their time under
+     fire walking, and retreated at the first hit (the "a third of its men" rule rounds to one man). CoH3 snipers sit
+     still in cover, camouflaged, at 40 m and more, and move after they are shot at. Stand-ins:
+     hold: an enemy in sight within this reach and a sight line: stay and shoot;
+     moveOn: shot at: move this far to cover away from the shooter, and hold that for `commit` s;
+     back / coverR: watch a point from cover this far behind it (toward home);
+     retreatHp: a one-man squad retreats below this share of its health. */
+  const SNIPE = { hold: 50, moveOn: 14, commit: 8, back: 26, coverR: 10, retreatHp: .5 };
+  const isSniper = e => e.type === 'squad' && e.maxModels === 1 && e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'sniper');
+  function sniper(G, me, e, vis, units) {
+    if ((e.commitT || 0) > G.t) return true;
+    const m = e.models.find(q => q.alive); if (!m) return false;
+    if (shotAt(G, e)) {
+      // shot at: slip away to other cover, sideways and back from the nearest enemy
+      let foe = null, fd = 1e9; for (const o of vis) { const d = U.dist2(o.x, o.y, e.x, e.y); if (d < fd) { fd = d; foe = o; } }
+      if (foe) {
+        const face = Math.atan2(foe.y - e.y, foe.x - e.x), back = face + Math.PI;
+        let best = null, bs = 1e9;
+        for (const c of coverSpots(G, e.x + Math.cos(back) * 6, e.y + Math.sin(back) * 6, face, SNIPE.moveOn, e.x, e.y)) {
+          const d = Math.hypot(c.x - e.x, c.y - e.y), df = Math.hypot(c.x - foe.x, c.y - foe.y);
+          if (d < 5 || df > SNIPE.hold) continue;
+          const sc = c.score - Math.min(df, 45) * .2; if (sc < bs) { bs = sc; best = c; }
+        }
+        const q = best || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, U.clamp(e.x + Math.cos(back) * SNIPE.moveOn, 3, G.map.w - 3), U.clamp(e.y + Math.sin(back) * SNIPE.moveOn, 3, G.map.h - 3));
+        SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face }); e.commitT = G.t + SNIPE.commit; return true;
+      }
+    }
+    // something to shoot from here: stay still (in cover it turns invisible, see camoInCover)
+    if (vis.some(o => o.type === 'squad' && U.dist2(o.x, o.y, m.x, m.y) < SNIPE.hold * SNIPE.hold && MAP.los(G.map, m.x, m.y, o.x, o.y))) return true;
+    return false;
+  }
+
+  /* Dodging (2026-12-20, docs/plan/infantry-ai.md): a grenade or satchel lying by a squad's men is a thing CoH3 players
+     see and run from. Checked every step, not once a second, since the fuse is 1.25-3 s: once a thrown charge has been on
+     the ground DODGE.react s (a player's reaction), a squad with a man within its blast + DODGE.pad m runs DODGE.run m
+     straight away from it, DODGE.chance of the time (an AI that dodges every grenade is no fun to play against). AI
+     squads only (CoH3 leaves it to the player). Stand-ins. */
+  const DODGE = { react: .4, pad: 1.5, run: 8, chance: .75 };
+  /* where a grenade catches most of a squad's men: the man with the most mates within r (and how many that is) */
+  const GREN = { clump: 3 };
+  function bunch(sq, r) {
+    let best = null, bn = 0;
+    const al = sq.models.filter(m => m.alive);
+    for (const m of al) { let n = 0; for (const o of al) if (U.dist2(o.x, o.y, m.x, m.y) < r * r) n++; if (n > bn) { bn = n; best = m; } }
+    return best ? { x: best.x, y: best.y, n: bn } : { x: sq.x, y: sq.y, n: 0 };
+  }
+  function dodge(G, slot) {
+    const ps = G.projectiles; if (!ps || !ps.length) return;
+    const nav = MAP.navGrids(G.map).inf;
+    for (const p of ps) {
+      if (p.kind !== 'grenade' || p.owner === slot || !p.ab || !p.ab.aoe || p.ab.smoke || p.snare || G.t < (p.land || p.t0) + DODGE.react || p.dodged && p.dodged[slot]) continue;
+      (p.dodged || (p.dodged = {}))[slot] = true;
+      const R = p.ab.aoe + DODGE.pad;
+      for (const e of G.ents) {
+        if (e.dead || e.owner !== slot || e.type !== 'squad' || e.retreating || e.garrison != null || e.crew || e.suppState === 2) continue;
+        if (Math.abs(e.x - p.x) > R + 8 || Math.abs(e.y - p.y) > R + 8) continue;
+        if (!e.models.some(m => m.alive && U.dist2(m.x, m.y, p.x, p.y) < R * R)) continue;
+        if (G.rng() > DODGE.chance) continue;
+        let a = Math.atan2(e.y - p.y, e.x - p.x); if (U.dist2(e.x, e.y, p.x, p.y) < .25) a = e.heading + Math.PI;
+        const q = MAP.nearestOpen(nav, G.map, U.clamp(p.x + Math.cos(a) * (R + DODGE.run), 2, G.map.w - 2), U.clamp(p.y + Math.sin(a) * (R + DODGE.run), 2, G.map.h - 2));
+        SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face: e.heading }); e.commitT = G.t + 3; e.dodges = (e.dodges || 0) + 1;
+      }
+    }
+  }
   const RANGE = { every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
   /* where this unit must not walk into: machine-gun lanes for infantry, anti-tank reach for vehicles */
   function dangerZones(G, e, visibleEnemies) {
@@ -929,10 +994,11 @@ const AI = (() => {
       if (e.type === 'squad' && e.def.emplaced) { emplacementFire(G, me, e, visibleEnemies); continue; }
       if (e.type === 'vehicle' && S.ferry && S.ferry[e.id]) continue;   // ferrying squads (below)
       if (e.type === 'squad' && e.order.type === 'board' && !(G.t - e.lastHit < 3)) continue;   // walking to its ride
-      // pull back when losing
+      // pull back when losing (a one-man squad, the sniper: below half health, not at the first hit)
       if (e.type === 'squad') {
         const al = e.models.filter(m => m.alive).length;
-        if (!e.retreating && ((al <= Math.ceil(e.maxModels / (e.def.builder ? 2 : 3)) || e.def.builder && al < e.maxModels && G.t - e.lastHit < 3) && G.t - e.lastHit < 5 || e.suppState === 2 && G.rng() < .3)) { SIM.issue(G, [e.id], { type: 'retreat' }); continue; }
+        const solo = e.maxModels === 1 && e.models[0].alive ? e.models[0].hp / e.models[0].maxHp < SNIPE.retreatHp : null;
+        if (!e.retreating && (((solo != null ? solo : al <= Math.ceil(e.maxModels / (e.def.builder ? 2 : 3))) || e.def.builder && al < e.maxModels && G.t - e.lastHit < 3) && G.t - e.lastHit < 5 || e.suppState === 2 && G.rng() < .3)) { SIM.issue(G, [e.id], { type: 'retreat' }); continue; }
         if (e.retreating) continue;
         // just back from a retreat: wait to refill
         if (al < e.maxModels && SIM.nearReinforcePoint(G, e) && me.res.mp > e.def.reinforce) { if (e.order.type !== 'idle') SIM.issue(G, [e.id], { type: 'stop' }); continue; }
@@ -1007,13 +1073,13 @@ const AI = (() => {
         const cw = SIM.weaponOf(e);
         if (visibleEnemies.some(o => o.type === 'squad' && !o.retreating && U.dist2(o.x, o.y, e.crew.x, e.crew.y) < (cw.rng[2] + 5) ** 2)) continue;
       }
-      // grenades at enemies in cover
+      // grenades at enemies in cover, and at men bunched up (DODGE.clump or more within the blast of one of them)
       if (e.type === 'squad' && e.def.abilities && (me.res.mu > 40 || e.crew)) {   // the HE barrage is free
         const ab = e.def.abilities.find(a => !D.ABILITIES[a].shots && a !== 'breach' && !D.ABILITIES[a].smoke && D.ABILITIES[a].target === 'ground' && !D.ABILITIES[a].satchel && (e.cooldowns[a] || 0) < G.t);
         if (ab) {
           const A = D.ABILITIES[ab];
-          const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon));
-          if (tgt && G.rng() < .5) { const m = tgt.models.find(q => q.alive); SIM.issue(G, [e.id], { type: 'ability', id: ab, x: m.x, y: m.y }); continue; }
+          const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump));
+          if (tgt && G.rng() < .5) { const b = bunch(tgt, A.aoe || 4); SIM.issue(G, [e.id], { type: 'ability', id: ab, x: b.x, y: b.y }); continue; }
         }
         // smoke off an enemy machine gun that has us suppressed
         if (e.def.abilities.includes('smokeGrenade') && e.suppState >= 1 && (e.cooldowns.smokeGrenade || 0) < G.t && me.res.mu >= 30) {
@@ -1062,6 +1128,7 @@ const AI = (() => {
         if (v) { SIM.issue(G, [e.id], { type: 'recrew', target: v.id }); continue; }
       }
       // fight from the best distance, by a safe way
+      if (isSniper(e) && sniper(G, me, e, visibleEnemies, units)) continue;
       if (e.type !== 'vehicle' || !e.def.reinforces) { if (engage(G, me, S, e, visibleEnemies, pts, null, units)) continue; }
       // a tank or gun with nothing to fight near it shells an enemy cache, bunker or gun pit it can see
       if (e.type === 'vehicle' && e.order.type !== 'attack' && e.def.weapons.length && D.W[e.def.weapons[0]].kind === 'cannon' && !visibleEnemies.some(o => U.dist2(o.x, o.y, e.x, e.y) < 45 * 45)) {
@@ -1125,10 +1192,17 @@ const AI = (() => {
       // still walking to the same point: let it get there (a fresh order only moved the spot a few metres, or back)
       if (best === cur && e.path && e.path.length && !e.crew) { if (capper) { best.assigned++; best.takers++; } continue; }
       e.goalP = best.p;
-      if (capper) { best.assigned++; best.takers++; }
+      if (capper && !isSniper(e)) { best.assigned++; best.takers++; }
       const p = best.p;
       // team weapons sit a little back from the point, facing the enemy
       const toward = enemyHq ? Math.atan2(enemyHq.y - p.y, enemyHq.x - p.x) : 0;
+      // a sniper watches the point from cover well behind it, and doesn't walk onto it
+      if (isSniper(e)) {
+        const bx = U.clamp(p.x - Math.cos(toward) * SNIPE.back, 3, G.map.w - 3), by = U.clamp(p.y - Math.sin(toward) * SNIPE.back, 3, G.map.h - 3);
+        const sp = coverSpot(G, bx, by, toward, SNIPE.coverR, bx, by), q = sp || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, bx, by);
+        if (U.dist2(q.x, q.y, e.x, e.y) > 6 * 6) SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face: toward });
+        continue;
+      }
       let tx = p.x + G.rng.range(-4, 4), ty = p.y + G.rng.range(-4, 4);
       // not on top of another of our squads (or where one is heading): a few tries round the point
       if (e.type === 'squad' && !e.crew) { const others = squadSpots(G, e, units); for (let k = 0; k < 6 && crowded(others, tx, ty); k++) { const a = G.rng() * U.TAU, r = G.rng.range(2, Math.max(3, p.radius - 1)); tx = p.x + Math.cos(a) * r; ty = p.y + Math.sin(a) * r; } }
@@ -1159,6 +1233,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot };
+  return { DODGE, SNIPE, MOVE, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot };
 })();
 if (typeof module !== 'undefined') module.exports = AI;
