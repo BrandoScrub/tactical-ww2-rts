@@ -96,6 +96,7 @@ const SIM = (() => {
       if (xx < 2 || yy < 2 || xx >= m.w - 2 || yy >= m.h - 2) return 'Off the map';
       if (m.block[yy * m.w + xx] & (MAP.BI | MAP.BV)) return 'Something is in the way';
     }
+    for (const c of MAP.coversIn(m, x, y, Math.hypot(def.size[0], def.size[1]) / 2)) for (let t = 0; t <= 1; t += .1) { const px = c.ax + (c.bx - c.ax) * t, py = c.ay + (c.by - c.ay) * t; if (Math.abs(px - x) < def.size[0] / 2 + .3 && Math.abs(py - y) < def.size[1] / 2 + .3) return 'Something is in the way'; }
     const S = MAP.sectorAt(m, x, y);
     if (S.owner !== owner || !S.supplied) return 'Build inside your own connected territory';
     for (const p of m.points) if (U.dist2(x, y, p.x, p.y) < (p.radius + 5) ** 2) return 'Too close to a capture point';
@@ -449,17 +450,44 @@ const SIM = (() => {
     } else if (D.DEFENCES[o.what]) {
       const def = D.DEFENCES[o.what];
       const x2 = o.x2 == null ? o.x + Math.cos(sq.heading + Math.PI / 2) * def.len : o.x2, y2 = o.y2 == null ? o.y + Math.sin(sq.heading + Math.PI / 2) * def.len : o.y2;
-      const L = Math.hypot(x2 - o.x, y2 - o.y), n = Math.max(1, Math.round(L / def.len)), jobs = [];
-      for (let i = 0; i < n; i++) {
-        const ax = o.x + (x2 - o.x) * i / n, ay = o.y + (y2 - o.y) * i / n, bx = o.x + (x2 - o.x) * (i + 1) / n, by = o.y + (y2 - o.y) * (i + 1) / n;
-        const c = G.map.addCover(o.what, ax, ay, bx, by, { cover: def.cover, blocksV: def.blocksVehicles, blocksI: false, hp: def.hp, owner: sq.owner, built: 0 });
+      const secs = lineSections(G, o.what, o.x, o.y, x2, y2), jobs = [];
+      for (const s of secs) {
+        if (s.err) continue;                                 // a section that would go through a house or on top of other cover is left out
+        const c = G.map.addCover(o.what, s.ax, s.ay, s.bx, s.by, { cover: def.cover, blocksV: def.blocksVehicles, blocksI: false, hp: def.hp, owner: sq.owner, built: 0 });
         c.blocksIWhenBuilt = def.blocksInfantry; c.buildTime = def.time;
         jobs.push({ kind: 'cover', id: c.id });
       }
+      if (!jobs.length) { event(G, sq.owner, 'error', secs[0] ? secs[0].err : 'Something is in the way', o.x, o.y); return null; }
       return jobs;
     }
     return null;
   }
+  /* A defence line laid from (x, y) to (x2, y2), cut into sections of the defence's length; each section carries err when
+     it can't go there: off the map, through a house, a fighting position or a base building, or on top of standing cover
+     (a wall, hedge, sandbags, wire, tank traps, a wreck). Its two ends may touch other cover, so a line can be extended
+     or a gap in one re-laid. Without this, lines stacked on walls, points' sandbags and each other. */
+  function lineSections(G, what, x, y, x2, y2) {
+    const def = D.DEFENCES[what], L = Math.hypot(x2 - x, y2 - y), n = Math.max(1, Math.round(L / def.len)), out = [];
+    for (let i = 0; i < n; i++) {
+      const ax = x + (x2 - x) * i / n, ay = y + (y2 - y) * i / n, bx = x + (x2 - x) * (i + 1) / n, by = y + (y2 - y) * (i + 1) / n;
+      out.push({ ax, ay, bx, by, err: sectionBlocked(G, ax, ay, bx, by) });
+    }
+    return out;
+  }
+  const COVER_GAP = .5;                                    // metres a new section keeps from standing cover, ends excepted
+  function sectionBlocked(G, ax, ay, bx, by) {
+    const m = G.map, L = Math.hypot(bx - ax, by - ay), k = Math.max(2, Math.ceil(L * 2));
+    for (let i = 0; i <= k; i++) {
+      const x = ax + (bx - ax) * i / k, y = ay + (by - ay) * i / k;
+      if (x < 2 || y < 2 || x > m.w - 2 || y > m.h - 2) return 'Off the map';
+      if (MAP.houseAt(m, x, y, .3)) return 'Something is in the way';
+      for (const b of G.ents) if (b.type === 'building' && !b.dead && Math.abs(b.x - x) < b.w / 2 + .3 && Math.abs(b.y - y) < b.d / 2 + .3) return 'Something is in the way';
+      if (i > 0 && i < k && MAP.coversIn(m, x, y, COVER_GAP).length) return 'There is cover here already';
+    }
+    return null;
+  }
+  /* is there standing cover (a wall, hedge, sandbags, wire, ...) within r of (x, y)? */
+  const coverOn = (G, x, y, r) => MAP.coversIn(G.map, x, y, r).length > 0;
   /* where a fighting position can go: the faction's own kind, on open ground, clear of houses and other positions */
   function unfinishedPit(G, owner, x, y, id) {
     return G.map.houses.find(h => h.pit && !h.dead && h.built < 1 && h.owner === owner && (!id || h.defId === id) && Math.hypot(h.x - x, h.y - y) < h.w) || null;
@@ -485,6 +513,7 @@ const SIM = (() => {
     for (const b of G.ents) if (b.type === 'building' && !b.dead && Math.abs(b.x - x) < b.w / 2 + r + 1 && Math.abs(b.y - y) < b.d / 2 + r + 1) return 'Too close to a building';
     for (let a = 0; a < 8; a++) { const px = x + Math.cos(a * Math.PI / 4) * r * .8, py = y + Math.sin(a * Math.PI / 4) * r * .8; if (!MAP.walkable(nav, m, px, py)) return 'Ground not clear'; }
     if (!MAP.walkable(nav, m, x, y)) return 'Ground not clear';
+    if (coverOn(G, x, y, def.size / 2 + .2)) return 'There is cover here already';   // walls, hedges and sandbags don't block men, so walkable missed them
     return null;
   }
   function buildReqMissing(G, owner, id) {
@@ -1463,7 +1492,7 @@ const SIM = (() => {
     popRecount(G);
   }
 
-  return { DT, busy, canMine, mineAt, hasSweeper, cachePoint, liveCache, manEmplacement, abandonVehicle, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
+  return { DT, busy, canMine, mineAt, hasSweeper, cachePoint, liveCache, manEmplacement, abandonVehicle, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, lineSections, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
     vetBonus, addXp, event, kill, crewSlot, crewReady, weaponOf, isPinned, updateTerritory, connected, nearReinforcePoint, popRecount, setPath, enemyOf, setup, teardown };
 })();
 if (typeof module !== 'undefined') module.exports = SIM;
