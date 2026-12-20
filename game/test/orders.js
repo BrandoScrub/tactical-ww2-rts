@@ -117,8 +117,9 @@ const houses = G => G.map.houses.filter(h => !h.pit && !h.dead);
 /* 8. AI against AI still plays out: no errors, machine guns mostly set up in cover */
 {
   let mgT = 0, mgCov = 0;
-  // six matches, not two: each has only one to three machine guns, and one parked by a point with no cover swings the share
-  for (const seed of [5, 23, 7, 31, 61, 77]) {
+  // twelve matches, not six: each has only one to three machine guns, and one parked by a point with no cover swings the
+  // share (2026-12-20: the same code gave 32% on the first six seeds and 62% over 18 others)
+  for (const seed of [5, 23, 7, 31, 61, 77, 101, 113, 127, 139, 151, 163]) {
     const G = SIM.create({ seed, playerSide: seed === 5 || seed > 30 ? 'us' : 'de', crewLayout: layout });
     while (G.t < 600 && !G.over) {
       AI.step(G, 0); AI.step(G, 1); SIM.step(G, SIM.DT);
