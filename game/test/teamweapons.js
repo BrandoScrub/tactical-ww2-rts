@@ -14,7 +14,7 @@ let problems = 0;
 const fail = msg => { problems++; console.log('PROBLEM: ' + msg); };
 const alive = e => e.models.filter(m => m.alive).length;
 // the set-piece tests below need flat open ground to shoot across: a bare firing range with the usual two bases
-const RANGE = { id: 'range', name: 'Firing range', w: 200, h: 200, swell: 0, pointBags: false, bases: MAPS[MAPS.default].bases, points: [{ type: 'victory', x: 100, y: 100 }] };
+const RANGE = { id: 'range', name: 'Firing range', w: 200, h: 200, swell: 0, pointBags: false, bases: [{ x: 30, y: 170 }, { x: 170, y: 30 }], points: [{ type: 'victory', x: 100, y: 100 }] };
 function world(seed) { const G = SIM.create({ seed, crewLayout: layout, map: RANGE }); G.players.forEach(P => { P.res.mp = 1e5; P.res.mu = 1e5; P.res.fu = 1e5; }); return G; }
 // a row of open ground, clear of cover and sight blockers, from x0 to x1
 function openRow(G, x0, x1) {

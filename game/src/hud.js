@@ -900,7 +900,7 @@ const HUD = (() => {
       const inf = sel.filter(s => s.type === 'squad' && !s.retreating).sort((a, b) => U.dist2(a.x, a.y, hh.x, hh.y) - U.dist2(b.x, b.y, hh.x, hh.y));
       if (inf.length) {
         if (hh.occ == null || hh.occ === inf[0].id) issue(G, [inf[0].id], { type: 'garrison', house: hh.id }, Q); else flash('That building is already occupied');
-        const rest = units.filter(id => id !== inf[0].id); if (rest.length) issue(G, rest, { type: 'move', x: hh.x + (hh.x < 100 ? 6 : -6), y: hh.y }, Q);
+        const rest = units.filter(id => id !== inf[0].id); if (rest.length) issue(G, rest, { type: 'move', x: hh.x + (hh.x < G.map.w / 2 ? 6 : -6), y: hh.y }, Q);
         marker(hh.x, hh.y, '#7fe0ff'); return;
       }
     }

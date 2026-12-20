@@ -51,7 +51,7 @@ for (const [what, ok] of checks) { console.log((ok ? 'ok   ' : 'FAIL ') + what);
 for (const id of ['us_riflemen', 'de_grenadiers', 'us_sniper', 'us_m10', 'de_pz4', 'us_mortar']) { const b = AI.bestRange(id); console.log(`  card: ${id}: ${b.vs === 'indirect' ? b.what : Math.round(b.d) + ' m vs ' + b.vs}`); }
 
 /* ---- machine-gun lanes ---- */
-const RANGE = { id: 'range', name: 'Firing range', w: 200, h: 200, swell: 0, pointBags: false, bases: MAPS[MAPS.default].bases, points: [{ type: 'victory', x: 100, y: 30 }] };
+const RANGE = { id: 'range', name: 'Firing range', w: 200, h: 200, swell: 0, pointBags: false, bases: [{ x: 30, y: 170 }, { x: 170, y: 30 }], points: [{ type: 'victory', x: 100, y: 30 }] };
 function world(seed) { const G = SIM.create({ seed, crewLayout: layout, map: RANGE }); G.players.forEach(P => { P.res.mp = 1e5; P.res.mu = 1e5; P.res.fu = 1e5; }); return G; }
 const usSlot = G0 => G0.players.findIndex(p => p.side === 'us');
 // A: the Grenadiers stand in front of a gun that faces the Riflemen (no way round: they should hold and call for help);
