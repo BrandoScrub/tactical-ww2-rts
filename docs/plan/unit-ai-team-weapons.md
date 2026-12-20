@@ -51,8 +51,10 @@ Status: ✅ fixed (PR named), 🔜 next, ❓ needs the owner.
   vehicle within 30 m that it can't fight (its own damage under half of what the vehicle does to it) sends it 20 m
   away from the tank, towards home. Mortars wiped: DE 50% → 19%, US 28% → 5%.
 - 🔜 **No infantry screen**. Guns stand with no friendly squad within 15 m 70-80% of their set-up time; crews die to
-  infantry walking up. CoH3: a gun is never left alone. Plan: the goal picker sends a line squad to the point a team
-  weapon holds, and a gun doesn't set up at a point with no squad of ours near it.
+  infantry walking up. CoH3: a gun is never left alone. Tried in PR 2: a held point with a set-up gun and no squad of
+  ours within 15 m of it scored +30 for line squads. The screened share didn't move (MG 42 21% → 19%) and the MG 42 was
+  wiped more (39% → 54%, together with the MG change below), so it was taken out. The goal picker runs too rarely for
+  squads already holding somewhere; a squad needs to be sent to the gun directly.
 - 🔜 **Relocations doubled** with dodging (0.6 → 1.5 a set-up minute for MGs) and MG pins fell (7.1 → 5.8 a match). Worth
   tuning: dodge only on the second shell, or only when the shells are walking in (ranging).
 - ❓ **Retreat rule is the infantry one**. CoH3 players retreat a gun team earlier (at 2 of 4 men the gun is nearly
@@ -64,14 +66,19 @@ Status: ✅ fixed (PR named), 🔜 next, ❓ needs the owner.
 - ✅ **US built ~0.5 MGs a match** (DE 3.1): the Weapon Support Center comes second and its mid-game list favoured
   bazookas (PR 1: US mid-game MG weight 1.2 → 2). Now ~1.1 a match; US MG kills 1.8 → 3.0 a match.
 - 🔜 **Too far back**: 77-79% of set-up time nothing is in reach (nearest enemy on average 49-58 m, range 45 m). CoH3
-  MGs hold the contested point, not the safe one. Plan: weight `mgPlan` towards the held point nearest the enemy.
+  MGs hold the contested point, not the safe one. Tried in PR 2: held points scored up to +30 the nearer the enemy HQ
+  they are, and -30 for each other MG of ours already there. Time with nothing in reach didn't change (75% → 74%); MG 42
+  pins fell (6.8 → 4.6). Taken out. A set-up MG rarely re-picks its point, so this needs to act when it moves, not in
+  the goal picker.
 - 🔜 **Cover share is still ~50%** for the MG 42 (was 63% before the stair-house change of PR #27, see the gap
   analysis). Half of the set-ups in the open are contact set-ups where no cover was within 9 m.
 
 ### Mortars
 - ✅ Dodging shells and fleeing tanks (above).
 - 🔜 **Walk up to range alone**: "move up behind it to range" walks the mortar towards the enemy with nothing in front.
-  CoH3 mortars stay behind the line. Plan: only move up to a spot with our infantry ahead of it.
+  CoH3 mortars stay behind the line. Tried in PR 2: only move up to a spot with a squad or vehicle of ours nearer the
+  target and no enemy within 30 m. No clear change in mortars wiped (16 matches, noisy) and US mortar kills fell
+  (15.1 → 8.4 a match), so it was taken out.
 
 ### Anti-tank guns
 - ✅ **Didn't turn to a vehicle outside the arc** (PR 1): a set-up gun now turns to the nearest vehicle in sight and
@@ -88,12 +95,20 @@ Status: ✅ fixed (PR named), 🔜 next, ❓ needs the owner.
 - 🔜 Retreats often (8 a unit in 4 units, small sample): look at once it is built more.
 
 ### Nebelwerfer, howitzers, MG 42 bunker (and caches)
-- 🔜 **Never built.** Field works need spare manpower (howitzer 380 mp, bunker 295 mp) but `spend()` runs first each
-  second and spends it all. The Nebelwerfer has a low weight (0.7) and competes with the StuG and Panzergrenadiers. Plan:
-  let `fieldWorks` reserve its cost when its turn comes, as tech does.
+- ✅ **Never built** (PR 2). Field works asked for their cost plus a spare (howitzer 380 mp, bunker 295 mp) but `spend()`
+  runs first each second and spent it all. Now `worksDue` keeps the next work's price back from unit buying for 60 s
+  when it is due (then not for 90 s, so it never stalls the army), and while saved it is built at its bare price. In 12
+  matches: German bunker 8 (was 0), converted to an MG 42 bunker 1, caches 7 (was 0); a US howitzer showed up in the
+  balance run.
+- 🔜 **Howitzers still rare**: they need 60 fuel after minute 8, which goes to vehicles. **Nebelwerfer never built**: low
+  weight (0.7), competes with the StuG and Panzergrenadiers.
 
 ## PRs
 
 - **PR 1** (this review): shell dodging, fleeing tanks, AT guns turning, MG spot sharing, Flak 30 placement, US MG weight;
   `game/test/teamai.js`. Balance (12 × 20 min, seeds 101+): US 7 / DE 5, same as main. Kills a match: DE MG 22.8 → 14.7,
   DE mortar 13.6 → 18.8, US MG 3.3 → 4.4, US mortar 19.1 → 11.8; men lost DE 61 → 54, US 67 → 66.
+- **PR 2**: field works reserve (bunker, caches, howitzer now built). Tried and dropped: MGs to the front point, infantry
+  screens, mortars moving up only behind infantry (numbers above). Balance (12 × 20 min, seeds 101+), merged with main
+  after PR #45: US 8 / DE 4 against main's US 7 / DE 5 (before #45 it was US 5 / DE 7 against 3 / 9: these runs swing by
+  2-3 wins between main versions, so read them as no clear shift).
