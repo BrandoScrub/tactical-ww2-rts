@@ -43,7 +43,7 @@ expect('rifle barely marks an emplacement', D.typeVs(D.W.kar98, sq('us_howitzer'
 expect('flamer burns an emplacement', D.typeVs(D.W.flamer, sq('de_bunker_mg'), 'dmg'), 1);
 expect('rifle against infantry is plain', D.typeVs(D.W.garand, sq('de_grenadiers'), 'dmg'), 1);
 expect('medium tanks crush sandbags', D.classRules(veh('us_sherman')).crush.includes('sandbags'), true);
-expect('light vehicles do not crush sandbags', D.classRules(veh('us_m8')).crush.includes('sandbags'), false);
+expect('ultra-light vehicles do not crush sandbags', D.classRules(veh('us_jeep')).crush.includes('sandbags'), false);
 expect('heavies take fewer criticals', D.classRules(veh('de_tiger')).critK < 1, true);
 const count = (list, key) => Object.values(list).reduce((n, u) => (n[u[key]] = (n[u[key]] || 0) + 1, n), {});
 console.log('infantry', JSON.stringify(count(D.SQUADS, 'cls')), 'vehicles', JSON.stringify(count(D.VEHICLES, 'cls')));

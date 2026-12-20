@@ -1367,7 +1367,7 @@ const SIM = (() => {
   function crush(G, v) {
     for (const c of MAP.coversNear(G.map, v.x, v.y)) {
       if (!c.alive) continue;
-      const can = (D.classRules(v).crush || ['wire']).includes(c.kind) || (v.def.dozer && (c.kind === 'tanktrap' || c.kind === 'wall'));   // class rule (DATA.CLASSES.vehicle)
+      const can = (v.def.soft ? ['wire'] : D.classRules(v).crush || ['wire']).includes(c.kind) || (v.def.dozer && (c.kind === 'tanktrap' || c.kind === 'wall'));   // class rule (DATA.CLASSES.vehicle)
       if (!can) continue;
       // a dozer blade reaches ahead of the tank, so it breaks tank traps it can't drive over
       const reach = v.def.dozer ? v.def.length * .5 + 1.6 : v.def.width * .5 + .3;

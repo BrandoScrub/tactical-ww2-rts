@@ -84,7 +84,7 @@ const DATA = (() => {
 
   /* Class rules. Numbers marked standIn are this game's estimates; the rest follow CoH3 or the series (see the doc).
      suppTaken: suppression received. pickUp: may pick up dropped weapons. crush: cover kinds a vehicle flattens by
-     driving over it. critMin: smallest hit that can cause a critical; critK: chance multiplier for criticals.
+     driving over it (a `soft` vehicle, thin-skinned, only crushes wire whatever its class). critMin: smallest hit that can cause a critical; critK: chance multiplier for criticals.
      explTaken: blast damage received (shells, grenades, mines). */
   const CLASSES = {
     infantry: {
@@ -99,7 +99,7 @@ const DATA = (() => {
     },
     vehicle: {
       ultralight: { name: 'Ultra-light vehicle', about: 'Unarmoured: jeeps, motorcycles. All small arms hurt them.', crush: ['wire'], critMin: 12, critK: 1 },
-      light:      { name: 'Light vehicle', about: 'Lightly armoured: half-tracks, scout and armoured cars, light tanks. Machine guns hurt them.', crush: ['wire'], critMin: 12, critK: 1 },
+      light:      { name: 'Light vehicle', about: 'Lightly armoured: half-tracks, scout and armoured cars, light tanks. Machine guns hurt them.', crush: ['wire', 'sandbags', 'hedge'], critMin: 12, critK: 1 },
       medium:     { name: 'Medium vehicle', about: 'Medium tanks, assault guns and tank destroyers. Small arms can\'t hurt them.', crush: ['wire', 'sandbags', 'hedge'], critMin: 30, critK: 1 },
       heavy:      { name: 'Heavy vehicle', about: 'Heavy tanks. Fewer criticals.', crush: ['wire', 'sandbags', 'hedge'], critMin: 30, critK: .75, standIn: 'critK' },
     },

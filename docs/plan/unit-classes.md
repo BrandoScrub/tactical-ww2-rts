@@ -27,13 +27,15 @@ unit's role, because CoH3 treats them as their own target types.
 | Team weapon | MG, mortar, AT gun, Flak 30, Nebelwerfer crews | 0.5 | no | was a hard-coded rule; now the class |
 | Emplacement | howitzer pits, MG 42 bunker | none (CoH3 emplacements can't be suppressed) | no | small arms do a quarter damage |
 | Ultra-light vehicle | jeep, motorcycle, Kettenkrad | immune | | crushes wire; criticals from 12 damage up |
-| Light vehicle | half-tracks, 221/222, M8, Chaffee, Stuart, Panzer II, Marder | immune | | crushes wire; criticals from 12 damage up |
+| Light vehicle | half-tracks, 221/222, M8, Chaffee, Stuart, Panzer II, Marder | immune | | crushes wire, sandbags, hedges (thin-skinned `soft` ones only wire); criticals from 12 damage up |
 | Medium vehicle | Sherman, dozer, M10, Hellcat, Panzer IV, StuG, Brummbär, Wirbelwind | immune | | crushes wire, sandbags, hedges; criticals from 30 |
 | Heavy vehicle | Panther, Tiger, Pershing | immune | | as medium; 25% fewer criticals (*stand-in*) |
 
 Notes:
-- **Crush:** light vehicles no longer flatten sandbags and hedges (before, every vehicle not flagged `soft` did, so the
-  M8, Chaffee, Stuart, Panzer II and Marder could). The Sherman Bulldozer's blade still breaks tank traps and walls.
+- **Crush:** unchanged in play, now read from the class: ultra-light vehicles and thin-skinned (`soft`) ones crush wire
+  only, the rest also sandbags and hedges. I tried making light vehicles crush wire only; it cut the time AI machine guns
+  spend in cover (orders.js check, 40% to 37%), so it stays as it was. The Sherman Bulldozer's blade still breaks tank
+  traps and walls.
 - **Criticals:** before, only `soft` vehicles took criticals from 12-damage hits; now every light vehicle does, so armoured
   cars and light tanks lose engines and guns to machine guns and autocannons more often, as in CoH3.
 - Blast damage taken (`explTaken`) is 1 for every class today; it is there for later tuning.
