@@ -5,6 +5,7 @@ import numpy as np
 from artkit.figure import material, Clip, keyframes
 from artkit.parts.trooper import trooper_clips, sighted
 from . import us_vehicles, de_vehicles, us_vehicles2, de_vehicles2, new_vehicles, finish, infantry as I
+from .prone import prone_clips
 
 material('us_jump', (164, 150, 108), 'canvas'); material('de_smock', (118, 104, 70), 'canvas')      # airborne jump suit; camouflage smock
 
@@ -19,6 +20,9 @@ texture_cloth()
 STATIC = ('anti_tank_gun', 'tripod_mg', 'mortar', 'howitzer', 'anti_aircraft_gun', 'rocket_launcher')
 
 
+GROUND_KIT = ('ammo_crate', 'can_', 'bomb', 'barrel_case')   # finish.py's ammunition beside team weapons
+
+
 def headings_for(key):
     return 8 if any(key.endswith('_' + s) or ('_' + s + '_') in key for s in STATIC) else 16
 
@@ -27,6 +31,7 @@ def vehicle_rig(m, key, headings=None):
     headings = headings or headings_for(key)
     lo = np.min([p.geom.bounds()[0] for p in m.parts.values()], 0); hi = np.max([p.geom.bounds()[1] for p in m.parts.values()], 0)
     body = [n for n in m.parts if n not in m.subtree('turret')] if 'turret' in m.parts else list(m.parts)
+    body = [n for n in body if not n.startswith(GROUND_KIT)]          # ammunition laid on the ground beside a weapon doesn't move its centre
     blo = np.min([m.parts[n].geom.bounds()[0] for n in body], 0); bhi = np.max([m.parts[n].geom.bounds()[1] for n in body], 0)
     origin = ((blo[0] + bhi[0]) / 2, (blo[1] + bhi[1]) / 2, 0.0)
     barrel = next((n for n in ('muzzle', 'gun', 'barrel', 'mg_barrel', 'mg') if n in m.parts), None)
@@ -52,7 +57,7 @@ def vehicles(side):
         for suffix, name, fn in new_vehicles.LIMBERED:
             k = f'de_{suffix}'; out.append((k, 'crew weapon', name, paint(finish.apply(fn(), k), side, camo=k in finish.CAMO)))
     for name, fn in (('tripod_mg', I.tripod_mg), ('mortar', I.mortar)):
-        mm = fn(side == 'de'); out.append((f'{side}_{name}', 'crew weapon', mm.name, paint(mm, side)))
+        k = f'{side}_{name}'; mm = fn(side == 'de'); out.append((k, 'crew weapon', mm.name, paint(finish.apply(mm, k), side)))
     return out
 
 
@@ -75,6 +80,30 @@ def _shot(name, pose, flash=True, frames=5, fps=14):
     return Clip(name, fn, frames=frames, fps=fps, loop=False, events={'fire': 0})
 
 
+def _breathe(pose, look=6.0, frames=8, fps=4):
+    """A crewman's idle: breathing (chest and hips rise and fall) and the head turning a little to watch. why: a held
+    still reads as a statue next to infantry that never stops moving."""
+    base = {k: np.asarray(v, float) for k, v in pose.items()}
+    def fn(t):
+        b = math.sin(2 * math.pi * t); p = dict(base)
+        p['pelvis'] = base['pelvis'] + (0, 0, -.35 * b)
+        p['chest_rot'] = base['chest_rot'] + (0, .9 * b, 0)
+        p['head_rot'] = base['head_rot'] + (look * math.sin(2 * math.pi * t + .6), -1.5 * b, 0)
+        return p
+    return Clip('idle', fn, frames=frames, fps=fps, loop=True)
+
+
+def _hammer(name, pose, frames=5, fps=14, shake=1.2):
+    """Firing a machine gun: the gunner's shoulders shake with the gun, head tucked to the sights."""
+    base = {k: np.asarray(v, float) for k, v in pose.items()}
+    def fn(t):
+        j = math.sin(2 * math.pi * t * 2.5); p = dict(base)
+        p['chest_rot'] = base['chest_rot'] + (shake * .5 * j, -shake * abs(j), 0)
+        p['pelvis'] = base['pelvis'] + (-.4 * abs(j), 0, 0)
+        return p
+    return Clip(name, fn, frames=frames, fps=fps, loop=False, events={'fire': 0})
+
+
 def men(side):
     """[(key, name, unit, clips)]: walking troops get the full trooper set (idle, walk, run, back, aim, fire, die);
     the rocket gunner gets it with his own aim and fire; deployed crew get idle and fire in place."""
@@ -82,29 +111,40 @@ def men(side):
     rifle, smg = (I.garand, I.thompson) if us else (I.kar98, I.mp40)
     out = []
     def add(key, name, u, clips): out.append((f'{side}_{key}', name, dress(u, side), clips))
-    u = I.trooper(side, rifle(), ['pack', 'bandolier'] if us else ['pack']); add('rifleman', 'rifleman', u, trooper_clips(u, fire='auto' if us else 'bolt')[0])
-    u = I.trooper(side, smg(), ['leader']); add('leader', 'leader, submachine gun', u, trooper_clips(u, fire='auto')[0])
-    u = I.trooper(side, I.S.flame_gun(), ['flame']); add('flamethrower', 'engineer, flamethrower', u, trooper_clips(u, fire='auto', weight=1.6)[0])
-    u = I.trooper(side, rifle(), ['shovel', 'satchel']); add('sapper', 'engineer, shovel', u, trooper_clips(u, fire='auto' if us else 'bolt')[0])
+    def full(u, fire, **k): return trooper_clips(u, fire=fire, **k)[0] + prone_clips(u, fire)   # + prone, crouch (models/prone.py)
+    u = I.trooper(side, rifle(), ['pack', 'bandolier'] if us else ['pack']); add('rifleman', 'rifleman', u, full(u, 'auto' if us else 'bolt'))
+    u = I.trooper(side, smg(), ['leader']); add('leader', 'leader, submachine gun', u, full(u, 'auto'))
+    u = I.trooper(side, I.S.flame_gun(), ['flame']); add('flamethrower', 'engineer, flamethrower', u, full(u, 'auto', weight=1.6))
+    u = I.trooper(side, rifle(), ['shovel', 'satchel']); add('sapper', 'engineer, shovel', u, full(u, 'auto' if us else 'bolt'))
     # rocket gunner: the trooper's footwork, his own shouldered aim and shot
     u = I.trooper(side, I.bazooka() if us else I.panzerschreck())
     base, st, _ = trooper_clips(u, fire='auto')
     up = I.shouldered(u, I.STAND_TUBE)
     clips = [c for c in base if c.name in ('idle', 'walk', 'run', 'die')]
     clips += [Clip('aim', keyframes(st['ready'], [(0.0, {}), (1.0, up)]), frames=6, fps=12, loop=False), _shot('fire', up, frames=6, fps=12)]
-    add('rocket_gunner', 'rocket gunner', u, clips)
+    add('rocket_gunner', 'rocket gunner', u, clips + prone_clips(u, tube=True))
     # deployed crew (they walk as riflemen; these are the in-place models)
     mt = I.mortar(not us); col = np.array(mt.parts['collar'].geom.bounds()).mean(0)
     u = I.trooper(side, rifle()); p = I.reach(u, I.slung(u, u.pose(**I.KNEEL)), L=col + (0, 6, 0) - (-20, 26, 0), R=col + (-6, -2, -8) - (-20, 26, 0))
-    add('mortar_gunner', 'mortar gunner (stands 20 behind, 26 left of the mortar)', u, [_still('idle', p), _shot('fire', p, flash=False)])
+    duck = dict(p); duck['chest_rot'] = np.asarray(p['chest_rot'], float) + (-14, 10, 0); duck['head_rot'] = np.array([-40.0, 18, 0])   # turns from the blast
+    add('mortar_gunner', 'mortar gunner (stands 20 behind, 26 left of the mortar)', u,
+        [_breathe(p, look=4), Clip('fire', keyframes(p, [(0.0, {}), (0.2, duck), (0.6, duck), (1.0, {})]), frames=6, fps=10, loop=False, events={'fire': 0})])
     mg = I.tripod_mg(not us); back = np.array(mg.parts['receiver'].geom.bounds()[0]); h = np.array(mg.parts['receiver'].geom.bounds()[1])[2]
     u = I.trooper(side, rifle()); p = I.reach(u, I.slung(u, u.pose(**I.SIT)), L=(32, 3, h - 3), R=(28, -3, h - 4))
-    add('mg_gunner', 'machine gunner (sits 30 behind the receiver)', u, [_still('idle', p), _shot('fire', p, flash=False)])
+    add('mg_gunner', 'machine gunner (sits 30 behind the receiver)', u, [_breathe(p, look=3), _hammer('fire', p)])
     for key, bone, mesh, nm in (('loader_box', 'hand_L', I.ammo_box(), 'loader with ammunition box'), ('loader_bomb', 'hand_R', I.bomb(), 'loader with mortar bomb'),
                                 ('loader_rocket', 'hand_R', I.rocket(), 'loader with rocket')):
         u = I.carry(I.trooper(side, rifle()), bone, mesh, nm); p = I.slung(u, u.pose(**I.KNEEL))
         if key != 'loader_box': p = I.reach(u, p, R=(12, -8, 44))
-        add(key, nm, u, [_still('idle', p)])
+        clips = [_breathe(p, look=10)]
+        if key == 'loader_bomb':
+            # the shot: bomb up to the muzzle, let go, duck away from the tube, the next bomb back up
+            tip = np.array(mt.parts['tube'].geom.bounds()[1]); tip[1] = 0
+            at = (4, -34, 90); lean = dict(p); lean['chest_rot'] = np.array([0.0, 28, 0]); lean['pelvis'] = np.asarray(p['pelvis'], float) + (4, 0, 4)
+            up = I.reach(u, lean, R=_local(at, tip + (0, 0, 6)))
+            duck = dict(p); duck['chest_rot'] = np.array([-20.0, 22, 0]); duck['head_rot'] = np.array([-30.0, 20, 0])
+            clips.append(Clip('fire', keyframes(up, [(0.0, {}), (0.25, {}), (0.5, duck), (0.75, duck), (1.0, p)]), frames=8, fps=12, loop=False))
+        add(key, nm, u, clips)
     return out
 
 
@@ -138,15 +178,15 @@ def crews(side):
     u = I.trooper(side, rifle()); at = CREW_AT['at_gunner']
     p = I.reach(u, I.slung(u, u.pose(**I.KNEEL)), L=_local(at, (-4, 23, 42)), R=_local(at, (-8, 30, 36)))
     flinch = dict(p); flinch['chest_rot'] = np.array([0.0, -4, 0]); flinch['head_rot'] = np.array([0.0, -10, 0])
-    add('at_gunner', 'anti-tank gunner', u, [_still('idle', p), Clip('fire', keyframes(p, [(0.0, {}), (0.15, flinch), (1.0, {})]), frames=6, fps=12, loop=False, events={'fire': 0})])
+    add('at_gunner', 'anti-tank gunner', u, [_breathe(p, look=3), Clip('fire', keyframes(p, [(0.0, {}), (0.15, flinch), (1.0, {})]), frames=6, fps=12, loop=False, events={'fire': 0})])
     # loader: kneels right of the breech with a round; "fire" is his reload: round into the breech and back for the next
     u = I.carry(I.trooper(side, rifle()), 'hand_R', I.shell(), 'shell'); at = CREW_AT['at_loader']
     p0 = I.reach(u, I.slung(u, u.pose(**I.KNEEL)), R=(11, -7, 40))
     lean = dict(p0); lean['chest_rot'] = np.array([0.0, 22, 0]); p1 = I.reach(u, lean, R=_local(at, BREECH))
     ram = {k: p1[k] for k in ('hand_R', 'chest_rot')}
-    add('at_loader', 'anti-tank loader', u, [_still('idle', p0), Clip('fire', keyframes(p0, [(0.0, {}), (0.35, {}), (0.6, ram), (0.75, ram), (1.0, {})]), frames=8, fps=10, loop=False)])
+    add('at_loader', 'anti-tank loader', u, [_breathe(p0, look=8), Clip('fire', keyframes(p0, [(0.0, {}), (0.35, {}), (0.6, ram), (0.75, ram), (1.0, {})]), frames=8, fps=10, loop=False)])
     # commander: kneels behind and to the left, submachine gun up, watching the target
-    u = I.trooper(side, smg(), ['leader']); add('at_commander', 'anti-tank gun commander', u, [_still('idle', sighted(u, I.KNEEL))])
+    u = I.trooper(side, smg(), ['leader']); add('at_commander', 'anti-tank gun commander', u, [_breathe(sighted(u, I.KNEEL), look=14)])
     # pusher: walks bent forward with both hands out on the trail (rifle slung)
     u = I.trooper(side, rifle()); _, st, ex = trooper_clips(u, fire='auto')
     def push(fn):
@@ -173,10 +213,11 @@ def more_men(side):
         u = dress(u, side)
         if over: u.parts = [(b, _rename(g, over), n, w) for b, g, n, w in u.parts]
         out.append((f'{side}_{key}', name, u, clips))
-    u = I.trooper(side, I.S.scoped_rifle(), ['scrim'] if us else ['cape']); add('sniper', 'sniper, scoped rifle', u, trooper_clips(u, fire='bolt')[0])
-    u = I.trooper(side, I.bar() if us else I.mg42_light(), ['belt']); add('lmg', 'automatic rifleman' if us else 'light machine gunner', u, trooper_clips(u, fire='auto', weight=1.4)[0])
-    if us: u = I.trooper(side, I.m1_carbine(), ['scrim', 'pack']); add('assault_trooper', 'airborne trooper, carbine', u, trooper_clips(u, fire='auto')[0], {'us_tunic': 'us_jump', 'us_trousers': 'us_jump'})
-    else: u = I.trooper(side, I.stg44(), ['cover']); add('assault_trooper', 'panzergrenadier, assault rifle', u, trooper_clips(u, fire='auto')[0], {'de_tunic': 'de_smock'})
+    def full(u, fire, **k): return trooper_clips(u, fire=fire, **k)[0] + prone_clips(u, fire)
+    u = I.trooper(side, I.S.scoped_rifle(), ['scrim'] if us else ['cape']); add('sniper', 'sniper, scoped rifle', u, full(u, 'bolt'))
+    u = I.trooper(side, I.bar() if us else I.mg42_light(), ['belt']); add('lmg', 'automatic rifleman' if us else 'light machine gunner', u, full(u, 'auto', weight=1.4))
+    if us: u = I.trooper(side, I.m1_carbine(), ['scrim', 'pack']); add('assault_trooper', 'airborne trooper, carbine', u, full(u, 'auto'), {'us_tunic': 'us_jump', 'us_trousers': 'us_jump'})
+    else: u = I.trooper(side, I.stg44(), ['cover']); add('assault_trooper', 'panzergrenadier, assault rifle', u, full(u, 'auto'), {'de_tunic': 'de_smock'})
     return out
 
 

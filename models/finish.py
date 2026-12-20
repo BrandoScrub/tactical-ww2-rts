@@ -410,15 +410,60 @@ def nebelwerfer(m):
     pass
 
 
-FINISH = {'us_scout': jeep, 'us_armoured_car': greyhound, 'us_light_tank': stuart, 'us_medium_tank': sherman, 'us_anti_tank_gun': at57,
+# ---- team weapons: the ammunition beside a gun that has been set up. why: a weapon with its rounds stacked by it reads
+# as manned and in action, and the crates and cans are the size cue that tripod MGs and mortars lack at play size.
+def _shell_crates(m, spade, w=0.55, d=0.34, h=0.24):
+    """Two ammunition crates on the ground outside the right trail's spade, the top one set back: rounds ready to hand."""
+    lo, hi = (np.asarray(b, float) / M for b in m.parts[spade].geom.bounds())
+    x0 = hi[0] - 0.08; y1 = lo[1]
+    crate(m, 'ammo_crate', x0, x0 + w, y1 - d, y1, 0.0, h, spade, why='ammunition crate beside the trail: rounds ready to hand, and a gun in action')
+    crate(m, 'ammo_crate_top', x0 + 0.08, x0 + w - 0.06, y1 - d + 0.03, y1 - 0.03, h, h + h * 0.8, 'ammo_crate',
+          why='second crate stacked on it: the pile a crew builds up by a gun it means to keep firing')
+
+
+def at_gun_ammo(fn):
+    def f(m):
+        fn(m)
+        if 'spade_r' in m.parts and 'limbered' not in m.name: _shell_crates(m, 'spade_r')
+    return f
+
+
+def howitzer_ammo(m):
+    _shell_crates(m, 'spade_r', w=0.62, d=0.38, h=0.26)
+
+
+def tripod_mg_ammo(m, german=False):
+    # the rear left leg's foot is at (-0.52, 0.34), rod radius 0.028
+    y = 0.34 + 0.028
+    m.add('can_a', slab(-0.60, -0.33, y, y + 0.10, 0.0, 0.18), 'ammunition can by the rear leg: the next belt, ready to hand' if not german else
+          'Patronenkasten by the rear leg: the next belts, ready to hand', on='rear_leg_l', small_ok=True)
+    m.add('can_b', slab(-0.60, -0.33, y + 0.10, y + 0.20, 0.0, 0.18), 'a second can beside it: a gun that means to keep firing', on='can_a', small_ok=True)
+    if german:
+        yr = -(0.34 + 0.028 + 0.045)
+        m.add('barrel_case', rod((-0.66, yr, 0.045), (0.06, yr, 0.045), 0.045, 'hull'), 'spare-barrel case by the other leg: the MG 42 wears out barrels, so the crew carries a spare',
+              on='rear_leg_r', small_ok=True)
+
+
+def mortar_ammo(m, german=False):
+    lo = np.asarray(m.parts['baseplate'].geom.bounds()[0], float) / M
+    L, r, h = (0.46, 0.045, 0.16) if german else (0.38, 0.032, 0.14)
+    x1 = lo[0]
+    crate(m, 'bomb_crate', x1 - L, x1, -0.16, 0.16, 0.0, h, 'baseplate', why='open bomb crate behind the baseplate: the rounds the loader takes from')
+    for i, yy in enumerate((-0.07, 0.07)):
+        m.add(f'bomb_{i}', rod((x1 - L + 0.05, yy, h + r), (x1 - 0.05, yy, h + r), r, 'steel'), 'mortar bomb laid out on the crate, ready to drop', on='bomb_crate', small_ok=True)
+
+
+FINISH = {'us_scout': jeep, 'us_armoured_car': greyhound, 'us_light_tank': stuart, 'us_medium_tank': sherman, 'us_anti_tank_gun': at_gun_ammo(at57),
           'us_anti_tank_gun_limbered': at57, 'us_heavy_tank': pershing, 'us_half_track': halftrack, 'us_tank_destroyer': wolverine,
           'us_truck': truck, 'us_light_tank_m24': chaffee,
-          'de_scout': kradschuetzen, 'de_armoured_car': sdkfz222, 'de_light_tank': panzer2, 'de_medium_tank': panzer4, 'de_anti_tank_gun': pak40,
+          'de_scout': kradschuetzen, 'de_armoured_car': sdkfz222, 'de_light_tank': panzer2, 'de_medium_tank': panzer4, 'de_anti_tank_gun': at_gun_ammo(pak40),
           'de_anti_tank_gun_limbered': pak40, 'de_heavy_tank': panther, 'de_half_track': sdkfz251, 'de_assault_gun': stug, 'de_truck': blitz,
           'de_heavy_tank_tiger': tiger,
           'us_fast_tank_destroyer': hellcat, 'us_dozer_tank': dozer_sherman, 'de_tracked_scout': kettenkrad, 'de_scout_car': sdkfz221,
           'de_tank_destroyer': marder3, 'de_anti_aircraft_tank': wirbelwind, 'de_assault_tank': brummbaer, 'de_anti_aircraft_gun': flak30,
-          'de_anti_aircraft_gun_limbered': flak30, 'de_rocket_launcher': nebelwerfer, 'de_rocket_launcher_limbered': nebelwerfer}
+          'de_anti_aircraft_gun_limbered': flak30, 'de_rocket_launcher': nebelwerfer, 'de_rocket_launcher_limbered': nebelwerfer,
+          'us_howitzer': howitzer_ammo, 'de_howitzer': howitzer_ammo, 'us_tripod_mg': tripod_mg_ammo, 'de_tripod_mg': lambda m: tripod_mg_ammo(m, True),
+          'us_mortar': mortar_ammo, 'de_mortar': lambda m: mortar_ammo(m, True)}
 # German armour and guns in the three-colour scheme; soft-skins (truck, motorcycle) stay plain dark yellow
 CAMO = {'de_armoured_car', 'de_light_tank', 'de_medium_tank', 'de_anti_tank_gun', 'de_anti_tank_gun_limbered', 'de_heavy_tank', 'de_half_track',
         'de_assault_gun', 'de_heavy_tank_tiger', 'de_howitzer', 'de_scout_car', 'de_tank_destroyer', 'de_anti_aircraft_tank', 'de_assault_tank',
