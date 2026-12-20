@@ -98,13 +98,17 @@ const DATA = (() => {
 
   /* Squads. models: one entry per soldier, in the order they die last-first (the leader is first). `sprite` keys are
      art keys without the side prefix. Crew weapons name their deployed weapon sprite and crew layout key. */
+  /* Hazard Removal Package (CoH3, US Engineers and Pioneers; coh3stats.com): 30 mu, 10 s. Mine detection out to 35 m,
+     the Defuse Mine ability (range 2) and +4 health a second on repairs. Defusing takes `defuse` s (stand-in). */
+  const SWEEPER = { id: 'sweeper', name: 'Hazard Removal Package', cost: { mu: 30 }, time: 10, sweeper: { detect: 35, defuse: 4, repair: 4, auto: 12 }, standIn: 'defuse time; auto: how far an idle sweeper walks to defuse a mine it found' };
+
   const SQUADS = {
     us_engineers: { name: 'Engineer Squad', side: 'us', cls: 'light', role: 'Support Infantry / Repair / Defense Builder', glyph: 'wrench',
       cost: { mp: 180 }, pop: 4, time: 25, upkeep: 4, reinforce: 24, hp: 100, speed: 3.6, sight: 35, capture: 1,
       models: ['sapper', 'sapper', 'sapper', 'sapper'], weapons: ['greaseGun', 'greaseGun', 'greaseGun', 'greaseGun'],
       vet: [600, 1800, 3600], builder: true, repair: 8,
-      upgrades: [{ id: 'flame', name: 'M2 Flamethrower', cost: { mu: 50 }, time: 20, swap: { index: 1, sprite: 'flamethrower', weapon: 'flamer' } }],
-      abilities: [] },
+      upgrades: [{ id: 'flame', name: 'M2 Flamethrower', cost: { mu: 50 }, time: 20, swap: { index: 1, sprite: 'flamethrower', weapon: 'flamer' } }, SWEEPER],
+      mines: ['us_m1', 'us_m6'], abilities: ['satchel'] },
     us_scouts: { name: 'Scout Squad', side: 'us', cls: 'light', role: 'Recon Infantry / Fast capture', glyph: 'rifle',
       cost: { mp: 160 }, pop: 4, time: 30, upkeep: 3, reinforce: 28, hp: 85, speed: 3.6, sight: 45, capture: 1.5,
       models: ['leader', 'rifleman', 'rifleman'], weapons: ['garandScout', 'garandScout', 'garandScout'],
@@ -117,7 +121,7 @@ const DATA = (() => {
       // standIn 2026-11-24: Garand more accurate close (CoH3 .68 / .615 near / mid) so Riflemen win a close fight with Grenadiers and lose a long one
       weaponStats: { garand: { acc: [.8, .64, .35] } },
       upgrades: [{ id: 'bar', name: 'M1918 BAR', cost: { mu: 60 }, time: 30, swap: { index: 1, sprite: 'lmg', weapon: 'bar' } }],
-      abilities: ['fragGrenade', 'breach', 'smokeGrenade'] },
+      abilities: ['fragGrenade', 'breach', 'smokeGrenade', 'stickyBomb'] },
     us_mortar: { name: 'M2 Mortar Team', side: 'us', cls: 'light', role: 'Team Weapon / Light Artillery', glyph: 'mortar', standIn: 'CoH3 fields the 81 mm M1; our art is the 60 mm M2',
       cost: { mp: 240 }, pop: 7, time: 25, upkeep: 7.2, reinforce: 28, hp: 80, speed: 3.6, sight: 35, targetSize: 1.33,
       models: ['tube_carrier', 'baseplate_carrier', 'rifleman', 'rifleman'], weapons: ['mortar60', null, 'carbine', 'carbine'],
@@ -142,14 +146,14 @@ const DATA = (() => {
       cost: { mp: 125 }, pop: 4, time: 18, upkeep: 4.2, reinforce: 22, hp: 95, speed: 3.6, sight: 42, capture: 1,
       models: ['sapper', 'sapper', 'sapper'], weapons: ['mp40', 'mp40', 'mp40'],
       vet: [500, 1500, 3000], builder: true, repair: 8,
-      upgrades: [{ id: 'flame', name: 'Flammenwerfer 35', cost: { mu: 50 }, time: 30, swap: { index: 1, sprite: 'flamethrower', weapon: 'flamer' } }],
-      abilities: [] },
+      upgrades: [{ id: 'flame', name: 'Flammenwerfer 35', cost: { mu: 50 }, time: 30, swap: { index: 1, sprite: 'flamethrower', weapon: 'flamer' } }, SWEEPER],
+      mines: ['de_schu', 'de_teller'], abilities: [] },
     de_grenadiers: { name: 'Grenadier Squad', side: 'de', cls: 'medium', role: 'Mainline Infantry / Long-range anti-infantry', glyph: 'rifle',
       cost: { mp: 250 }, pop: 7, time: 20.4, upkeep: 10.5, reinforce: 25, hp: 80, speed: 3.6, sight: 35, capture: 1.25,
       models: ['leader', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'rifleman'], weapons: ['mp40', 'kar98', 'kar98', 'kar98', 'kar98', 'kar98'],
       vet: [750, 2250, 4500], vetBonus: [{ rAcc: .9 }, { acc: 1.25 }, { hp: 20, acc: 1.15 }],
       upgrades: [{ id: 'lmg', name: 'MG 42 Light Machine Gun', cost: { mu: 60 }, time: 30, swap: { index: 1, sprite: 'lmg', weapon: 'mg42lmg' } }],
-      abilities: ['stickGrenade', 'breach', 'smokeGrenade'] },
+      abilities: ['stickGrenade', 'breach', 'smokeGrenade', 'panzerfaust'] },
     de_hmg: { name: 'MG 42 Machine Gun Team', side: 'de', cls: 'light', role: 'Team Weapon / Suppression', glyph: 'mg',
       cost: { mp: 240 }, pop: 7, time: 20, upkeep: 7, reinforce: 28, hp: 90, speed: 3.6, sight: 35, targetSize: 1.45,
       models: ['mg_carrier', 'tripod_carrier', 'rifleman', 'rifleman'], weapons: ['mg42', null, 'mp40', 'mp40'],
@@ -354,7 +358,26 @@ const DATA = (() => {
     smokeBarrage: { name: 'Smoke Barrage', cost: { mu: 15 }, range: 90, minRange: 25, cooldown: 45, shots: 3, target: 'ground', icon: 'smoke', smoke: { radius: 7.5, life: 28 }, standIn: 'mortar smoke rounds; cost and size are estimates' },
     nebelBarrage: { name: 'Rocket Barrage', cost: {}, range: 160, minRange: 60, cooldown: 70, shots: 6, gap: 2.1, target: 'ground', icon: 'barrage', note: 'CoH3: 6 rockets, 60-160 m, 70 s; the incendiary effect is not in yet' },
     howBarrage: { name: '105 mm Barrage', cost: {}, range: 150, minRange: 30, cooldown: 90, shots: 6, gap: 2.6, target: 'ground', icon: 'barrage', standIn: 'shells, recharge and range: CoH3 gives the zeroed-in barrage, not these numbers' },
+    /* Anti-tank snares (CoH3, coh3stats.com). Thrown or fired at one vehicle: 120 damage that always penetrates, Crew
+       Shock, and Engine Damage on a vehicle at half health or less. Riflemen's Sticky Bomb needs the Grenade Package in
+       CoH3; here it comes with the squad, like their frag grenade. */
+    stickyBomb: { name: 'Sticky Bomb', cost: { mu: 25 }, range: 15, cooldown: 30, dmg: 120, fuse: 1.25, windup: .875, target: 'vehicle', snare: true, icon: 'sticky' },
+    panzerfaust: { name: 'Panzerfaust', cost: { mu: 30 }, range: 18, cooldown: 30, dmg: 120, fuse: 0, windup: 1, target: 'vehicle', snare: true, rocket: true, icon: 'faust' },
+    /* Satchel Charge (CoH3, US Engineers): 45 mu, range 10, 30 s, 1 s wind-up, 3 s fuse, 600 damage, half against
+       heavy cover. Thrown at the ground; strong against stationary targets and structures. Blast radius is a stand-in. */
+    satchel: { name: 'Satchel Charge', cost: { mu: 45 }, range: 10, cooldown: 30, dmg: 600, aoe: 4, fuse: 3, windup: 1, target: 'ground', satchel: true, icon: 'satchel', standIn: 'blast radius 4 m' },
     barrage: { name: 'High-Explosive Barrage', cost: {}, range: 90, minRange: 25, cooldown: 20, shots: 6, target: 'ground', icon: 'barrage' },
+  };
+
+  /* Mines (CoH3 engineers and Pioneers; coh3stats.com): build time and cost are CoH3's, damage is not published.
+     Hidden from the enemy until a squad with a Hazard Removal Package comes within its detection range.
+     ap: set off by enemy infantry or vehicles (hurts and suppresses men; engine damage to a vehicle).
+     at: set off by enemy vehicles only (heavy damage and heavy engine damage; an already damaged engine is wrecked). */
+  const MINES = {
+    us_m1:     { name: 'M1 Mine', side: 'us', kind: 'ap', cost: { mu: 30 }, time: 10, dmg: 100, aoe: 3.5, vehDmg: 40, trigger: 1.3, standIn: 'damage, blast, trigger distance' },
+    us_m6:     { name: 'M6 Heavy Anti-tank Mine', side: 'us', kind: 'at', cost: { mu: 50 }, time: 10, dmg: 40, aoe: 2.5, vehDmg: 200, trigger: .6, standIn: 'damage, blast, trigger distance' },
+    de_schu:   { name: 'Schu-mine 42', side: 'de', kind: 'ap', cost: { mu: 30 }, time: 10, dmg: 100, aoe: 3.5, vehDmg: 40, trigger: 1.3, standIn: 'damage, blast, trigger distance' },
+    de_teller: { name: 'Teller Mine', side: 'de', kind: 'at', cost: { mu: 50 }, time: 10, dmg: 40, aoe: 2.5, vehDmg: 200, trigger: .6, standIn: 'damage, blast, trigger distance' },
   };
 
   const FACTIONS = {
@@ -383,6 +406,6 @@ const DATA = (() => {
      not been shot at for recoverDelay seconds (series rule; the delay itself is a stand-in). */
   const SUPP = { suppressed: .2, pinned: .65, recover: .07, recoverDelay: 1.5, cap: 1, standIn: 'recover, recoverDelay' };
 
-  return { CLASSES, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, FACTIONS, COVER, ECON, SUPP };
+  return { CLASSES, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, MINES, SWEEPER, FACTIONS, COVER, ECON, SUPP };
 })();
 if (typeof module !== 'undefined') module.exports = DATA;

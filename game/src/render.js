@@ -540,6 +540,7 @@ const RENDER = (() => {
     for (const cv of G.map.covers) if (cv.alive && vis((cv.ax + cv.bx) / 2, (cv.ay + cv.by) / 2, 100)) { if (!coverPieces(G, c, cv, k, list)) list.push({ d: (cv.ax + cv.bx + cv.ay + cv.by) / 2, f: () => drawCover(c, cv, k) }); }
     for (const w of G.wrecks || []) if (vis(w.x, w.y, 200)) list.push({ d: w.x + w.y, f: () => drawWreck(G, c, w, k) });
     for (const d of G.drops || []) if (vis(d.x, d.y, 120) && FOG.shownAt(G, d.x, d.y)) list.push({ d: d.x + d.y, f: () => drawDrop(G, c, d, k, ui) });
+    for (const q of G.mines || []) if (q.alive && vis(q.x, q.y, 60) && (FOG.view.all || q.owner === FOG.view.slot || q.seen[FOG.view.slot])) list.push({ d: q.x + q.y - .8, f: () => drawMine(G, c, q, k) });
     if (R.opt.corpses) for (const cp of G.corpses || []) if (vis(cp.x, cp.y, 60) && FOG.shownAt(G, cp.x, cp.y)) list.push({ d: cp.x + cp.y - .5, f: () => drawCorpse(G, c, cp, k) });
     for (const e of G.ents) {
       if (e.dead) continue;
@@ -1157,6 +1158,23 @@ const RENDER = (() => {
     c.strokeStyle = hov ? 'rgba(255,230,120,.95)' : 'rgba(230,220,180,.55)'; c.lineWidth = (hov ? 2 : 1.2) * k; c.setLineDash([4 * k, 3 * k]);
     c.beginPath(); c.ellipse(sx, sy, (d.kind === 'team' ? 26 : 14) * k, (d.kind === 'team' ? 13 : 7) * k, 0, 0, U.TAU); c.stroke(); c.setLineDash([]);
   }
+  /* A mine: game-drawn marker (no artkit model yet). Anti-personnel a small pronged can, anti-tank a wide flat plate.
+     Our own are ringed in our colour; an enemy mine our sweepers found has a red warning ring. Faded until it is armed. */
+  function drawMine(G, c, q, k) {
+    const [sx, sy] = toScreen(q.x, q.y), at = DATA.MINES[q.defId].kind === 'at', own = q.owner === FOG.view.slot;
+    c.globalAlpha = q.built < 1 ? .45 : 1;
+    const r = (at ? 9 : 6) * k;
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(sx + 1.5 * k, sy + 1.5 * k, r * 1.1, r * .55, 0, 0, U.TAU); c.fill();
+    c.fillStyle = at ? '#5b5a3a' : '#6a6a62'; c.beginPath(); c.ellipse(sx, sy, r, r * .5, 0, 0, U.TAU); c.fill();
+    c.fillStyle = at ? '#77764d' : '#8a8a80'; c.beginPath(); c.ellipse(sx, sy - 1.2 * k, r * .72, r * .36, 0, 0, U.TAU); c.fill();
+    if (at) { c.fillStyle = '#3c3b26'; c.beginPath(); c.ellipse(sx, sy - 1.6 * k, r * .25, r * .13, 0, 0, U.TAU); c.fill(); }
+    else { c.strokeStyle = '#3a3a34'; c.lineWidth = 1.2 * k; c.beginPath(); for (const dx of [-1.4, 0, 1.4]) { c.moveTo(sx + dx * k, sy - 1.2 * k); c.lineTo(sx + dx * k, sy - 4 * k); } c.stroke(); }
+    c.globalAlpha = 1;
+    const col = own ? (G.players[q.owner].side === 'us' ? 'rgba(90,166,255,.8)' : 'rgba(255,106,90,.8)') : 'rgba(255,60,40,.95)';
+    c.strokeStyle = col; c.lineWidth = (own ? 1.2 : 2) * k; if (own) c.setLineDash([3 * k, 3 * k]);
+    c.beginPath(); c.ellipse(sx, sy, r * 1.9, r * .95, 0, 0, U.TAU); c.stroke(); c.setLineDash([]);
+    if (!own) { c.fillStyle = 'rgba(255,60,40,.95)'; c.font = `700 ${Math.round(11 * Math.max(.7, k))}px Inter, system-ui`; c.textAlign = 'center'; c.fillText('!', sx, sy - r - 4 * k); c.textAlign = 'left'; }
+  }
   function drawCorpse(G, c, cp, k) {
     const key = cp.side + '_' + cp.sprite, lib = R.lib[key];
     const [sx, sy] = toScreen(cp.x, cp.y), age = Math.max(0, G.t - cp.t0);
@@ -1214,7 +1232,7 @@ const RENDER = (() => {
   function drawBoom(c, f, age, k) {
     const s = f.big || 1, life = f.life || 2.6, r = U.rng(f.seed || ((f.x * 1000 + f.y * 7) | 0) + 1);
     const [sx, sy] = toScreen(f.x, f.y), S = s * k;
-    const earth = f.src === 'mortar' || f.src === 'shell' || f.src === 'grenade' || !f.src;
+    const earth = f.src === 'mortar' || f.src === 'shell' || f.src === 'grenade' || f.src === 'mine' || f.src === 'satchel' || !f.src;
     // smoke first (behind the fire): 7 puffs
     for (let i = 0; i < 7; i++) {
       const a0 = r() * U.TAU, d0 = r() * 10, dl = .15 + r() * .35, dx = (r() - .3) * 14, rise = 26 + r() * 30, rad = 9 + r() * 9;
