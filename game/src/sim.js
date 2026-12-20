@@ -1005,7 +1005,7 @@ const SIM = (() => {
     }
   }
   const dropById = (G, id) => (G.drops || []).find(d => d.id === id);
-  function canPickUp(sq) { return sq.type === 'squad' && !sq.def.crewWeapon && sq.def.models.length > 1 && !sq.retreating; }
+  function canPickUp(sq) { return sq.type === 'squad' && D.classRules(sq).pickUp !== false && sq.def.models.length > 1 && !sq.retreating; }   // class rule: team-weapon crews can't
   function orderPickup(G, sq, d) {
     if (!d || !canPickUp(sq)) return;
     if (d.kind === 'weapon' && (sq.picked || 0) >= DROPS.perSquad) { event(G, sq.owner, 'error', 'This squad already carries two picked-up weapons', sq.x, sq.y); return; }
@@ -1367,7 +1367,7 @@ const SIM = (() => {
   function crush(G, v) {
     for (const c of MAP.coversNear(G.map, v.x, v.y)) {
       if (!c.alive) continue;
-      const can = c.kind === 'wire' || (!v.def.soft && (c.kind === 'sandbags' || c.kind === 'hedge')) || (v.def.dozer && (c.kind === 'tanktrap' || c.kind === 'wall'));
+      const can = (v.def.soft ? ['wire'] : D.classRules(v).crush || ['wire']).includes(c.kind) || (v.def.dozer && (c.kind === 'tanktrap' || c.kind === 'wall'));   // class rule (DATA.CLASSES.vehicle)
       if (!can) continue;
       // a dozer blade reaches ahead of the tank, so it breaks tank traps it can't drive over
       const reach = v.def.dozer ? v.def.length * .5 + 1.6 : v.def.width * .5 + .3;

@@ -43,7 +43,9 @@ const COMBAT = (() => {
     let ck = sq.garrison != null ? 'garrison' : MAP.coverAt(G.map, al[0].x, al[0].y, sx, sy);
     if ((ck === 'light' || ck === 'heavy') && MAP.hAt(G.map, sx, sy) - MAP.hAt(G.map, al[0].x, al[0].y) >= HIGH) ck = 'none';
     const cov = D.COVER[ck] || D.COVER.none;
-    sq.supp = Math.min(D.SUPP.cap, sq.supp + amount * cov.supp * (sq.def.crewWeapon ? .5 : 1));
+    const taken = D.classRules(sq).suppTaken;   // class rule: team weapons .5, elite .8, emplacements 0
+    if (taken === 0) return;
+    sq.supp = Math.min(D.SUPP.cap, sq.supp + amount * cov.supp * (taken == null ? 1 : taken));
     sq.suppHitT = G.t; if (src) sq.suppBy = src.id;
   }
 
@@ -54,7 +56,7 @@ const COMBAT = (() => {
     const cw = SIM.weaponOf(e); if (cw) r = Math.max(r, cw.rng[2]);
     return r || 35;
   }
-  const isLight = v => v.type === 'vehicle' && v.def.armor[0] < 25;
+  const isLight = v => v.type === 'vehicle' && (v.def.cls === 'ultralight' || v.def.cls === 'light');
   function candidates(G, e) {
     if (e.candT > G.t) return e.cands || [];
     e.candT = G.t + .4 + G.rng() * .15;
@@ -81,8 +83,11 @@ const COMBAT = (() => {
     const ok = o => {
       if (!o || o.dead) return false;
       if (w.noVehicles && o.type !== 'squad') return false;
-      if (w.kind === 'at' && o.type !== 'vehicle' && !(o.type === 'squad' && o.def.crewWeapon && force === o)) return false;
-      if (w.kind === 'small' || w.kind === 'mg' || w.kind === 'flame' || w.kind === 'sniper') if (o.type === 'vehicle' && !isLight(o)) return false;
+      // weapon type against target class (DATA.WEAPON_TYPES): AT weapons leave infantry alone unless ordered onto a crew,
+      // small arms only take on vehicles light enough for them to go through
+      const T = D.WEAPON_TYPES[w.type];
+      if (T && !T.infantry && o.type === 'squad' && !(o.def.crewWeapon && force === o)) return false;
+      if (o.type === 'vehicle' && !D.reachesVehicle(w, o)) return false;
       if (o.type === 'building' && !(w.kind === 'cannon' || w.kind === 'at' || w.kind === 'indirect')) return false;
       // a garrison is shot at through the windows: aim at the nearest man in a window this shooter can see
       let ox = o.x, oy = o.y;
@@ -297,18 +302,18 @@ const COMBAT = (() => {
       if ((cover === 'light' || cover === 'heavy') && highGround(G, from, tm)) cover = 'none';   // shooting down over the wall
       const C = D.COVER[cover] || D.COVER.none, tvb = SIM.vetBonus(t);
       let rAcc = tvb.rAcc * (t.retreating ? .6 : 1) * (t.crew && t.crew.state === 'deployed' && t.def.setupRAcc ? t.def.setupRAcc : 1) * (t.suppState === 2 ? 1.25 : 1);
-      const p = Math.min(.98, acc * (t.def.targetSize || 1) * C.acc * rAcc);
+      const p = Math.min(.98, acc * (t.def.targetSize || 1) * C.acc * rAcc * D.typeVs(w, t, 'acc'));
       // suppression lands whether or not the round hits
       if (w.supp) {
         const sps = U.lerp(w.supp, w.suppFar || w.supp, U.clamp((d - w.rng[0]) / Math.max(1, w.rng[2] - w.rng[0]), 0, 1));
-        const per = sps * 60 / U.profile(w.rpm, w.rng, d);
+        const per = sps * 60 / U.profile(w.rpm, w.rng, d) * D.typeVs(w, t, 'supp');
         addSupp(G, t, per, from.x, from.y, src);
         if (w.suppRadius) for (const o of G.ents) if (o !== t && o.type === 'squad' && !o.dead && o.owner === t.owner && U.dist2(o.x, o.y, tm.x, tm.y) < w.suppRadius * w.suppRadius) addSupp(G, o, per * .5, from.x, from.y, src);
       }
       if (w.kind === 'small' || w.kind === 'mg' || w.kind === 'sniper' || w.kind === 'flame') {
         if (G.rng() < (w.kind === 'mg' ? .25 : .12)) G.fx.push({ kind: 'tracer', ax: from.x, ay: from.y, bx: tm.x + (G.rng() - .5), by: tm.y + (G.rng() - .5), t: G.t, life: .12, flame: w.kind === 'flame' });
         if (w.kind === 'flame') G.fx.push({ kind: 'flame', ax: from.x, ay: from.y, bx: tm.x, by: tm.y, t: G.t, life: .3 });
-        if (G.rng() < p) { if (t.def.emplaced) hitEmplacement(G, t, w.dmg * C.dmg * (w.kind === 'flame' ? 1 : EMPLACED.smallArms), src); else damageModel(G, t, tm, w.dmg * C.dmg, src); }
+        if (G.rng() < p) { const dm = w.dmg * C.dmg * D.typeVs(w, t, 'dmg'); if (t.def.emplaced) hitEmplacement(G, t, dm, src); else damageModel(G, t, tm, dm, src); }
         else if (G.rng() < .2) G.fx.push({ kind: 'dirt', x: tm.x + G.rng.range(-1.5, 1.5), y: tm.y + G.rng.range(-1.5, 1.5), t: G.t, life: .5 });
       } else {
         // shell at infantry: a direct hit or a near miss, both explode
@@ -478,7 +483,7 @@ const COMBAT = (() => {
           const r = Math.hypot(m.x - x, m.y - y); near = Math.min(near, r); if (r > radius) continue;
           const C = D.COVER[MAP.coverAt(G.map, m.x, m.y, x, y)] || D.COVER.none;
           const f = Math.max(.1, 1 - r / radius);
-          damageModel(G, e, m, dmg * f * (C === D.COVER.heavy ? heavyK : 1) * (e.retreating ? .7 : 1), src);
+          damageModel(G, e, m, dmg * f * (C === D.COVER.heavy ? heavyK : 1) * (e.retreating ? .7 : 1) * (D.classRules(e).explTaken || 1), src);
         }
         if (near < R2 && e.owner !== owner) addSupp(G, e, BLAST.supp * size * (1 - near / R2 * .7), x, y, src);
       } else if (e.type === 'vehicle') {
@@ -514,7 +519,7 @@ const COMBAT = (() => {
   /* ---------------- damage ---------------- */
   /* An emplacement is its pit: hits on the gun or crew wear the pit down (CoH3 emplacements are one structure with
      health and armour; small arms barely mark them). Blasts reach it through the house damage in explode(). */
-  const EMPLACED = { smallArms: .25, standIn: true };
+  // small arms against an emplacement: DATA.WEAPON_TYPES (vs emplacement), was EMPLACED.smallArms here
   function hitEmplacement(G, sq, dmg, src) {
     const h = sq.garrison != null ? G.map.houses[sq.garrison] : null;
     hurtEvent(G, sq);
@@ -553,9 +558,10 @@ const COMBAT = (() => {
   const CRIT = { base: .035, low: .22, minDmg: 30, minDmgLight: 12, shock: 6, abandon: .22, abandonHp: .08,
     names: { engine1: 'Engine damaged', engine2: 'Immobilised', gun: 'Main gun destroyed', shock: 'Crew shocked' } };
   function rollCrit(G, v, dmg) {
-    if (dmg < (v.def.soft ? CRIT.minDmgLight : CRIT.minDmg)) return;
+    const R = D.classRules(v);   // class rule: light vehicles take criticals from smaller hits, heavies take fewer
+    if (dmg < (R.critMin != null ? R.critMin : v.def.soft ? CRIT.minDmgLight : CRIT.minDmg)) return;
     const hf = Math.max(0, v.hp / v.maxHp);
-    if (G.rng() > CRIT.base + CRIT.low * (1 - hf)) return;
+    if (G.rng() > (CRIT.base + CRIT.low * (1 - hf)) * (R.critK || 1)) return;
     const c = v.crit || (v.crit = { engine: 0, gun: false, shockT: 0 }), r = G.rng();
     let what;
     if (r < .45) { if (c.engine >= 2) return; c.engine = c.engine === 1 && hf < .5 ? 2 : 1; what = c.engine === 2 ? 'engine2' : 'engine1'; }
@@ -585,14 +591,14 @@ const COMBAT = (() => {
     if (!w || w.kind === 'indirect' || d > w.rng[2] || (w.minRange && d < w.minRange)) return 0;
     const rpm = U.profile(w.rpm, w.rng, d) / 60, acc = U.profile(w.acc, w.rng, d), ts = t.def.targetSize || 1;
     if (t.type === 'squad') {
-      if (w.kind === 'at') return 0;
+      if (w.kind === 'at' || (D.WEAPON_TYPES[w.type] && !D.WEAPON_TYPES[w.type].infantry)) return 0;
       if (w.kind === 'cannon') return w.dmg * Math.min(1.5, (w.aoe || 1) / 2.5) * .35 * rpm;
       const dmg = w.kind === 'sniper' ? Math.min(w.dmg, t.def.hp || 100) : w.dmg;
       return dmg * Math.min(.98, acc * ts) * rpm;
     }
     if (t.type !== 'vehicle' || w.noVehicles) return 0;
-    if ((w.kind === 'small' || w.kind === 'mg' || w.kind === 'flame' || w.kind === 'sniper') && !isLight(t)) return 0;
     const pen = U.profile(w.pen, w.rng, d), armor = t.def.armor[0] || 1;
+    if (!D.reachesVehicle(w, t)) return 0;
     return w.dmg * Math.min(.95, acc * ts) * rpm * Math.min(1, pen / armor);
   }
   /* the same for a whole unit: every living man's weapon (the crew weapon once it is set up), or every gun on a vehicle */
@@ -604,6 +610,6 @@ const COMBAT = (() => {
     for (const m of al) { if (cw && m === al[0]) { if (up) s += weaponDps(cw, t, d); continue; } if (m.weapon) s += weaponDps(D.W[m.weapon], t, d); }
     return s;
   }
-  return { SNARE, fireSnare, mineBlast, EMPLACED, hitEmplacement, weaponDps, unitDps, isLight, BLAST, RANGING, MORTAR, mortarScore, isMg, isTeam, HIGH, highGround, CRIT, step, throwGrenade, facingArmor, squadCover, maxRangeOf, explode, damageModel };
+  return { SNARE, fireSnare, mineBlast, hitEmplacement, weaponDps, unitDps, isLight, BLAST, RANGING, MORTAR, mortarScore, isMg, isTeam, HIGH, highGround, CRIT, step, throwGrenade, facingArmor, squadCover, maxRangeOf, explode, damageModel };
 })();
 if (typeof module !== 'undefined') module.exports = COMBAT;
