@@ -1,6 +1,8 @@
 // Infantry AI rules that a match seldom shows on cue (docs/plan/infantry-ai.md). node game/test/infantryai.js
 //   dodge:   an AI squad with a stick grenade landing among its men runs out of the blast, most of the time; the same squad with no AI
 //            AI with dodging off loses more men (over 12 throws)
+//   lanes:   a path across a set-up enemy MG's lane, found with the AI's danger layer, spends under half the metres in
+//            the lane that the shortest path does (12 guns, random spots and facings)
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
 // Prints 'infantryai ok' when every check holds.
 const path = require('path'), fs = require('fs');
@@ -34,6 +36,25 @@ AI.DODGE.chance = chance;
 console.log(`grenade among a Riflemen squad, 12 throws: men lost with dodging ${lostAi}, without ${lostNo}; dodged ${moved} times`);
 check(moved >= 6 && moved < 12, 'the AI squad runs from most grenades lying among its men (not every one)');
 check(lostAi < lostNo, 'dodging loses fewer men than not dodging');
+let laneShort = 0, laneSafe = 0, lenShort = 0, lenSafe = 0;
+for (let seed = 1; seed <= 12; seed++) {
+  const G = SIM.create({ seed: 500 + seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const nav = MAP.navGrids(G.map).inf, q = MAP.nearestOpen(nav, G.map, 60 + G.rng() * 80, 60 + G.rng() * 80);
+  const mg = SIM.spawnSquad(G, 'de_hmg', 1, q.x, q.y), face = G.rng() * Math.PI * 2; SIM.setup(G, mg, face);
+  for (let i = 0; i < 80; i++) SIM.step(G, SIM.DT);
+  SIM.spawnSquad(G, 'us_scouts', 0, mg.crew.x + Math.cos(face) * 15, mg.crew.y + Math.sin(face) * 15); FOG.update(G);   // to see the gun
+  const cx = mg.crew.x + Math.cos(face) * 25, cy = mg.crew.y + Math.sin(face) * 25, px = -Math.sin(face), py = Math.cos(face);
+  const A = MAP.nearestOpen(nav, G.map, cx + px * 28, cy + py * 28), B = MAP.nearestOpen(nav, G.map, cx - px * 28, cy - py * 28);
+  AI.threatLayer(G, 0);
+  const z = AI.dangerZones(G, { type: 'squad' }, [mg])[0];
+  const walk = p => { let x = A.x, y = A.y, L = 0, inl = 0; for (const w of p) { const d = Math.hypot(w.x - x, w.y - y), k = Math.max(1, Math.ceil(d)); for (let i = 1; i <= k; i++) if (AI.inZone(G, z, x + (w.x - x) * i / k, y + (w.y - y) * i / k)) inl += d / k; L += d; x = w.x; y = w.y; } return [L, inl]; };
+  const a = walk(MAP.findPath(G.map, A.x, A.y, B.x, B.y, false)), b = walk(MAP.findPath(G.map, A.x, A.y, B.x, B.y, false, G.threat[0]));
+  lenShort += a[0]; laneShort += a[1]; lenSafe += b[0]; laneSafe += b[1];
+}
+console.log(`across an MG lane, 12 guns: metres in the lane ${laneShort.toFixed(0)} shortest way, ${laneSafe.toFixed(0)} the AI's way; path length ${lenShort.toFixed(0)} / ${lenSafe.toFixed(0)}`);
+check(laneSafe < laneShort * .5, 'the AI path spends under half as long in the lane');
+check(lenSafe < lenShort * 2, 'and is less than twice as long');
 function sniperHit(frac) {
   const G = SIM.create({ seed: 77, crewLayout: layout });
   G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));

@@ -324,7 +324,10 @@ const SIM = (() => {
   }
   function setPath(G, e, x, y) {
     const veh = e.type === 'vehicle';
-    e.path = MAP.findPath(G.map, e.x, e.y, x, y, veh); e.pathVer = G.map.version; e.trail = [];
+    // an AI side's infantry walk round the danger it can see (AI.threatLayer, rebuilt each second; not the player's: CoH3
+    // squads go where they are sent)
+    const T = !veh && e.type === 'squad' && G.threat && G.threat[e.owner];
+    e.path = MAP.findPath(G.map, e.x, e.y, x, y, veh, T && G.t - T.t < 3 ? T : null); e.pathVer = G.map.version; e.trail = [];
   }
   function hqOf(G, owner) { return G.ents.find(b => b.type === 'building' && b.owner === owner && b.def.retreat && !b.dead); }
 
