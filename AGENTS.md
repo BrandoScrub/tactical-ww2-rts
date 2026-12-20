@@ -16,8 +16,8 @@ source). Read the ones that touch your task before working, and update them in t
 - `texture-requests.md`: the ChatGPT texture prompts, done and to-do lists, where to resume. Fix tile seams and colour
   matching before textures go in.
 - `coh-autobattler-design.md`: AutoBattler decisions and progress. Update after each merged AutoBattler feature.
-- `new-unit-art.md` (PR #39/#40 units; still to be folded into the gap analysis as item 31) and
-  `air-call-in-models.md` (aircraft and parachutes, kept for later).
+- `air-call-in-models.md` (aircraft and parachutes, kept for later). The PR #39/#40 units are item 31 of the gap
+  analysis.
 
 **Where things go**
 

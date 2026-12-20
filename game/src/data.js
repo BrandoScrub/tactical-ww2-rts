@@ -222,6 +222,9 @@ const DATA = (() => {
     for (const u of sq.upgrades || []) if (u.swap && u.swap.weapon) u.swap.weapon = own(u.swap.weapon);
   }
 
+  /* Build times and the halftrack price follow CoH3 3.0 (patch notes, Dec 2026; coh3stats 3.0.7): light, medium and
+     heavy vehicles take 60 s (Chaffee and Marder 45 s; jeep, motorcycle and Kettenkrad unchanged); halftracks 240 mp
+     35 fu. Stuart, Panzer II, 222, Pershing, Panther and Tiger aren't CoH3 core units: they take the same 60 s. */
   /* Vehicles. armor = [front, side, rear]. `soft`: unarmoured or thin-skinned (critical threshold, can't crush cover). `turret` vehicles aim their main gun on their own. */
   const VEHICLES = {
     us_jeep: { name: '1/4-ton 4x4 Truck', side: 'us', cls: 'ultralight', art: 'us_scout', role: 'Light Vehicle / Recon', glyph: 'jeep',
@@ -231,19 +234,19 @@ const DATA = (() => {
       cost: { mp: 240, fu: 35 }, pop: 6, time: 60, upkeep: 9, hp: 300, armor: [7.5, 7, 5], targetSize: 16, speed: 7.2, accel: 2.5, rot: 60, sight: 35,
       weapons: ['m2hb'], vet: [1200, 3600, 7200], length: 6.2, width: 2.2, reinforces: true, soft: true, transport: 2, conversions: ['medical'] },
     us_m8: { name: 'M8 Greyhound Armored Car', side: 'us', cls: 'light', art: 'us_armoured_car', role: 'Light Vehicle / Anti-infantry', glyph: 'armoredcar',
-      cost: { mp: 260, fu: 50 }, pop: 8, time: 20, upkeep: 12, hp: 360, armor: [40, 30, 20], targetSize: 18, speed: 6.75, accel: 4.5, rot: 60, sight: 35,
+      cost: { mp: 260, fu: 50 }, pop: 8, time: 60, upkeep: 12, hp: 360, armor: [40, 30, 20], targetSize: 18, speed: 6.75, accel: 4.5, rot: 60, sight: 35,
       weapons: ['m8_37', 'm8coax'], vet: [1100, 3300, 6600], length: 5, width: 2.5 },
     us_chaffee: { name: 'M24 Chaffee Light Tank', side: 'us', cls: 'light', art: 'us_light_tank_m24', role: 'Light Tank / Anti-light-vehicle', glyph: 'lighttank',
       cost: { mp: 270, fu: 60 }, pop: 9, time: 45, upkeep: 13.5, hp: 480, armor: [50, 37.5, 25], targetSize: 18, speed: 6.9, accel: 5, rot: 60, sight: 35,
       weapons: ['chaffee75', 'coax30', 'hull30'], vet: [1100, 3300, 6600], length: 5.5, width: 3 },
     us_stuart: { name: 'M5A1 Stuart Light Tank', side: 'us', cls: 'light', art: 'us_light_tank', role: 'Light Tank / Raider', glyph: 'lighttank', standIn: 'not in the CoH3 US roster: a fast early light tank for the Motor Pool',
-      cost: { mp: 260, fu: 50 }, pop: 8, time: 35, upkeep: 12, hp: 400, armor: [60, 40, 25], targetSize: 17, speed: 7.8, accel: 5, rot: 65, sight: 35,
+      cost: { mp: 260, fu: 50 }, pop: 8, time: 60, upkeep: 12, hp: 400, armor: [60, 40, 25], targetSize: 17, speed: 7.8, accel: 5, rot: 65, sight: 35,
       weapons: ['stuart37', 'coax30', 'hull30'], vet: [1000, 3000, 6000], length: 4.8, width: 2.4 },
     us_sherman: { name: 'M4A3 Sherman Medium Tank', side: 'us', cls: 'medium', art: 'us_medium_tank', role: 'Medium Tank / Anti-infantry / Anti-vehicle', glyph: 'tank',
       cost: { mp: 340, fu: 90 }, pop: 12, time: 60, upkeep: 18, hp: 720, armor: [195, 100, 80], targetSize: 20, speed: 5.5, accel: 2.3, rot: 45, sight: 35,
       weapons: ['sherman75', 'coax30', 'hull30'], vet: [1800, 5400, 10800], length: 6, width: 3 },
     us_m10: { name: 'M10 Tank Destroyer', side: 'us', cls: 'medium', art: 'us_tank_destroyer', role: 'Tank Destroyer / Anti-vehicle', glyph: 'td', standIn: 'not in the CoH3 US roster; kept beside the Hellcat as the slower, longer-ranged tank destroyer',
-      cost: { mp: 300, fu: 85 }, pop: 10, time: 50, upkeep: 15, hp: 560, armor: [100, 60, 40], targetSize: 19, speed: 5.5, accel: 2.5, rot: 40, sight: 35,
+      cost: { mp: 300, fu: 85 }, pop: 10, time: 60, upkeep: 15, hp: 560, armor: [100, 60, 40], targetSize: 19, speed: 5.5, accel: 2.5, rot: 40, sight: 35,
       weapons: ['m10_76'], vet: [1400, 4200, 8400], length: 6.8, width: 3 },
     us_hellcat: { name: 'M18 Hellcat Tank Destroyer', side: 'us', cls: 'medium', art: 'us_fast_tank_destroyer', role: 'Tank Destroyer / Anti-vehicle', glyph: 'td',
       cost: { mp: 300, fu: 80 }, pop: 10, time: 60, upkeep: 15, hp: 600, armor: [100, 75, 50], targetSize: 20, speed: 6.6, accel: 3.5, rot: 48, sight: 35,
@@ -251,10 +254,10 @@ const DATA = (() => {
     /* `dozer`: the blade breaks tank traps, walls, wire, sandbags and hedges within its reach (CoH3: a toggle that also
        slows it by 25% and protects against mines; here it is always down and costs no speed: stand-in). */
     us_dozer: { name: 'M4(105) Sherman Bulldozer', side: 'us', cls: 'medium', art: 'us_dozer_tank', role: 'Medium Tank / Anti-infantry / Breaching', glyph: 'tank', dozer: true,
-      cost: { mp: 380, fu: 100 }, pop: 12, time: 45, upkeep: 18, hp: 840, armor: [270, 110, 80], targetSize: 22, speed: 5.2, accel: 2.3, rot: 45, sight: 35,
+      cost: { mp: 380, fu: 100 }, pop: 12, time: 60, upkeep: 18, hp: 840, armor: [270, 110, 80], targetSize: 22, speed: 5.2, accel: 2.3, rot: 45, sight: 35,
       weapons: ['dozer105', 'coax30', 'hull30'], vet: [1800, 5400, 10800], length: 6.4, width: 3.2 },
     us_pershing: { name: 'M26 Pershing Heavy Tank', side: 'us', cls: 'heavy', art: 'us_heavy_tank', role: 'Heavy Tank / Anti-vehicle', glyph: 'tank', standIn: 'not in the CoH3 US roster: the US answer to the Panther and Tiger; numbers sized between them',
-      cost: { mp: 500, fu: 160 }, pop: 18, time: 70, upkeep: 26, hp: 1000, armor: [300, 160, 80], targetSize: 23, speed: 4.6, accel: 1.7, rot: 36, sight: 35,
+      cost: { mp: 500, fu: 160 }, pop: 18, time: 60, upkeep: 26, hp: 1000, armor: [300, 160, 80], targetSize: 23, speed: 4.6, accel: 1.7, rot: 36, sight: 35,
       weapons: ['m26_90', 'coax30', 'hull30'], vet: [2400, 7200, 14400], length: 7, width: 3.5 },
 
     de_bike: { name: 'Motorcycle and Sidecar', side: 'de', cls: 'ultralight', art: 'de_scout', role: 'Ultra-light Vehicle / Recon', glyph: 'jeep', standIn: 'not in the CoH3 Wehrmacht roster; kept beside the Kettenkrad as the armed scout',
@@ -264,10 +267,10 @@ const DATA = (() => {
       cost: { mp: 160 }, pop: 2, time: 20, upkeep: 2, hp: 180, armor: [4, 3, 3], targetSize: 9, speed: 11.75, accel: 8.5, rot: 85, sight: 40, capture: 1.5,
       weapons: [], vet: [500, 1500, 3000], length: 3, width: 1.1, soft: true },
     de_221: { name: '221 Scout Car', side: 'de', cls: 'light', art: 'de_scout_car', role: 'Light Vehicle / Anti-infantry', glyph: 'armoredcar',
-      cost: { mp: 220, fu: 35 }, pop: 5, time: 30, upkeep: 7.5, hp: 240, armor: [12, 12, 10], targetSize: 16, speed: 8.4, accel: 6, rot: 66, sight: 45,
-      weapons: ['mg34car'], vet: [900, 2700, 5400], length: 4.8, width: 2, soft: true, timeNote: 'standIn: CoH3 builds it in 60 s; kept at the 30 s the scout car had' },
+      cost: { mp: 220, fu: 35 }, pop: 5, time: 60, upkeep: 7.5, hp: 240, armor: [12, 12, 10], targetSize: 16, speed: 8.4, accel: 6, rot: 66, sight: 45,
+      weapons: ['mg34car'], vet: [900, 2700, 5400], length: 4.8, width: 2, soft: true },
     de_222: { name: 'Sd.Kfz. 222 Scout Car', side: 'de', cls: 'light', art: 'de_armoured_car', role: 'Light Vehicle / Anti-infantry / Anti-light vehicle', glyph: 'armoredcar', standIn: 'not a separate unit in CoH3 (the 221 takes upgrades); here a 221 with the 20 mm gun, cost and gun are stand-ins',
-      cost: { mp: 240, fu: 40 }, pop: 6, time: 35, upkeep: 8.5, hp: 240, armor: [12, 12, 10], targetSize: 16, speed: 8.4, accel: 6, rot: 66, sight: 45,
+      cost: { mp: 240, fu: 40 }, pop: 6, time: 60, upkeep: 8.5, hp: 240, armor: [12, 12, 10], targetSize: 16, speed: 8.4, accel: 6, rot: 66, sight: 45,
       weapons: ['pz2_20', 'mg34coax'], vet: [900, 2700, 5400], length: 4.8, width: 2, soft: true },
     de_marder: { name: 'Marder III M Tank Destroyer', side: 'de', cls: 'light', art: 'de_tank_destroyer', role: 'Tank Destroyer / Anti-vehicle', glyph: 'td',
       cost: { mp: 240, fu: 45 }, pop: 7, time: 45, upkeep: 10.5, hp: 360, armor: [50, 25, 10], targetSize: 18, speed: 4.8, accel: 2.25, rot: 28, sight: 35,
@@ -279,13 +282,13 @@ const DATA = (() => {
       cost: { mp: 400, fu: 120 }, pop: 14, time: 60, upkeep: 21, hp: 840, armor: [300, 150, 75], targetSize: 24, speed: 4.25, accel: 1.9, rot: 28, sight: 35,
       weapons: ['brumm150'], vet: [2000, 6000, 12000], length: 5.9, width: 2.9 },
     de_pz2: { name: 'Panzer II Light Tank', side: 'de', cls: 'light', art: 'de_light_tank', role: 'Light Tank / Anti-infantry', glyph: 'lighttank', standIn: 'not in the CoH3 Wehrmacht core roster; kept as a light tank',
-      cost: { mp: 240, fu: 45 }, pop: 7, time: 35, upkeep: 10, hp: 400, armor: [45, 35, 25], targetSize: 17, speed: 6.5, accel: 4, rot: 55, sight: 35,
+      cost: { mp: 240, fu: 45 }, pop: 7, time: 60, upkeep: 10, hp: 400, armor: [45, 35, 25], targetSize: 17, speed: 6.5, accel: 4, rot: 55, sight: 35,
       weapons: ['pz2_20', 'mg34coax'], vet: [1000, 3000, 6000], length: 4.8, width: 2.3 },
     de_251: { name: '251 Medium Carrier', side: 'de', cls: 'light', art: 'de_half_track', role: 'Light Vehicle / Transport', glyph: 'halftrack',
-      cost: { mp: 220, fu: 30 }, pop: 6, time: 60, upkeep: 9, hp: 320, armor: [9.5, 9.5, 6], targetSize: 16, speed: 7.2, accel: 3, rot: 60, sight: 35,
+      cost: { mp: 240, fu: 35 }, pop: 6, time: 60, upkeep: 9, hp: 320, armor: [9.5, 9.5, 6], targetSize: 16, speed: 7.2, accel: 3, rot: 60, sight: 35,
       weapons: ['mg42ht'], vet: [900, 2700, 5400], length: 5.8, width: 2.1, reinforces: true, soft: true, transport: 2, conversions: ['medical'] },
     de_stug: { name: 'StuG III G Assault Gun', side: 'de', cls: 'medium', art: 'de_assault_gun', role: 'Assault Gun / Anti-vehicle', glyph: 'td',
-      cost: { mp: 300, fu: 80 }, pop: 10, time: 45, upkeep: 15, hp: 600, armor: [225, 135, 80], targetSize: 18, speed: 5, accel: 2.25, rot: 40, sight: 35,
+      cost: { mp: 300, fu: 80 }, pop: 10, time: 60, upkeep: 15, hp: 600, armor: [225, 135, 80], targetSize: 18, speed: 5, accel: 2.25, rot: 40, sight: 35,
       weapons: ['stug75'], vet: [1300, 3900, 7800], length: 6.8, width: 2.9 },
     de_pz4: { name: 'Panzer IV Medium Tank', side: 'de', cls: 'medium', art: 'de_medium_tank', role: 'Medium Tank / Anti-infantry / Anti-vehicle', glyph: 'tank',
       cost: { mp: 360, fu: 100 }, pop: 13, time: 60, upkeep: 19.5, hp: 720, armor: [170, 95, 70], targetSize: 20, speed: 5.25, accel: 2, rot: 42, sight: 35,
@@ -316,7 +319,7 @@ const DATA = (() => {
     us_depot: { name: 'Tank Depot', side: 'us', hp: 2000, size: [16, 12], glyph: 'tank', cost: { mp: 300, fu: 140 }, time: 80, req: ['us_motorpool'], produce: ['us_sherman', 'us_dozer', 'us_hellcat', 'us_m10', 'us_pershing'], tab: 4 },
 
     de_hq: { name: 'Headquarters', side: 'de', hp: 3000, size: [14, 10], glyph: 'house', produce: ['de_pioneers', 'de_kettenkrad', 'de_bike'], reinforce: true, retreat: true, upgrades: ['medical'] },
-    de_infanterie: { name: 'Infanterie Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'infantry', cost: { mp: 80, fu: 15 }, time: 15, produce: ['de_grenadiers', 'de_hmg', 'de_mortar', 'de_sniper'], reinforce: true, tab: 1 },
+    de_infanterie: { name: 'Infanterie Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'infantry', cost: { mp: 100, fu: 15 }, time: 15, produce: ['de_grenadiers', 'de_hmg', 'de_mortar', 'de_sniper'], reinforce: true, tab: 1 },
     de_luftwaffe: { name: 'Luftwaffe Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'shield', cost: { mp: 150, fu: 50 }, time: 40, req: ['de_infanterie'], produce: ['de_schreck', 'de_flak30', 'de_221', 'de_222', 'de_marder', 'de_pz2', 'de_wirbelwind'], reinforce: true, tab: 2 },
     de_pzgren: { name: 'Panzergrenadier Kompanie', side: 'de', hp: 2000, size: [14, 10], glyph: 'halftrack', cost: { mp: 150, fu: 40 }, time: 40, req: ['de_infanterie'], produce: ['de_panzergrenadiers', 'de_251', 'de_at_gun', 'de_nebel', 'de_stug'], reinforce: true, tab: 3 },
     de_panzer: { name: 'Panzer Kompanie', side: 'de', hp: 2000, size: [16, 12], glyph: 'tank', cost: { mp: 300, fu: 135 }, time: 55, req: [['de_luftwaffe', 'de_pzgren']], produce: ['de_stoss', 'de_pz4', 'de_brummbaer', 'de_panther', 'de_tiger'], tab: 4 },
@@ -425,7 +428,12 @@ const DATA = (() => {
     negative: { acc: 1.25, dmg: 1.25, supp: 1.5, recover: .5, colour: '#e05050' },
   };
 
-  /* Match economy (per minute). Starting stock and base income as seen on the reference boards (fuel +6 base). */
+  /* Match economy (per minute). Starting stock and base income as seen on the reference boards (fuel +6 base, which is
+     CoH3 3.0's: the 3.0 patch raised base fuel from 3 to 6 and cut fuel points to +4 / +6 / +8). CoH3 1v1 maps total
+     about fuel +32, munitions +80 and manpower +32 from points (coh3stats maps table, 3.0.7), so a player holding half
+     gets 16 fuel, 40 munitions and 16 manpower a minute from points. Valle del Tevere's values below give 16 fuel and
+     about 26 munitions a side; they are sized to this map's points, not CoH3's per-point numbers (CoH3 points pay one
+     resource each). */
   const ECON = {
     start: { mp: 390, mu: 25, fu: 15 }, sandboxStart: { mp: 10000, mu: 10000, fu: 10000 } /* standIn: test mode purse */, baseIncome: { mp: 275, mu: 0, fu: 6 }, popCap: 100,
     point: { standard: { mu: 4, fu: 2 }, munitions: { mu: 10, fu: 0 }, fuel: { mu: 0, fu: 8 }, victory: { mu: 3, fu: 1 } },
