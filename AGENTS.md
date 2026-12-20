@@ -19,8 +19,8 @@ source). Read the ones that touch your task before working, and update them in t
 - `infantry-ai.md`: how infantry squads move and fight, what each lacks next to CoH3, the fixes done and next.
   `node game/test/infantry.js` measures it.
 - `unit-ai-team-weapons.md`: how the AI uses each team weapon, what it lacks against CoH3, fixes done and next.
-- `new-unit-art.md` (PR #39/#40 units; still to be folded into the gap analysis as item 31) and
-  `air-call-in-models.md` (aircraft and parachutes, kept for later).
+- `air-call-in-models.md` (aircraft and parachutes, kept for later). The PR #39/#40 units are item 31 of the gap
+  analysis.
 - `vehicle-ai.md`: how each vehicle moves and fights under the AI, measured, and what is left to fix
   (`game/test/vehicles_study.js`).
 

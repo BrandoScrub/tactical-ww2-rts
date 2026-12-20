@@ -109,21 +109,47 @@ Rechecked on main 5b8aa0d (transports, hold fire, prone, ammunition), seeds 101 
 PR 1 6 / 7 (13 of 32). That run also hit a crash in the mines code (a tank knocked out by a mine is abandoned
 before the hit is counted against its owner); main fixed the same thing in PR #42.
 
+### PR 2: snipers, grenades (2026-12-20)
+
+`game/src/ai.js`, numbers in `SNIPE`, `DODGE`, `GREN` (stand-ins):
+
+- **Snipers** watch a point from cover 26 m behind it instead of walking onto it; with an enemy in sight within 50 m
+  they stay still (camouflaged in cover); shot at, they move up to 14 m to other cover away from the shooter and hold
+  it 8 s. A one-man squad retreats below half health, not at the first hit.
+- **Grenade dodge (AI squads):** once an enemy grenade or satchel has lain 0.4 s within its blast + 1.5 m of a man, the
+  squad runs 8 m straight away from it, 3 times in 4 (an AI that dodges every grenade is no fun). Checked every step,
+  not once a second, since the fuse is 1.25–3 s.
+- **Grenades at bunched men:** the AI also throws at a stopped squad with 3+ men within one blast, aimed at the man
+  with the most mates round him (it threw only at heavy cover and team weapons).
+
+Results, main fe3b8fe → PR 2, 6 scenario matches × 10 min (every squad on the field):
+
+| | US sniper | DE sniper |
+|---|---|---|
+| walking % of life | 69 → 43 | 52 → 32 |
+| under fire while walking % | 84 → 57 | 52 → 30 |
+| retreats a minute | 1.91 → 0.91 | 0.22 → 0.11 |
+| men lost a minute | 0.50 → 0.34 | 0.02 → 0.02 |
+
+`node game/test/infantryai.js` (in ship.py): 12 stick grenades among a Riflemen squad, men lost 10 with dodging,
+15 without (dodged 10 of 12); a sniper at 80% health keeps shooting, at 30% retreats. Grenades thrown stay rare
+(0.1–0.2 a minute): fights happen at 22–25 m, past grenade range (20–23 m); closing to throw is a later step.
+`balance.js 16 20`, seeds 101 / 501, US wins: main 9 / 7 (16 of 32), PR 2 7 / 7 (14 of 32); German sniper kills
+1.0–1.1 → 1.6–1.8 a game (it is built 0.1–0.3 times a game).
+
 ### Next (PR 2 and later)
 
 1. **Danger-aware paths:** an A* cost layer per side, rebuilt once a second from visible enemies: cells in a set-up MG
    lane or within an enemy squad's reach with no cover cost more, cells beside cover less. Used for AI infantry moves
    and player attack-move.
-2. **Snipers:** pick a spot at 40–48 m in cover, stay still (camouflage), relocate after a few shots or when shot at;
-   a one-man squad retreats only below half health.
-3. **Grenade and barrage dodge (AI):** a squad with an enemy grenade, satchel or barrage landing within its blast
-   steps 6 m out of it; AI grenades also go at stacked squads (3+ men within 4 m), not only at heavy cover.
-4. **Close-range squads close by cover:** Riflemen and Panzergrenadiers advance cover to cover toward their best
+2. ~~Snipers~~ and ~~grenade dodge~~: PR 2. Still open: moving out of a mortar barrage once its first shell lands
+   (team weapons do this since PR #42), and closing to grenade range on a good target.
+3. **Close-range squads close by cover:** Riflemen and Panzergrenadiers advance cover to cover toward their best
    range when the target is in the open, or flank a target in heavy cover (lowers "firing into heavy cover").
-5. **Wider men spacing in a fight** (about 3 m), so one grenade can't catch half a squad.
-6. **AT squads** with no vehicle in sight hold back in cover behind the line instead of standing in the open.
-7. **Scouts:** run ahead of the army to points and spot (sight 45 m), keep out of fights.
-8. **High ground:** a small bonus for spots 2.5 m+ higher than the target in `engage`.
+4. **Wider men spacing in a fight** (about 3 m), so one grenade can't catch half a squad.
+5. **AT squads** with no vehicle in sight hold back in cover behind the line instead of standing in the open.
+6. **Scouts:** run ahead of the army to points and spot (sight 45 m), keep out of fights.
+7. **High ground:** a small bonus for spots 2.5 m+ higher than the target in `engage`.
 
 Open question for the owner: should **player** squads get any of this (cover on arrival already matches CoH3)? CoH3
 leaves it to the player, so for now it is AI-only, plus the player's attack-move through `AI.assist`.
