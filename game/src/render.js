@@ -1427,8 +1427,9 @@ const RENDER = (() => {
       if (st) { tag(c, STATE[st].label, sx, ty, STATE[st].col); ty += 13; }
       if (e.camo) { tag(c, 'CAMO', sx, ty, '#bfe8b0'); ty += 13; }
       if (e.crew && (e.crew.state === 'setting' || e.crew.state === 'tearing')) { c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy - 2, 18 * s, -Math.PI / 2, -Math.PI / 2 + U.TAU * (1 - e.crew.t / ((SIM.weaponOf(e).setup || 2.5)))); c.stroke(); }
+      if (e.holdFire && e.owner === 0) { tag(c, 'HOLD FIRE', sx, ty, '#ffb0a8'); ty += 13; }
       if (e.building) tag(c, e.order.type === 'repair' ? 'REPAIRING' : 'BUILDING', sx, ty, '#cfe9ff');
-    }
+    } else if (e.type === 'vehicle' && e.holdFire && e.owner === 0) tag(c, 'HOLD FIRE', sx, sy + 20, '#ffb0a8');
     // (health is drawn in the icon above; nothing under it)
     // control group
     if (e.owner === 0 && ui.groupOf) { const g = ui.groupOf(e.id); if (g) { c.fillStyle = '#111'; c.fillRect(sx - 6, sy - 40, 12, 13); c.fillStyle = '#eee'; c.font = '700 10px Inter'; c.textAlign = 'center'; c.fillText(g, sx, sy - 30); c.textAlign = 'left'; } }

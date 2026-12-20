@@ -143,5 +143,27 @@ const houses = G => G.map.houses.filter(h => !h.pit && !h.dead);
   run(G, DATA.BUILDINGS[id].time + 1);
   check('it builds itself with no engineers', b.built >= 1 && P.built.has(id));
 }
+/* 10. hold fire (CoH3): the unit fires at nothing on its own, but still at what it is ordered to attack; a mortar
+   lobs nothing; the switch stays through an attack order; an attack-move lifts it */
+{
+  const G = game(), hq = SIM.hqOf(G, 0);
+  for (const e of G.ents.filter(e => e.type !== 'building')) SIM.kill(G, e);
+  const x = hq.rally.x, y = hq.rally.y;
+  const us = SIM.spawnSquad(G, 'us_riflemen', 0, x, y), de = SIM.spawnSquad(G, 'de_grenadiers', 1, x + 20, y);
+  const mo = SIM.spawnSquad(G, 'us_mortar', 0, x - 22, y + 4);
+  SIM.issue(G, [us.id, mo.id], { type: 'holdFire', on: true }); de.holdFire = true;
+  SIM.issue(G, [mo.id], { type: 'setup', heading: Math.atan2(de.y - mo.y, de.x - mo.x) });
+  run(G, 12);
+  check('hold fire: riflemen and mortar fire at nothing', us.lastFire < 0 && mo.lastFire < 0 && us.holdFire, 'riflemen ' + us.lastFire.toFixed(1) + ', mortar ' + mo.lastFire.toFixed(1));
+  SIM.issue(G, [us.id], { type: 'attack', target: de.id });
+  run(G, 4);
+  check('hold fire: an attack order still fires', us.lastFire > 0 && us.holdFire, 'last shot t ' + us.lastFire.toFixed(1));
+  check('hold fire: the mortar still waits', mo.lastFire < 0);
+  SIM.issue(G, [mo.id], { type: 'holdFire', on: false });
+  run(G, 8);
+  check('hold fire off: the mortar fires again', mo.lastFire > 0, 'last shell t ' + mo.lastFire.toFixed(1));
+  SIM.issue(G, [us.id], { type: 'holdFire', on: true }); SIM.issue(G, [us.id], { type: 'attackMove', x: x + 10, y });
+  check('an attack-move lifts hold fire', !us.holdFire);
+}
 console.log(bad ? bad + ' problems' : 'orders ok');
 process.exit(bad ? 1 : 0);

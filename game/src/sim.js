@@ -166,6 +166,9 @@ const SIM = (() => {
   /* ---------------- orders ---------------- */
   function issue(G, ids, o, queue) {
     const all = ids.map(id => G.byId.get(id)).filter(e => e && !e.dead);
+    // Hold fire (CoH3): a standing switch, not an order. It leaves what the unit is doing alone (a retreating or pinned
+    // squad can be switched too) and stays until switched off. The unit fires only at a target it is told to attack.
+    if (o.type === 'holdFire') { for (const e of all) if (e.type !== 'building') e.holdFire = !!o.on; return; }
     // a retreat cannot be called off (as in CoH3): retreating squads ignore every order until they reach base
     const ents = all.filter(e => !e.retreating || o.type === 'retreat');
     if (!ents.length && all.length) { const r = all[0]; event(G, r.owner, 'error', 'Retreating: orders resume once the squad reaches base', r.x, r.y); return; }
@@ -249,6 +252,7 @@ const SIM = (() => {
         // a team weapon told to go where it already stands just turns to face the new way
         if (e.crew && e.crew.state !== 'packed' && Math.hypot(o.x - e.crew.x, o.y - e.crew.y) < 3) { if (o.face != null && Math.abs(U.angNorm(o.face - e.crew.heading)) > .3) setup(G, e, o.face); return; }
         e.retreating = false; e.forceTarget = null; e.forceHouse = null;
+        if (o.type === 'attackMove') e.holdFire = false;   // own choice: an attack-move is an order to fight, so it lifts hold fire
         e.order = { type: o.type, x: o.x, y: o.y, face: o.face, faceSet: o.faceSet };
         // a squad standing still starts from where its men are, not from an anchor that lagged behind them
         if (e.type === 'squad' && !e.moving && !(e.crew && e.crew.state !== 'packed')) {

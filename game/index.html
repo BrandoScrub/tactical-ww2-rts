@@ -82,12 +82,13 @@
   .vet { display: flex; align-items: center; gap: 6px; margin: 4px 0; } .vet .vs b { color: #555; font-size: 15px; } .vet .vs b.on { color: #ffd34d; }
   .xpbar { flex: 1; height: 5px; background: #0b0b0b; border: 1px solid #333; display: block; position: relative; } .xpbar i { position: absolute; inset: 0 auto 0 0; background: #d6b44a; }
   .xpt { font: 600 11px Inter; color: var(--dim); }
-  .line { display: flex; gap: 10px; font-size: 12px; margin: 3px 0; flex-wrap: wrap; } .line .state { color: #ffb36a; } .weap, .armor { color: var(--dim); font-size: 11.5px; }
+  .line { display: flex; gap: 10px; font-size: 12px; margin: 3px 0; flex-wrap: wrap; } .line .state { color: #ffb36a; } .line .hold { color: #ffb0a8; } .weap, .armor { color: var(--dim); font-size: 11.5px; }
   .hp { position: relative; height: 9px; background: #3a0f0c; border: 1px solid #000; margin-top: 6px; } .hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#69c76a, #2e8a34); } .hp span { position: absolute; inset: -3px 0 0; text-align: center; font: 700 9px Inter; text-shadow: 0 0 2px #000; }
   .queue { display: flex; gap: 3px; margin-top: 6px; } .qi { position: relative; width: 38px; height: 38px; border: 1px solid #000; background: #1d1e1c; cursor: pointer; } .qi img { width: 100%; height: 100%; } .qi i { position: absolute; left: 0; bottom: 0; height: 4px; background: #6ab4ff; }
   .multi { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; } .mt { position: relative; width: 36px; height: 40px; background: #182027; border: 1px solid #000; box-shadow: inset 0 3px 0 var(--us); display: grid; place-items: center; } .mt.o1 { background: #271716; box-shadow: inset 0 3px 0 var(--de); } .mt img { width: 22px; } .mt b { position: absolute; left: 2px; bottom: 3px; font: 700 10px Inter; } .mt i { position: absolute; left: 0; bottom: 0; height: 3px; }
   .slotcol { grid-column: 2; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: repeating-linear-gradient(0deg, #1a1a19 0 2px, #222 2px 4px); border: 1px solid #000; box-shadow: inset 0 0 0 1px #3a3934; }
   .slotcol .toggle { position: relative; width: 30px; height: 30px; border: 1px solid #000; background: #2a2b28; cursor: pointer; padding: 0; } .slotcol .toggle img { width: 100%; } .slotcol .toggle.on::after { content: ''; position: absolute; right: 1px; top: 1px; width: 6px; height: 6px; border-radius: 50%; background: #5f5; box-shadow: 0 0 4px #5f5; } .slotcol .toggle .k { position: absolute; right: 1px; bottom: 0; font: 700 9px Inter; background: #000a; padding: 0 2px; }
+  .slotcol .toggle.hold.on { box-shadow: inset 0 0 0 2px #ff5a4a; } .slotcol .toggle.hold.on::after { background: #ff5a4a; box-shadow: 0 0 4px #ff5a4a; }
   .slotcol .eq { width: 30px; height: 30px; border: 1px solid #000; background: #2a2b28; } .slotcol .eq img { width: 100%; }
   .card { grid-column: 3; display: grid; grid-template-columns: repeat(4, 56px); grid-auto-rows: 58px; gap: 4px; padding: 3px; background: linear-gradient(#232523, #161716); border: 1px solid #000; box-shadow: inset 0 0 0 1px var(--edge); }
   .slot { position: relative; padding: 0; border: 1px solid #000; background: linear-gradient(#45463f, #2a2b26); box-shadow: inset 0 0 0 1px #6a6656; cursor: pointer; overflow: hidden; }
@@ -104,6 +105,15 @@
   .tip.on { display: block; } .tip b { font-size: 15px; color: var(--gold); } .tip .role { color: var(--dim); } .tip .why { color: #ff9a7a; margin-top: 4px; } .tip .hk { position: absolute; right: 8px; top: 8px; font: 700 11px Inter; border: 1px solid #6b6250; padding: 0 5px; } .tip .note { color: #b5aa8c; font-style: italic; }
   .banner { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); padding: 6px 14px; background: #121311e6; border: 1px solid #6b6250; opacity: 0; transition: opacity .3s; pointer-events: none !important; }
   .banner.on { opacity: 1; }
+  /* tactical map (M): the whole battlefield over the view, the battle runs on */
+  .tacmap { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: #0c0d0bdd; z-index: 4; }
+  .tacmap.on { display: flex; }
+  .tacmap canvas { display: block; cursor: crosshair; touch-action: none; }
+  .tachead { display: flex; align-items: center; gap: 12px; padding: 4px 10px; background: #121311f2; border: 1px solid #000; box-shadow: inset 0 0 0 1px #6b6250; font-size: 12px; color: var(--dim); max-width: 96vw; }
+  .tachead b { color: var(--gold); font-size: 14px; } .tachelp.touch { display: none; } body.mobile .tachelp.touch { display: inline; } body.mobile .tachelp.desk { display: none; }
+  .tacx { width: 30px; height: 30px; border: 1px solid #000; background: linear-gradient(#3a3b37, #222320); box-shadow: inset 0 0 0 1px #555; cursor: pointer; }
+  body.mobile .tachead { font-size: 11px; padding: 2px 8px; }
+  body.mobile .tacmap { flex-direction: row; } body.mobile .tachead { flex-direction: column; align-items: flex-start; width: 150px; }
   .selbox { position: fixed; border: 1px solid #78dcff; background: #78dcff14; pointer-events: none; display: none; z-index: 5; }
 
   /* menus */
@@ -254,6 +264,7 @@
       <span class="touch"><b>Tap</b><span>select your unit; with units selected, tap ground to move, an enemy to attack, a house to garrison it or a point's icon to capture it</span>
       <b>Long-press</b><span>attack-move there; long-press a command button to read it</span>
       <b>Drag / pinch</b><span>pan / zoom the camera; tap the minimap to jump</span>
+      <b>Map button</b><span>tactical map (by the minimap): tap your unit, then where to go; double-tap to look there</span>
       <b>Toolbar</b><span>Box: drag to select several &middot; Add: taps add to the selection &middot; Queue: each order waits for the one before &middot; Clear &middot; HQ &middot; Full screen</span></span>
       <span class="desk" style="display:contents"><b>Left click / drag</b><span>select; double-click selects that kind on screen; Shift adds</span>
       <b>Right click</b><span>move, or attack what is under the cursor; a house garrisons it; a point's icon sends the selection to capture it; right-drag sets the facing (squads take cover that way, vehicles turn to it, team weapons set up that way); a short move behind a vehicle backs it up</span>
@@ -262,6 +273,8 @@
       <b>A S D F &middot; Z X C V</b><span>abilities, set-up facing, upgrades, construction; on buildings the units they produce</span>
       <b>Ctrl + 1-9, 1-9</b><span>assign and recall control groups; press twice to jump there; Shift + 1-9 adds a group to the selection; Ctrl + A selects your whole army</span>
       <b>Space</b><span>tactical pause (orders still work)</span>
+      <b>T</b><span>hold fire for the selected units (the switch beside the command card): they fire only at what you order them to attack (keeps camouflage); press again, or attack-move, to fire at will. With the HQ selected, T switches automatic reinforcement</span>
+      <b>M or Tab</b><span>tactical map: the whole battlefield; select and order on it as on the field, double-click to look there (also the map button by the minimap)</span>
       <b>H</b><span>height view: the ground coloured by elevation (also the &#9650; button by the minimap)</span>
       <b>Arrows, screen edge, middle drag, wheel</b><span>camera; Home jumps to your HQ</span></span>
     </div>
