@@ -109,5 +109,6 @@ Status: ✅ fixed (PR named), 🔜 next, ❓ needs the owner.
   `game/test/teamai.js`. Balance (12 × 20 min, seeds 101+): US 7 / DE 5, same as main. Kills a match: DE MG 22.8 → 14.7,
   DE mortar 13.6 → 18.8, US MG 3.3 → 4.4, US mortar 19.1 → 11.8; men lost DE 61 → 54, US 67 → 66.
 - **PR 2**: field works reserve (bunker, caches, howitzer now built). Tried and dropped: MGs to the front point, infantry
-  screens, mortars moving up only behind infantry (numbers above). Balance (12 × 20 min, seeds 101+): US 5 / DE 7; main
-  at the time (after PRs #43-#51) US 3 / DE 9.
+  screens, mortars moving up only behind infantry (numbers above). Balance (12 × 20 min, seeds 101+), merged with main
+  after PR #45: US 8 / DE 4 against main's US 7 / DE 5 (before #45 it was US 5 / DE 7 against 3 / 9: these runs swing by
+  2-3 wins between main versions, so read them as no clear shift).
