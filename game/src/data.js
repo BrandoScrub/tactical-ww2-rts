@@ -8,12 +8,12 @@
    target size (infantry 1, team weapons 1.33 to 1.45, vehicles 10 to 20), so the same rule serves rifles and tank guns.
    Suppression is per second of fire, as a fraction of a squad's full scale (pinned at 0.65). */
 
-/* Unit classes. Every squad has `cls` (infantry class) and every vehicle has `cls` (weight class). They carry no rules
-   yet: they are the hook for later weapon damage and other mechanics (a weapon's damage or penetration against a class,
-   crush rules, abilities that only hit some classes). Not a CoH3 system: CoH3 works from each unit's own armour and
-   target size; these groups are this game's own design.
-   Every weapon has a `type` (rifle, smg, assault, lmg, sniper, flamer, hmg, vehicle_mg, launcher, at_gun, tank_gun,
-   autocannon, mortar, howitzer) for the same purpose; `kind` stays the rule the combat code uses today. */
+/* Unit classes and weapon types: see docs/plan/unit-classes.md for the design and where each rule comes from.
+   Every squad has `cls` (infantry class) and every vehicle has `cls` (weight class); team weapons and emplacements get
+   their own target class from their role (`targetClass`). Every weapon has a `type`; WEAPON_TYPES says which target
+   classes it can engage and how well. CoH3 does this with each weapon's target-type table and each unit's own armour,
+   target size and modifiers; the class rows below hold the modifiers that whole groups share. `kind` stays the low-level
+   rule the combat code uses for how a shot travels (small arms roll a hit, shells explode, AT rolls penetration). */
 const DATA = (() => {
   const W = {
     /* ---- small arms ---- */
@@ -47,10 +47,10 @@ const DATA = (() => {
     mg34car:  { name: 'MG 34', type: 'vehicle_mg', dmg: 3.6, acc: [.66, .55, .4], accNote: 'standIn 2026-11-24: falls off with range like every other MG (was .63/.66/.70, which made the scout car better than Grenadiers at 35 m)', rng: [7, 20, 35], rpm: [590, 520, 480], pen: [2, 1.75, 1.5], supp: .05, kind: 'small' },
     mg34bike: { name: 'MG 34', type: 'vehicle_mg', dmg: 3.6, acc: [.5, .4, .3], rng: [7, 20, 30], rpm: [500, 450, 400], pen: [2, 1.75, 1.5], supp: .04, arc: 70, kind: 'small', standIn: true },
     /* ---- anti-tank ---- */
-    bazooka:  { name: 'M1A1 Bazooka', type: 'launcher', dmg: 60, acc: [.067, .05, .0363], rng: [10, 22.5, 35], rpm: [12.65, 12.31, 11.76], pen: [200, 125, 110], kind: 'at', infAcc: .2 },
-    schreck:  { name: 'RPzB 54 Panzerschreck', type: 'launcher', dmg: 160, acc: [.067, .05, .0363], rng: [10, 22.5, 35], rpm: [11.3, 9.9, 9.5], pen: [300, 180, 130], kind: 'at', infAcc: .2 },
-    gun57:    { name: '57 mm M1', type: 'at_gun', dmg: 160, acc: [.067, .05, .0463], rng: [15, 35, 60], rpm: [12, 12, 11.7], pen: [300, 150, 120], arc: 66, setup: 2.5, teardown: 1.75, kind: 'at', aoe: 1, infAcc: .3 },
-    pak40:    { name: '7.5 cm Pak 40', type: 'at_gun', dmg: 160, acc: [.075, .05, .0463], rng: [15, 35, 60], rpm: [11.43, 11.43, 11.16], pen: [380, 260, 130], arc: 66, setup: 2.5, teardown: 1.75, kind: 'at', aoe: 1, infAcc: .3 },
+    bazooka:  { name: 'M1A1 Bazooka', type: 'launcher', dmg: 60, acc: [.067, .05, .0363], rng: [10, 22.5, 35], rpm: [12.65, 12.31, 11.76], pen: [200, 125, 110], kind: 'at' },
+    schreck:  { name: 'RPzB 54 Panzerschreck', type: 'launcher', dmg: 160, acc: [.067, .05, .0363], rng: [10, 22.5, 35], rpm: [11.3, 9.9, 9.5], pen: [300, 180, 130], kind: 'at' },
+    gun57:    { name: '57 mm M1', type: 'at_gun', dmg: 160, acc: [.067, .05, .0463], rng: [15, 35, 60], rpm: [12, 12, 11.7], pen: [300, 150, 120], arc: 66, setup: 2.5, teardown: 1.75, kind: 'at', aoe: 1 },
+    pak40:    { name: '7.5 cm Pak 40', type: 'at_gun', dmg: 160, acc: [.075, .05, .0463], rng: [15, 35, 60], rpm: [11.43, 11.43, 11.16], pen: [380, 260, 130], arc: 66, setup: 2.5, teardown: 1.75, kind: 'at', aoe: 1 },
     /* ---- vehicle guns ---- */
     sherman75:{ name: '75 mm M3', type: 'tank_gun', dmg: 120, acc: [.075, .0475, .04], rng: [15, 27.5, 40], rpm: [10, 10, 10], pen: [135, 123, 110], kind: 'cannon', aoe: 3.2, turret: true, aoeNote: 'standIn 2026-11-24: bigger HE burst (was 2.5) so the Sherman is the anti-infantry tank and the Panzer IV the anti-armour one' },
     pz4_75:   { name: '7.5 cm KwK 40', type: 'tank_gun', dmg: 120, acc: [.075, .0475, .045], rng: [15, 27.5, 40], rpm: [12, 12, 12], pen: [200, 170, 140], kind: 'cannon', aoe: 2.5, turret: true },
@@ -82,19 +82,77 @@ const DATA = (() => {
     grw34:    { name: '8 cm GrW 34', type: 'mortar', dmg: 100, pen: [20, 20, 20], rng: [25, 40, 90], rpm: [5.58, 5.58, 5.58], minRange: 25, setup: 2.4, teardown: 1.9, flight: 3.125, kind: 'indirect', aoe: 3, scatter: [3, 6, 13] },
   };
 
+  /* Class rules. Numbers marked standIn are this game's estimates; the rest follow CoH3 or the series (see the doc).
+     suppTaken: suppression received. pickUp: may pick up dropped weapons. crush: cover kinds a vehicle flattens by
+     driving over it. critMin: smallest hit that can cause a critical; critK: chance multiplier for criticals.
+     explTaken: blast damage received (shells, grenades, mines). */
   const CLASSES = {
     infantry: {
-      light:  { name: 'Light infantry', about: 'Builders and team-weapon crews: support troops, lightly equipped.' },
-      medium: { name: 'Line infantry', about: 'Mainline rifle and anti-tank squads.' },
-      elite:  { name: 'Elite infantry', about: 'Veteran or specialist troops: Panzergrenadiers, Stoßtruppen, snipers.' },
+      light:  { name: 'Light infantry', about: 'Support troops: builders and scouts. Lightly equipped.', suppTaken: 1, explTaken: 1, pickUp: true },
+      medium: { name: 'Line infantry', about: 'Mainline rifle and anti-tank squads.', suppTaken: 1, explTaken: 1, pickUp: true },
+      elite:  { name: 'Elite infantry', about: 'Veteran or specialist troops. Harder to pin down.', suppTaken: .8, explTaken: 1, pickUp: true, standIn: 'suppTaken' },
+    },
+    /* derived from the unit, not set in its data: crewWeapon squads are `team`, emplaced ones `emplacement` */
+    target: {
+      team:        { name: 'Team weapon', about: 'A crew serving a gun. Shrugs off half the suppression; the crew can\'t pick up other weapons.', suppTaken: .5, explTaken: 1, pickUp: false },
+      emplacement: { name: 'Emplacement', about: 'A fixed gun in a pit or bunker. Can\'t be suppressed; small arms barely mark it.', suppTaken: 0, explTaken: 1, pickUp: false },
     },
     vehicle: {
-      ultralight: { name: 'Ultra-light vehicle', about: 'Unarmoured: jeeps, motorcycles. Small arms hurt them.' },
-      light:      { name: 'Light vehicle', about: 'Lightly armoured: half-tracks, scout and armoured cars, light tanks.' },
-      medium:     { name: 'Medium vehicle', about: 'Medium tanks, assault guns and tank destroyers.' },
-      heavy:      { name: 'Heavy vehicle', about: 'Heavy tanks: Panther, Tiger, Pershing.' },
+      ultralight: { name: 'Ultra-light vehicle', about: 'Unarmoured: jeeps, motorcycles. All small arms hurt them.', crush: ['wire'], critMin: 12, critK: 1 },
+      light:      { name: 'Light vehicle', about: 'Lightly armoured: half-tracks, scout and armoured cars, light tanks. Machine guns hurt them.', crush: ['wire'], critMin: 12, critK: 1 },
+      medium:     { name: 'Medium vehicle', about: 'Medium tanks, assault guns and tank destroyers. Small arms can\'t hurt them.', crush: ['wire', 'sandbags', 'hedge'], critMin: 30, critK: 1 },
+      heavy:      { name: 'Heavy vehicle', about: 'Heavy tanks. Fewer criticals.', crush: ['wire', 'sandbags', 'hedge'], critMin: 30, critK: .75, standIn: 'critK' },
     },
   };
+
+  /* Weapon types (CoH3 target-type tables, grouped). vehicles: the heaviest vehicle class the weapon engages on its own
+     (null: none); within that it still needs a real chance to go through (pen / front armour >= minPen) to bother.
+     infantry: false if it never picks infantry by itself. vs: multipliers by target class: acc, dmg, supp. */
+  const SMALL_VS = { emplacement: { dmg: .25 } };   // standIn: small arms barely mark a gun pit or bunker
+  const WEAPON_TYPES = {
+    rifle:      { name: 'Rifle', vehicles: 'light', infantry: true, vs: SMALL_VS },
+    smg:        { name: 'Submachine gun', vehicles: 'light', infantry: true, vs: SMALL_VS },
+    assault:    { name: 'Assault rifle', vehicles: 'light', infantry: true, vs: SMALL_VS },
+    lmg:        { name: 'Light machine gun', vehicles: 'light', infantry: true, vs: SMALL_VS },
+    sniper:     { name: 'Sniper rifle', vehicles: null, infantry: true, vs: SMALL_VS },
+    flamer:     { name: 'Flamethrower', vehicles: 'light', infantry: true },
+    hmg:        { name: 'Heavy machine gun', vehicles: 'light', infantry: true, vs: SMALL_VS },
+    vehicle_mg: { name: 'Vehicle machine gun', vehicles: 'light', infantry: true, vs: SMALL_VS },
+    autocannon: { name: 'Autocannon', vehicles: 'medium', infantry: true, vs: SMALL_VS },
+    launcher:   { name: 'Rocket launcher', vehicles: 'heavy', infantry: false, vs: { infantry: { acc: .2 } } },
+    at_gun:     { name: 'Anti-tank gun', vehicles: 'heavy', infantry: false, vs: { infantry: { acc: .3 } } },
+    tank_gun:   { name: 'Tank gun', vehicles: 'heavy', infantry: true },
+    mortar:     { name: 'Mortar', vehicles: 'heavy', infantry: true },
+    howitzer:   { name: 'Howitzer', vehicles: 'heavy', infantry: true },
+  };
+  const VEHICLE_ORDER = ['ultralight', 'light', 'medium', 'heavy'];
+  const MIN_PEN = .1;   // standIn: a small-arms weapon ignores a vehicle it would go through less than one shot in ten
+  /* the target class of a unit: infantry light / medium / elite, team, emplacement, or a vehicle class */
+  function targetClass(e) {
+    const d = e.def || e;
+    if (e.type === 'vehicle' || d.armor) return d.cls;
+    if (d.emplaced) return 'emplacement';
+    if (d.crewWeapon) return 'team';
+    return d.cls;
+  }
+  function classRules(e) {
+    const c = targetClass(e);
+    if (e.type === 'vehicle' || (e.def || e).armor) return CLASSES.vehicle[c] || {};
+    return CLASSES.target[c] || CLASSES.infantry[c] || {};
+  }
+  /* a weapon type's modifier against a target ('acc', 'dmg' or 'supp'); `infantry` in vs covers every infantry class */
+  function typeVs(w, e, key) {
+    const T = WEAPON_TYPES[w.type], vs = T && T.vs; if (!vs) return 1;
+    const c = targetClass(e), row = vs[c] || (!(e.type === 'vehicle' || (e.def || e).armor) && c !== 'emplacement' ? vs.infantry : null);
+    return row && row[key] != null ? row[key] : 1;
+  }
+  /* may this weapon engage this vehicle on its own: its type reaches that class and it can realistically go through */
+  function reachesVehicle(w, v, pen) {
+    const T = WEAPON_TYPES[w.type]; if (!T || !T.vehicles || w.noVehicles) return false;
+    if (VEHICLE_ORDER.indexOf(v.def.cls) > VEHICLE_ORDER.indexOf(T.vehicles)) return false;
+    if (w.kind !== 'small' && w.kind !== 'mg' && w.kind !== 'flame') return true;
+    return (pen != null ? pen : w.pen[0]) / (v.def.armor[0] || 1) >= MIN_PEN;
+  }
 
   /* Squads. models: one entry per soldier, in the order they die last-first (the leader is first). `sprite` keys are
      art keys without the side prefix. Crew weapons name their deployed weapon sprite and crew layout key. */
@@ -406,6 +464,6 @@ const DATA = (() => {
      not been shot at for recoverDelay seconds (series rule; the delay itself is a stand-in). */
   const SUPP = { suppressed: .2, pinned: .65, recover: .07, recoverDelay: 1.5, cap: 1, standIn: 'recover, recoverDelay' };
 
-  return { CLASSES, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, MINES, SWEEPER, FACTIONS, COVER, ECON, SUPP };
+  return { CLASSES, WEAPON_TYPES, VEHICLE_ORDER, MIN_PEN, targetClass, classRules, typeVs, reachesVehicle, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, MINES, SWEEPER, FACTIONS, COVER, ECON, SUPP };
 })();
 if (typeof module !== 'undefined') module.exports = DATA;

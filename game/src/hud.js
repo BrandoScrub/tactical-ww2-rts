@@ -20,7 +20,7 @@ const HUD = (() => {
     const band = b.d < 13 ? 'close' : b.d < 26 ? 'mid' : 'long';
     return `<div class="range">Best range vs ${b.vs}: ${band} (about ${Math.round(b.d)} m)</div>`;
   };
-  const clsLine = def => { const c = def.cls && (D.CLASSES[def.armor ? 'vehicle' : 'infantry'] || {})[def.cls]; return c ? `<div class="cls">${c.name}</div>` : ''; };
+  const clsLine = def => { const c = def.cls && D.classRules({ def }); return c && c.name ? `<div class="cls" title="${c.about}">${c.name}</div>` : ''; };
   const fmt = v => Math.floor(v).toString();
   const costStr = c => [c.mp ? `<span class="c-mp">${c.mp}</span>` : '', c.mu ? `<span class="c-mu">${c.mu}</span>` : '', c.fu ? `<span class="c-fu">${c.fu}</span>` : ''].join(' ');
 
