@@ -19,6 +19,9 @@ texture_cloth()
 STATIC = ('anti_tank_gun', 'tripod_mg', 'mortar', 'howitzer', 'anti_aircraft_gun', 'rocket_launcher')
 
 
+GROUND_KIT = ('ammo_crate', 'can_', 'bomb', 'barrel_case')   # finish.py's ammunition beside team weapons
+
+
 def headings_for(key):
     return 8 if any(key.endswith('_' + s) or ('_' + s + '_') in key for s in STATIC) else 16
 
@@ -27,6 +30,7 @@ def vehicle_rig(m, key, headings=None):
     headings = headings or headings_for(key)
     lo = np.min([p.geom.bounds()[0] for p in m.parts.values()], 0); hi = np.max([p.geom.bounds()[1] for p in m.parts.values()], 0)
     body = [n for n in m.parts if n not in m.subtree('turret')] if 'turret' in m.parts else list(m.parts)
+    body = [n for n in body if not n.startswith(GROUND_KIT)]          # ammunition laid on the ground beside a weapon doesn't move its centre
     blo = np.min([m.parts[n].geom.bounds()[0] for n in body], 0); bhi = np.max([m.parts[n].geom.bounds()[1] for n in body], 0)
     origin = ((blo[0] + bhi[0]) / 2, (blo[1] + bhi[1]) / 2, 0.0)
     barrel = next((n for n in ('muzzle', 'gun', 'barrel', 'mg_barrel', 'mg') if n in m.parts), None)
@@ -52,7 +56,7 @@ def vehicles(side):
         for suffix, name, fn in new_vehicles.LIMBERED:
             k = f'de_{suffix}'; out.append((k, 'crew weapon', name, paint(finish.apply(fn(), k), side, camo=k in finish.CAMO)))
     for name, fn in (('tripod_mg', I.tripod_mg), ('mortar', I.mortar)):
-        mm = fn(side == 'de'); out.append((f'{side}_{name}', 'crew weapon', mm.name, paint(mm, side)))
+        k = f'{side}_{name}'; mm = fn(side == 'de'); out.append((k, 'crew weapon', mm.name, paint(finish.apply(mm, k), side)))
     return out
 
 
