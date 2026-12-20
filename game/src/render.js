@@ -1092,7 +1092,7 @@ const RENDER = (() => {
       const full = FULL.has(key.slice(3));
       let pose = null, s = null;
       const aim = deployed && crewUnit ? sq.crew.heading + rel * Math.PI / 180 : (m.since < 3 ? m.aim : m.heading);
-      if (full) pose = UnitKit.troopPose(lib, mem, { x: m.x * PXM * k, y: m.y * PXM * k, aim, t: G.t, since: sq.retreating ? 99 : m.since, inside: false, id: m.i + sq.id }, k);   // retreating men run facing home, not back-pedalling
+      if (full) pose = underFire(G, sq, m, lib, mem, aim, k) || UnitKit.troopPose(lib, mem, { x: m.x * PXM * k, y: m.y * PXM * k, aim, t: G.t, since: sq.retreating ? 99 : m.since, inside: false, id: m.i + sq.id }, k);   // retreating men run facing home, not back-pedalling
       else {
         const moving = m.vx > .4, clips = lib.m.clips;
         mem.d = (mem.d || 0) + (moving && mem.lx != null ? Math.min(2, Math.hypot(m.x - mem.lx, m.y - mem.ly)) : 0); mem.lx = m.x; mem.ly = m.y;
@@ -1104,6 +1104,36 @@ const RENDER = (() => {
       if (!pitH) shadows.push(() => { if (pose) ArtKit.drawUnitShadow(R.ctx, R.lib, key, { clip: pose.lc, frame: pose.lf, heading: aimDeg(lib, pose.lh) }, sx, sy, k); else ArtKit.drawUnitShadow(R.ctx, R.lib, key, s, sx, sy, k); });
       list.push({ d: m.x + m.y, f: () => { if (pose) UnitKit.drawFig(R.ctx, lib, pose, sx, sy, k); else ArtKit.drawUnit(R.ctx, R.lib, key, s, sx, sy, k); } });
     });
+  }
+  /* Suppression shown on the men (CoH3): pinned men, and suppressed men who have stopped, drop flat and fire from the
+     ground; suppressed men on the move walk hunched. Clips from models/prone.py: drop (played backwards to get up),
+     prone, prone_fire, crouch. Returns a figure pose, or null for the normal trooper pose. */
+  function underFire(G, sq, m, lib, mem, aim, k) {
+    const c = lib.m.clips; if (!c.prone) return null;
+    const dt = mem.pt != null ? U.clamp(G.t - mem.pt, 0, .25) : 0; mem.pt = G.t;
+    const st = sq.retreating || sq.garrison != null ? 0 : sq.suppState, moving = m.vx > .4;
+    const down = st === 2 || (st === 1 && !moving), dur = c.drop.frames / c.drop.fps;
+    mem.down = U.clamp((mem.down || 0) + (down ? dt : -dt) / dur, 0, 1);
+    const H = a => UnitKit.head(a, lib);
+    if (mem.down > 0) {
+      if (mem.down < 1 || mem.lyH == null) mem.lyH = aim;               // he turns only while standing or dropping
+      const h = H(mem.lyH);
+      if (mem.down < 1) { const f = Math.min(c.drop.frames - 1, Math.floor(mem.down * c.drop.frames)); return { lc: 'drop', lf: f, lh: h, uc: 'drop', uf: f, uh: h }; }
+      const F = c.prone_fire, win = F.loop ? F.frames / F.fps + .08 : (F.frames - 1) / F.fps;
+      if (m.since >= 0 && m.since < win) {
+        mem.lyH = aim; const f = F.loop ? Math.floor(m.since * F.fps) % F.frames : Math.min(F.frames - 1, 1 + Math.floor(m.since * F.fps));
+        return { lc: 'prone_fire', lf: f, lh: H(aim), uc: 'prone_fire', uf: f, uh: H(aim) };
+      }
+      const f = ArtKit.frameOf(lib.m, 'prone', G.t + m.i * .41, null, k);
+      return { lc: 'prone', lf: f, lh: h, uc: 'prone', uf: f, uh: h };
+    }
+    mem.lyH = null;
+    if (st === 1 && moving && c.crouch) {
+      mem.cd = (mem.cd || 0) + (mem.cx != null ? Math.min(2, Math.hypot(m.x - mem.cx, m.y - mem.cy)) : 0); mem.cx = m.x; mem.cy = m.y;
+      const f = ArtKit.frameOf(lib.m, 'crouch', G.t, mem.cd * PXM * k, k), h = H(m.heading);
+      return { lc: 'crouch', lf: f, lh: h, uc: 'crouch', uf: f, uh: h };
+    }
+    mem.cx = null; return null;
   }
   const aimDeg = (lib, h) => lib.m.heading_world_deg[h];
   function vehClip(G, v) { const lib = R.lib[v.def.art]; if (!lib) return null; const fireAge = v.fireT; const firing = fireAge < .45 && lib.m.clips.fire; return { lib, firing, fireAge }; }

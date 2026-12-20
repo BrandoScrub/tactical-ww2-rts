@@ -74,7 +74,8 @@ or the published game will not have it.
   weapons are `artkit.machine.Machine`s.
 - **Units are finished in a second pass.** The agreed blockouts stay as they are (`models/*_vehicles*.py`); markings,
   stowage, lamps, skirts and crew are added per vehicle in `models/finish.py` (helpers in `models/kit.py`), and the men's
-  webbing and role marks in `models/infantry.py`. Markings and the German camouflage tile are drawn by
+  webbing and role marks in `models/infantry.py`. Prone, prone fire, drop and the hunched walk for men under fire are
+  in `models/prone.py`; crew idles and actions in `models/roster.py`. Markings and the German camouflage tile are drawn by
   `tools/make_markings.py` (into `styles/ww2/decals/` and `styles/ww2/tiles/de_camo.jpg`). Look before exporting:
   `python3 tools/review_units.py <out> [key ...]` (vehicles) and `... <out> men` (infantry), close and at play size.
 - **The units added on 2026-11-24** (Hellcat, dozer Sherman, Kettenkrad, 221, Marder III, Wirbelwind, Brummbär, Flak 30,
