@@ -20,7 +20,7 @@ What it runs, in order (it stops at the first failure and says which):
      caches, bunkers, howitzers, new units game/test/fieldworks.js             fieldworks ok
      the units added with their own art    game/test/newunits.js               newunits ok
      half-track transports, healing        game/test/transports.js             transports ok
-     infantry AI: grenade dodge, snipers   game/test/infantryai.js             infantryai ok
+     infantry AI: dodge, lanes, snipers    game/test/infantryai.js             infantryai ok
      breaking apart, blasts
   3. AI against AI, 8 matches of 18 min     game/test/soak.js 8 18              no problems
   4. the build                              tools/build_web.py dist             (fails if any art file is missing)
@@ -138,7 +138,7 @@ def main(args):
         lambda: run('Hellcat, dozer, Kettenkrad, 221, Marder, Wirbelwind, Brummbär, Flak 30, Nebelwerfer', ['node', 'game/test/newunits.js'], ok='newunits ok'),
         lambda: run('mines, sweepers, snares, satchels', ['node', 'game/test/mines.js'], ok='mines ok'),
         lambda: run('half-track transports, Medical Station and other healing, AI use', ['node', 'game/test/transports.js'], ok='transports ok'),
-        lambda: run('infantry AI: grenade dodge, snipers', ['node', 'game/test/infantryai.js'], ok='infantryai ok'),
+        lambda: run('infantry AI: grenade dodge, MG-lane paths, snipers', ['node', 'game/test/infantryai.js'], ok='infantryai ok'),
     ]
     if not quick: steps.append(lambda: run('AI against AI, 8 matches', ['node', 'game/test/soak.js', '8', '18'], ok='no problems'))
     steps += [

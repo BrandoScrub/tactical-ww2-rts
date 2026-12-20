@@ -463,10 +463,19 @@ const MAP = (() => {
     const nav = navGrids(m), k = vehicle ? 'reachVeh' : 'reachInf';   // cached on the nav grids, rebuilt with them
     return nav[k] || (nav[k] = regionOf(vehicle ? nav.veh : nav.inf, m));
   }
-  function findPath(m, ax, ay, bx, by, vehicle) {
+  /* cost: an optional danger layer (AI infantry, see AI.threatLayer): { c: Float32Array, res: metres per cell, w: cells
+     across }. Each metre walked through a cell costs c extra, so the path goes round machine-gun lanes and enemy reach
+     where a way round isn't much longer, and the straightening below never cuts back through what the path went round. */
+  const costAt = (cost, x, y) => cost.c[((y / cost.res) | 0) * cost.w + ((x / cost.res) | 0)] || 0;
+  function lineCost(cost, ax, ay, bx, by) {
+    const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d));
+    let c = 0; for (let i = 1; i <= n; i++) c += costAt(cost, ax + (bx - ax) * i / n, ay + (by - ay) * i / n);
+    return c * d / n;
+  }
+  function findPath(m, ax, ay, bx, by, vehicle, cost) {
     const nav = navGrids(m), grid = vehicle ? nav.veh : nav.inf, W = m.w;
     const s = nearestOpen(grid, m, ax, ay), e = nearestOpen(grid, m, bx, by);
-    if (lineClear(grid, m, s.x, s.y, e.x, e.y)) return [{ x: e.x, y: e.y }];
+    if (lineClear(grid, m, s.x, s.y, e.x, e.y) && (!cost || lineCost(cost, s.x, s.y, e.x, e.y) < .5)) return [{ x: e.x, y: e.y }];
     const sx = s.x | 0, sy = s.y | 0, ex = e.x | 0, ey = e.y | 0;
     const n = W * m.h, gS = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
     const open = new U.Heap(), h = (x, y) => { const dx = Math.abs(x - ex), dy = Math.abs(y - ey); return Math.max(dx, dy) + .414 * Math.min(dx, dy); };
@@ -483,8 +492,9 @@ const MAP = (() => {
         const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= m.h) continue;
         const ni = ny * W + nx; if (grid[ni] || closed[ni]) continue;
         if (dx && dy && (grid[cy * W + nx] || grid[ny * W + cx])) continue;
-        const cost = gS[cur] + (dx && dy ? 1.414 : 1) + (m.road[ni] ? -.15 : 0);
-        if (cost < gS[ni]) { gS[ni] = cost; from[ni] = cur; open.push(cost + h(nx, ny), ni); }
+        const step = dx && dy ? 1.414 : 1;
+        const g = gS[cur] + step + (m.road[ni] ? -.15 : 0) + (cost ? costAt(cost, nx + .5, ny + .5) * step : 0);
+        if (g < gS[ni]) { gS[ni] = g; from[ni] = cur; open.push(g + h(nx, ny), ni); }
       }
     }
     let k = found ? ei : bestI; const cells = [];
@@ -492,11 +502,13 @@ const MAP = (() => {
     cells.reverse();
     const raw = cells.map(c => ({ x: c % W + .5, y: ((c / W) | 0) + .5 }));
     if (found) raw.push({ x: e.x, y: e.y });
-    // string-pull
+    // string-pull (with a danger layer: a shortcut may not cost more danger than the cells it skips)
+    let pre = null;
+    if (cost) { pre = [0]; let px = s.x, py = s.y; for (const r of raw) { pre.push(pre[pre.length - 1] + lineCost(cost, px, py, r.x, r.y)); px = r.x; py = r.y; } }
     const out = []; let ox = s.x, oy = s.y, i = 0;
     while (i < raw.length) {
       let j = raw.length - 1;
-      while (j > i && !lineClear(grid, m, ox, oy, raw[j].x, raw[j].y)) j--;
+      while (j > i && (!lineClear(grid, m, ox, oy, raw[j].x, raw[j].y) || pre && lineCost(cost, ox, oy, raw[j].x, raw[j].y) > pre[j + 1] - pre[i] + .5)) j--;
       out.push(raw[j]); ox = raw[j].x; oy = raw[j].y; i = j + 1;
     }
     return out.length ? out : [{ x: e.x, y: e.y }];

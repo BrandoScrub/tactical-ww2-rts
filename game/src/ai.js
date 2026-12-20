@@ -46,6 +46,7 @@ const AI = (() => {
     dodge(G, slot);
     if ((S.t || 0) > G.t) return;
     S.t = G.t + 1;
+    threatLayer(G, slot);
     const mine = G.ents.filter(e => !e.dead && e.owner === slot);
     spend(G, me, mine, S);
     fortify(G, me, mine, S);
@@ -735,6 +736,40 @@ const AI = (() => {
     return false;
   }
 
+  /* Danger-aware paths (2026-12-20, docs/plan/infantry-ai.md): the infantry's paths were the shortest way on the 1 m
+     grid, through machine-gun lanes and open ground in front of the enemy. Each second an AI side marks, on a THREAT.res m
+     grid, the ground its visible enemies can shoot (a sight line from them): a set-up MG's arc and reach cost THREAT.mg a
+     metre, other squads' reach (up to THREAT.reach m) THREAT.squad, vehicles that shoot infantry THREAT.vehicle; at most
+     THREAT.cap a cell. MAP.findPath adds it to the cost of every metre walked, so a squad goes round when the way round
+     isn't much longer and keeps behind houses and crests. AI infantry only (SIM.setPath). Stand-ins. */
+  const THREAT = { res: 2, mg: 4, squad: 1, vehicle: 1.5, reach: 35, cap: 8, pad: 3 };
+  function threatLayer(G, slot) {
+    const R = THREAT.res, w = Math.ceil(G.map.w / R), h = Math.ceil(G.map.h / R);
+    const T = (G.threat || (G.threat = {}))[slot] || (G.threat[slot] = { c: new Float32Array(w * h), res: R, w, t: 0 });
+    T.c.fill(0); T.t = G.t;
+    for (const o of G.ents) {
+      if (o.dead || o.owner !== 1 - slot || o.type === 'building' || !FOG.visible(G, slot, o)) continue;
+      let x0 = o.x, y0 = o.y, reach, wt, face = 0, half = Math.PI;
+      if (o.type === 'squad') {
+        if (o.retreating || o.garrison != null && G.map.houses[o.garrison] && G.map.houses[o.garrison].pit && !o.models.some(m => m.alive)) continue;
+        if (COMBAT.isMg(o)) { const cw = SIM.weaponOf(o); x0 = o.crew.x; y0 = o.crew.y; reach = cw.rng[2] + THREAT.pad; wt = THREAT.mg; if (o.garrison == null && cw.arc) { face = o.crew.heading; half = cw.arc / 2 * Math.PI / 180 + .17; } }
+        else { reach = Math.min(THREAT.reach, COMBAT.maxRangeOf(o)); wt = THREAT.squad; if (o.crew && SIM.weaponOf(o) && SIM.weaponOf(o).kind === 'indirect') reach = Math.min(reach, 20); }
+      } else if (o.type === 'vehicle') {
+        if (!o.def.weapons.some(k => D.W[k] && D.W[k].kind !== 'at')) continue;
+        reach = Math.min(THREAT.reach, COMBAT.maxRangeOf(o)); wt = THREAT.vehicle;
+      } else continue;
+      const cx0 = Math.max(0, ((x0 - reach) / R) | 0), cx1 = Math.min(w - 1, ((x0 + reach) / R) | 0), cy0 = Math.max(0, ((y0 - reach) / R) | 0), cy1 = Math.min(h - 1, ((y0 + reach) / R) | 0);
+      for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+        const px = (cx + .5) * R, py = (cy + .5) * R, dx = px - x0, dy = py - y0, d2 = dx * dx + dy * dy;
+        if (d2 > reach * reach) continue;
+        if (half < Math.PI && d2 > 4 && Math.abs(U.angNorm(Math.atan2(dy, dx) - face)) > half) continue;
+        const i = cy * w + cx; if (T.c[i] >= THREAT.cap) continue;
+        if (d2 > 9 && !MAP.los(G.map, x0, y0, px, py)) continue;
+        T.c[i] = Math.min(THREAT.cap, T.c[i] + wt);
+      }
+    }
+  }
+
   /* Dodging (2026-12-20, docs/plan/infantry-ai.md): a grenade or satchel lying by a squad's men is a thing CoH3 players
      see and run from. Checked every step, not once a second, since the fuse is 1.25-3 s: once a thrown charge has been on
      the ground DODGE.react s (a player's reaction), a squad with a man within its blast + DODGE.pad m runs DODGE.run m
@@ -1035,6 +1070,15 @@ const AI = (() => {
       e.order && e.order.x != null && U.dist2(e.order.x, e.order.y, g.p.x, g.p.y) < (g.p.radius + 4) ** 2)).length;
     answerCall(G, me, S, units);
     const infZones = dangerZones(G, { type: 'squad' }, visibleEnemies);   // set-up enemy machine guns' lanes
+    // a squad walking a path that now runs through a lane it isn't in (the gun set up after the path was found): find
+    // the way again, round it (threatLayer)
+    if (infZones.length) for (const e of units) {
+      if (e.type !== 'squad' || e.crew || e.retreating || !e.path || !e.path.length || (e.relaneT || 0) > G.t) continue;
+      const inside = new Set(infZones.filter(z => inZone(G, z, e.x, e.y)));
+      let x = e.x, y = e.y, hit = false;
+      for (const w of e.path) { if (wayDanger(G, infZones, x, y, w.x, w.y, inside)) { hit = true; break; } x = w.x; y = w.y; }
+      if (hit) { const end = e.path[e.path.length - 1]; SIM.setPath(G, e, end.x, end.y); e.relaneT = G.t + 5; }
+    }
     for (const e of units) {
       if (e.type === 'squad' && e.def.emplaced) { emplacementFire(G, me, e, visibleEnemies); continue; }
       if (e.type === 'vehicle' && S.ferry && S.ferry[e.id]) continue;   // ferrying squads (below)
@@ -1278,6 +1322,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { DODGE, SNIPE, MOVE, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot };
+  return { DODGE, SNIPE, MOVE, THREAT, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot };
 })();
 if (typeof module !== 'undefined') module.exports = AI;
