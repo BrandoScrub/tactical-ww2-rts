@@ -104,19 +104,40 @@ const AI = (() => {
      money the army and the tech don't need: a cache on a resource point well behind the front; for the Germans a Concrete
      Bunker by a held point, turned into an MG 42 bunker when munitions allow; once the tier-3 building stands, one
      howitzer emplacement behind the HQ facing the enemy. All stand-ins for how players use them. */
-  const WORKS = { cacheFrom: 300, cacheMax: 2, cacheSpare: 90, howFrom: 480, howFuSpare: 40, bunkerFrom: 240, bunkerSpare: 120, mgMu: 100 };
+  const WORKS = { cacheFrom: 300, cacheMax: 2, cacheSpare: 90, howFrom: 480, howFuSpare: 40, bunkerFrom: 240, bunkerSpare: 120, mgMu: 100, saveFor: 60, restFor: 90 };
+  /* the next field work due and its price, kept back from unit buying for WORKS.saveFor seconds at most, then not again
+     for WORKS.restFor (2026-12-20: with the spare fieldWorks asked for on top, unit buying spent the manpower first and
+     no bunker, cache or howitzer was built in 22 AI matches) */
+  function worksDue(G, me, mine, S) {
+    if (!mine.some(e => e.type === 'squad' && e.def.builder && !e.retreating)) return null;
+    const side = me.side, works = G.map.houses.filter(h => h.pit && !h.dead && h.owner === me.slot);
+    let want = null;
+    const hd = D.DEFENCES[side + '_howitzer_pit'];
+    if (hd && G.t > WORKS.howFrom && me.built.has(hd.req) && !works.some(h => h.defId === side + '_howitzer_pit')) want = { id: 'how', mp: hd.cost.mp, fu: hd.cost.fu };
+    const bd = D.DEFENCES[side + '_bunker'];
+    if (!want && bd && G.t > WORKS.bunkerFrom && !works.some(h => h.bunker)) want = { id: 'bunker', mp: bd.cost.mp, fu: 0 };
+    const cd = D.DEFENCES[side + '_cache'];
+    if (!want && cd && G.t > WORKS.cacheFrom && works.filter(h => h.cache).length < WORKS.cacheMax) want = { id: 'cache', mp: cd.cost.mp, fu: 0 };
+    if (!want) { S.works = null; return null; }
+    const W = S.works && S.works.id === want.id ? S.works : (S.works = { id: want.id, from: G.t });
+    W.saving = (G.t - W.from) % (WORKS.saveFor + WORKS.restFor) < WORKS.saveFor;
+    // while saving, fieldWorks starts it at its bare price (no spare on top); unit buying may dip to 80% of a reserve,
+    // so a quarter more is kept
+    return W.saving ? { mp: want.mp * 1.25, fu: want.fu * 1.25 } : null;
+  }
   function fieldWorks(G, me, mine, S) {
     const side = me.side, hq = SIM.hqOf(G, me.slot), foe = SIM.hqOf(G, 1 - me.slot); if (!hq || !foe) return false;
     const free = mine.filter(e => e.type === 'squad' && e.def.builder && !e.retreating && e.order.type === 'idle' && !e.buildQueue.length && !e.fortQueue && G.t - e.lastHit > 6);
     const near = (b, x, y) => free.slice().sort((a, c) => U.dist2(a.x, a.y, x, y) - U.dist2(c.x, c.y, x, y))[0];
     if (!free.length) return false;
+    const saved = id => S.works && S.works.saving && S.works.id === id;   // its price was kept for it: no spare needed
     const works = G.map.houses.filter(h => h.pit && !h.dead && h.owner === me.slot);
     // a bunker of ours not yet converted: an MG 42 in it with munitions to spare
     const bk = works.find(h => h.bunker && h.built >= 1 && !h.role && !h.converting && h.occ == null);
     if (bk && me.res.mu >= WORKS.mgMu) { SIM.issue(G, [near(null, bk.x, bk.y).id], { type: 'convert', house: bk.id, role: 'mg' }); return true; }
     // one howitzer emplacement once its building stands
     const howId = side + '_howitzer_pit', hd = D.DEFENCES[howId];
-    if (hd && G.t > WORKS.howFrom && me.built.has(hd.req) && !works.some(h => h.defId === howId) && me.res.mp >= hd.cost.mp + 60 && me.res.fu >= hd.cost.fu + WORKS.howFuSpare) {
+    if (hd && G.t > WORKS.howFrom && me.built.has(hd.req) && !works.some(h => h.defId === howId) && me.res.mp >= hd.cost.mp + (saved('how') ? 0 : 60) && me.res.fu >= hd.cost.fu + (saved('how') ? 0 : WORKS.howFuSpare)) {
       const away = Math.atan2(foe.y - hq.y, foe.x - hq.x);
       for (const r of [22, 28, 34, 18]) for (const off of [0, .5, -.5, 1, -1]) {
         const x = hq.x + Math.cos(away + off) * r, y = hq.y + Math.sin(away + off) * r;
@@ -127,14 +148,14 @@ const AI = (() => {
     }
     // a cache on a resource point well behind the front
     const cId = side + '_cache', cd = D.DEFENCES[cId];
-    if (cd && G.t > WORKS.cacheFrom && works.filter(h => h.cache).length < WORKS.cacheMax && me.res.mp >= cd.cost.mp + WORKS.cacheSpare) {
+    if (cd && G.t > WORKS.cacheFrom && works.filter(h => h.cache).length < WORKS.cacheMax && me.res.mp >= cd.cost.mp + (saved('cache') ? 0 : WORKS.cacheSpare)) {
       const p = G.map.points.filter(p => p.owner === me.slot && p.type !== 'victory' && !SIM.liveCache(G, p) && G.map.sectors[p.sector].supplied && Math.hypot(p.x - hq.x, p.y - hq.y) < Math.hypot(p.x - foe.x, p.y - foe.y) * .9 && !SIM.canPit(G, me.slot, cId, p.x, p.y))
         .sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - (a.type !== 'standard' ? 40 : 0) - Math.hypot(b.x - hq.x, b.y - hq.y) + (b.type !== 'standard' ? 40 : 0))[0];   // resource points first
       if (p) { SIM.issue(G, [near(null, p.x, p.y).id], { type: 'build', what: cId, x: p.x, y: p.y }); return true; }
     }
     // the Germans: one Concrete Bunker by the held point nearest the enemy that is still close to home
     const bId = side + '_bunker', bd = D.DEFENCES[bId];
-    if (bd && G.t > WORKS.bunkerFrom && !works.some(h => h.bunker) && me.res.mp >= bd.cost.mp + WORKS.bunkerSpare) {
+    if (bd && G.t > WORKS.bunkerFrom && !works.some(h => h.bunker) && me.res.mp >= bd.cost.mp + (saved('bunker') ? 0 : WORKS.bunkerSpare)) {
       const held = G.map.points.filter(p => p.owner === me.slot && Math.hypot(p.x - hq.x, p.y - hq.y) < 95).sort((a, c) => Math.hypot(a.x - foe.x, a.y - foe.y) - Math.hypot(c.x - foe.x, c.y - foe.y));
       const gun = D.W.mg42bunker, R = gun.rng[2] * .9, arcHalf = gun.arc / 2 * Math.PI / 180;
       for (const p of held.slice(0, 2)) {
@@ -260,6 +281,9 @@ const AI = (() => {
     // unless tech or an anti-tank unit is being saved for
     const med = medical(G, me, mine, S, buildings, owned, reserve);
     if (med && !wantTech && !counter) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
+    // field works (howitzer, bunker, cache): keep the next one's price for a while when it is due (see worksDue)
+    const wk = !wantTech && !counter ? worksDue(G, me, mine, S) : null;
+    if (wk) reserve = { mp: Math.max(reserve.mp || 0, wk.mp || 0), fu: Math.max(reserve.fu || 0, wk.fu || 0) };
     for (const b of buildings) {
       if (b.built < 1 || b.queue.length >= 1) continue;
       // one anti-tank unit is out and the vehicle being saved for can be paid for now: the vehicle goes first, so a
