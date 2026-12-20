@@ -166,6 +166,7 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Crews: MG gunners, mortar gunners, AT gun crews and loaders breathe and look about instead of standing frozen; the MG gunner shakes with the gun; the mortar gunner turns from the blast; the mortar loader raises the bomb to the muzzle and ducks.
     - Previews: `docs/previews/men_under_fire_in_game.png`, `men_under_fire_clips.png`, `crews_animated_de.png`.
     - Art grew from 83 to 94 MB (16 soldier types gained 26 frames per heading).
+    - Part 2 (PR after #49): ammunition beside set-up team weapons (`models/finish.py`): two stacked crates outside the right trail's spade on AT guns and howitzers, two ammo cans by the tripod MG's rear leg (plus the MG 42's spare-barrel case), an open bomb crate with bombs behind each mortar's baseplate. Ground kit doesn't move a weapon's centre (`roster.GROUND_KIT`). Previews `docs/previews/team_weapon_ammo_us.png`, `team_weapon_ammo_de.png`.
     - Not done: wheels don't turn when driving (a smooth tyre spinning wouldn't show at play size; it would need an engine option). The US howitzer is the 57 mm AT gun's shape with a shorter barrel: worth a proper M2A1 blockout.
 
 ## Open questions found along the way
