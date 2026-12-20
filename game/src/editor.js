@@ -56,7 +56,7 @@ const EDITOR = (() => {
 
   /* ---------------- the map data ---------------- */
   function blank() {
-    return { id: 'custom', name: 'My map', w: 200, h: 200, swell: .35, bases: [{ x: 30, y: 170 }, { x: 170, y: 30 }], points: [], roads: [], fields: [], houses: [],
+    return { id: 'custom', name: 'My map', w: 260, h: 260, swell: .35, bases: [{ x: 39, y: 221 }, { x: 221, y: 39 }], points: [], roads: [], fields: [], houses: [],
       walls: [], hedges: [], sandbags: [], trees: [], treelines: [], hills: [], craters: [], notes: [] };
   }
   function tidy(d) {

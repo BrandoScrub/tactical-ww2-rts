@@ -301,9 +301,10 @@ const AI = (() => {
     if (counter) { const c = SIM.unitDef(counter).cost; reserve = { mp: c.mp || 0, fu: Math.max(c.fu || 0, saveFor ? reserve.fu || 0 : 0) }; }
     // healing: the US orders a Medical Station beside the HQ, the Germans the HQ's Medical Station upgrade, once the
     // first building stands (CoH3 players get one early: nothing else heals). Not yet affordable: units wait for it,
-    // unless tech or an anti-tank unit is being saved for
+    // unless tech or an anti-tank unit is being saved for (until MED.late: on the 260 m map the Germans were always
+    // saving for something and went without healing in half the matches)
     const med = medical(G, me, mine, S, buildings, owned, reserve);
-    if (med && !wantTech && !counter) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
+    if (med && (!wantTech && !counter || G.t > MED.late)) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
     // field works (howitzer, bunker, cache): keep the next one's price for a while when it is due (see worksDue)
     const wk = !wantTech && !counter ? worksDue(G, me, mine, S) : null;
     if (wk) reserve = { mp: Math.max(reserve.mp || 0, wk.mp || 0), fu: Math.max(reserve.fu || 0, wk.fu || 0) };
@@ -358,7 +359,7 @@ const AI = (() => {
       if (up) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
     }
   }
-  const MED = { from: 150, convertMu: 160 };
+  const MED = { from: 150, late: 420, convertMu: 160 };   // late: past this, healing goes ahead of tech and anti-tank saving
   const RIDE_FROM = 300;
   /* returns the cost still being waited for, if any */
   function medical(G, me, mine, S, buildings, owned, reserve) {
@@ -369,7 +370,7 @@ const AI = (() => {
     }
     if (G.t < MED.from || !owned.has(me.F.buildings[0])) return null;
     const hqB = SIM.hqOf(G, me.slot); if (!hqB) return null;
-    const spare = c => me.res.mp - (c.mp || 0) >= (reserve.mp || 0) * .8 && me.res.fu - (c.fu || 0) >= (reserve.fu || 0) * .8;
+    const spare = c => G.t > MED.late || me.res.mp - (c.mp || 0) >= (reserve.mp || 0) * .8 && me.res.fu - (c.fu || 0) >= (reserve.fu || 0) * .8;
     let wait = null;
     for (const id of me.F.support || []) {
       const def = D.BUILDINGS[id];
