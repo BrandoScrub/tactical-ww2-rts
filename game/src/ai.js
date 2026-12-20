@@ -6,8 +6,8 @@ const AI = (() => {
   const D = DATA;
   /* unit wishes by phase: [unit, weight]; tech follows FACTIONS[side].buildings */
   const PLAN = {
-    de: { early: [['de_grenadiers', 3], ['de_hmg', 2.2], ['de_mortar', 1.2], ['de_pioneers', .4], ['de_bike', .2], ['de_kettenkrad', .3]], mid: [['de_grenadiers', 2], ['de_hmg', 1.2], ['de_mortar', 1.2], ['de_schreck', 1.5], ['de_221', 1.2], ['de_222', 1.2], ['de_pz2', 1.2], ['de_marder', 1.2], ['de_flak30', .6], ['de_wirbelwind', 1], ['de_nebel', .7], ['de_panzergrenadiers', 2], ['de_at_gun', 1.2], ['de_stug', 2], ['de_251', .4], ['de_sniper', .5]], late: [['de_pz4', 3], ['de_brummbaer', 1], ['de_wirbelwind', .8], ['de_panther', 2], ['de_tiger', .8], ['de_stoss', 1.5], ['de_stug', 2], ['de_panzergrenadiers', 1.5], ['de_grenadiers', 1.5], ['de_at_gun', 1], ['de_pz2', 1]] },
-    us: { early: [['us_riflemen', 3], ['us_hmg', 2], ['us_mortar', 1.2], ['us_engineers', .4], ['us_jeep', .6], ['us_scouts', .5]], mid: [['us_riflemen', 2], ['us_hmg', 1.2], ['us_mortar', 1.2], ['us_bazooka', 1.5], ['us_m8', 2], ['us_at_gun', 1.2], ['us_halftrack', .4], ['us_sniper', .5], ['us_chaffee', 1.5], ['us_stuart', 1.2]], late: [['us_sherman', 3], ['us_hellcat', 1.5], ['us_dozer', 1], ['us_m10', 1.2], ['us_pershing', 1.2], ['us_riflemen', 2], ['us_at_gun', 1], ['us_bazooka', 1]] },
+    de: { early: [['de_grenadiers', 3], ['de_hmg', 2.2], ['de_mortar', 1.2], ['de_pioneers', .4], ['de_bike', .2], ['de_kettenkrad', .3]], mid: [['de_grenadiers', 2], ['de_hmg', 1.2], ['de_mortar', 1.2], ['de_schreck', 1.5], ['de_221', 1.2], ['de_222', 1.2], ['de_pz2', 1.2], ['de_marder', 1.2], ['de_flak30', .6], ['de_wirbelwind', 1], ['de_nebel', .7], ['de_panzergrenadiers', 2], ['de_at_gun', 1.2], ['de_stug', 2], ['de_251', 1], ['de_sniper', .5]], late: [['de_pz4', 3], ['de_brummbaer', 1], ['de_wirbelwind', .8], ['de_panther', 2], ['de_tiger', .8], ['de_stoss', 1.5], ['de_stug', 2], ['de_panzergrenadiers', 1.5], ['de_grenadiers', 1.5], ['de_at_gun', 1], ['de_pz2', 1]] },
+    us: { early: [['us_riflemen', 3], ['us_hmg', 2], ['us_mortar', 1.2], ['us_engineers', .4], ['us_jeep', .6], ['us_scouts', .5]], mid: [['us_riflemen', 2], ['us_hmg', 1.2], ['us_mortar', 1.2], ['us_bazooka', 1.5], ['us_m8', 2], ['us_at_gun', 1.2], ['us_halftrack', 1], ['us_sniper', .5], ['us_chaffee', 1.5], ['us_stuart', 1.2]], late: [['us_sherman', 3], ['us_hellcat', 1.5], ['us_dozer', 1], ['us_m10', 1.2], ['us_pershing', 1.2], ['us_riflemen', 2], ['us_at_gun', 1], ['us_bazooka', 1]] },
   };
   /* a house or field work a squad can go into: not a cache, a gun pit or a converted bunker */
   const holdable = h => !h.noGarrison && !h.role;
@@ -249,9 +249,17 @@ const AI = (() => {
       reserve = { mp: fuShort > 0 && fuShort / fuRate > 30 ? 0 : (c.mp || 0), fu: c.fu || 0 };
     } else S.saveFor = null;
     const phase = G.t < 240 ? 'early' : (owned.has(tech[3]) ? 'late' : 'mid');
+    // the first half-track (a transport, reinforce and heal point) may take fuel kept for tech: without this the
+    // reserve always held the fuel and no AI ever built one (0 in 8 matches)
+    const firstRide = (def, u) => !!def.transport && G.t > RIDE_FROM && !mine.some(e => e.defId === u) && !buildings.some(b => b.queue.some(q => q.unit === u));
     const wishes = PLAN[me.side][phase].concat(phase === 'late' ? PLAN[me.side].mid.map(([u, w]) => [u, w * .4]) : []);
     // the anti-tank unit's manpower comes first; fuel already being kept for a vehicle stays kept
     if (counter) { const c = SIM.unitDef(counter).cost; reserve = { mp: c.mp || 0, fu: Math.max(c.fu || 0, saveFor ? reserve.fu || 0 : 0) }; }
+    // healing: the US orders a Medical Station beside the HQ, the Germans the HQ's Medical Station upgrade, once the
+    // first building stands (CoH3 players get one early: nothing else heals). Not yet affordable: units wait for it,
+    // unless tech or an anti-tank unit is being saved for
+    const med = medical(G, me, mine, S, buildings, owned, reserve);
+    if (med && !wantTech && !counter) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
     for (const b of buildings) {
       if (b.built < 1 || b.queue.length >= 1) continue;
       // one anti-tank unit is out and the vehicle being saved for can be paid for now: the vehicle goes first, so a
@@ -269,9 +277,10 @@ const AI = (() => {
         const def = SIM.unitDef(u);
         let ww = w;
         if (enemyV && isAntiTank(def)) ww *= 1 + enemyV;
+        if (firstRide(def, u)) ww *= 4;
         // fuel is being kept for something else: don't settle on a unit that needs it (the pick is kept until bought, so
         // a building that picked a vehicle while the fuel was spoken for built nothing at all)
-        if ((def.cost.fu || 0) && me.res.fu - def.cost.fu < (reserve.fu || 0) * .8) ww = 0;
+        if ((def.cost.fu || 0) && me.res.fu - def.cost.fu < (reserve.fu || 0) * .8 && !firstRide(def, u)) ww = 0;
         if (def.builder && builders.length + (builderQueued ? 1 : 0) >= (G.t > 300 ? 2 : 1)) ww = 0;
         const have = mine.filter(e => e.defId === u).length + G.ents.filter(x => x.type === 'building' && x.owner === me.slot && x.queue.some(q => q.unit === u)).length;
         const cap = CAP[u] != null ? CAP[u] : 99; if (have >= cap) ww = 0;
@@ -291,7 +300,7 @@ const AI = (() => {
       }
       const def = SIM.unitDef(pick), cost = def.cost;
       const after = { mp: me.res.mp - (cost.mp || 0), fu: me.res.fu - (cost.fu || 0) };
-      if (after.mp < (reserve.mp || 0) * .8 || after.fu < (reserve.fu || 0) * .8 && (cost.fu || 0)) continue;
+      if (after.mp < (reserve.mp || 0) * .8 || after.fu < (reserve.fu || 0) * .8 && (cost.fu || 0) && !firstRide(def, pick)) continue;
       const block = SIM.prodBlock(G, b, pick);
       if (!block) { SIM.issue(G, [b.id], { type: 'produce', unit: pick }); delete picks[b.id]; }
       else if (block === 'Population cap reached') delete picks[b.id];
@@ -300,6 +309,91 @@ const AI = (() => {
     for (const e of mine) if (e.type === 'squad' && e.def.upgrades && me.res.mu > 120 && !e.upgrading && SIM.nearReinforcePoint(G, e)) {
       const up = e.def.upgrades.find(u => !e.upgrades.has(u.id) && !(u.swap && u.swap.sprite === 'flamethrower' && G.rng() < .7));
       if (up) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
+    }
+  }
+  const MED = { from: 150, convertMu: 160 };
+  const RIDE_FROM = 300;
+  /* returns the cost still being waited for, if any */
+  function medical(G, me, mine, S, buildings, owned, reserve) {
+    // one medical half-track with munitions to spare (it still carries and reinforces)
+    if (me.res.mu > MED.convertMu && !mine.some(v => v.type === 'vehicle' && (v.conversion || v.converting))) {
+      const v = mine.find(v => v.type === 'vehicle' && (v.def.conversions || []).includes('medical') && !SIM.conversionBlock(G, v, 'medical'));
+      if (v) SIM.issue(G, [v.id], { type: 'upgrade', id: 'medical' });
+    }
+    if (G.t < MED.from || !owned.has(me.F.buildings[0])) return null;
+    const hqB = SIM.hqOf(G, me.slot); if (!hqB) return null;
+    const spare = c => me.res.mp - (c.mp || 0) >= (reserve.mp || 0) * .8 && me.res.fu - (c.fu || 0) >= (reserve.fu || 0) * .8;
+    let wait = null;
+    for (const id of me.F.support || []) {
+      const def = D.BUILDINGS[id];
+      if (!def.heal || buildings.some(b => b.defId === id)) continue;
+      if (!SIM.canAfford(me, def.cost) || !spare(def.cost) || buildings.some(b => b.built < 1)) { wait = def.cost; continue; }
+      const spot = findSpot(G, me.slot, id);
+      if (spot) SIM.issue(G, [hqB.id], { type: 'construct', what: id, x: spot.x, y: spot.y });
+    }
+    for (const id of hqB.def.upgrades || []) {
+      const why = SIM.buildingUpgradeBlock(G, hqB, id), c = D.HEAL.hqUpgrades[id].cost;
+      if (why === 'Done' || why === 'Researching') continue;
+      if (!why && spare(c)) SIM.issue(G, [hqB.id], { type: 'upgrade', id }); else wait = c;
+    }
+    return wait;
+  }
+
+  /* Half-tracks as transports: one idle near the HQ gives a lift to squads setting off for somewhere far, drives them
+     to just short of where they were going, unloads them (at once if it comes under fire), and goes back for more
+     while squads are gathering at the base. */
+  const FERRY = { home: 40, pick: 32, far: 60, wait: 12, short: 14, threat: 40, recall: 130, hold: 25, recallEvery: 60 };
+  function ferry(G, me, units, S, hq, vis) {
+    const F = S.ferry || (S.ferry = {}), nav = MAP.navGrids(G.map);
+    for (const id in F) if (!units.some(v => v.id === +id)) delete F[id];
+    for (const v of units) {
+      if (v.type !== 'vehicle' || !v.def.transport || v.owner !== me.slot) continue;
+      const f = F[v.id], n = (v.cargo || []).length;
+      if (f && f.phase === 'drive') {
+        if (!n) {
+          // back for more if squads are waiting at the base, else it goes about its work
+          const waiting = units.some(s => s.type === 'squad' && !s.def.builder && !s.def.crewWeapon && !s.retreating && U.dist2(s.x, s.y, hq.x, hq.y) < 35 * 35);
+          if (waiting && v.hp > v.maxHp * .5) { SIM.issue(G, [v.id], { type: 'move', x: hq.rally.x, y: hq.rally.y }); F[v.id] = { phase: 'return', t: G.t }; } else delete F[v.id];
+          continue;
+        }
+        if (G.t - v.lastHit < 2 || v.hp < v.maxHp * .4) { if (v.unloadT == null) SIM.issue(G, [v.id], { type: 'unload' }); continue; }
+        if (!v.unloadAt && v.unloadT == null && !(v.path && v.path.length)) SIM.issue(G, [v.id], { type: 'unload' });
+        continue;
+      }
+      if (f && f.phase === 'return') { if (!(v.path && v.path.length)) F[v.id] = { phase: 'wait', t: G.t }; else if (G.t - f.t > 60 || G.t - v.lastHit < 3) { delete F[v.id]; continue; } else continue; }
+      if (f && f.phase === 'load') {
+        const coming = units.filter(s => s.type === 'squad' && s.order.type === 'board' && s.order.target === v.id).length;
+        if (n && (!coming || G.t - f.t > FERRY.wait)) {
+          for (const s of units) if (s.type === 'squad' && s.order.type === 'board' && s.order.target === v.id) SIM.issue(G, [s.id], { type: 'attackMove', x: f.x, y: f.y });
+          const d = Math.hypot(f.x - v.x, f.y - v.y) || 1, k = Math.max(0, d - FERRY.short) / d;
+          const p = MAP.nearestOpen(nav.veh, G.map, v.x + (f.x - v.x) * k, v.y + (f.y - v.y) * k, MAP.mainRegion(G.map, true));
+          SIM.issue(G, [v.id], { type: 'unload', x: p.x, y: p.y }); F[v.id] = { phase: 'drive', t: G.t, x: f.x, y: f.y };
+          continue;
+        }
+        if (!n && (!coming || G.t - f.t > FERRY.wait * 2)) delete F[v.id];
+        continue;
+      }
+      if (n || v.fixing || G.t - v.lastHit < 5 || vis.some(o => U.dist2(o.x, o.y, v.x, v.y) < FERRY.threat * FERRY.threat)) { if (f) delete F[v.id]; continue; }
+      // squads near it setting off for somewhere far, and it isn't the wrong way: a lift
+      const riders = units.filter(s => s.type === 'squad' && !s.def.builder && SIM.canBoard(s, v) && s.order.x != null && (s.order.type === 'attackMove' || s.order.type === 'move') &&
+        U.dist2(s.x, s.y, v.x, v.y) < FERRY.pick * FERRY.pick && Math.hypot(s.order.x - s.x, s.order.y - s.y) > FERRY.far && Math.hypot(s.order.x - v.x, s.order.y - v.y) > FERRY.far && Math.hypot(s.order.x - v.x, s.order.y - v.y) < Math.hypot(s.order.x - s.x, s.order.y - s.y) + 10 &&
+        s.models.filter(m => m.alive).length >= s.maxModels - 1);
+      if (riders.length) {
+        const r0 = riders[0], mates = riders.filter(s => Math.hypot(s.order.x - r0.order.x, s.order.y - r0.order.y) < 40).slice(0, v.def.transport);
+        SIM.issue(G, [v.id], { type: 'stop' });
+        SIM.issue(G, mates.map(s => s.id), { type: 'board', target: v.id });
+        F[v.id] = { phase: 'load', t: G.t, x: r0.order.x, y: r0.order.y };
+        continue;
+      }
+      if (f && f.phase === 'wait') { if (G.t - f.t > FERRY.hold) delete F[v.id]; continue; }
+      // squads gathering at the base (new, or back from a retreat) or about to be: it comes back for them and waits
+      const dHome = Math.hypot(v.x - hq.x, v.y - hq.y);
+      const atBase = units.some(s => s.type === 'squad' && !s.def.builder && !s.def.crewWeapon && !s.retreating && U.dist2(s.x, s.y, hq.x, hq.y) < 30 * 30) ||
+        G.ents.some(b => b.type === 'building' && b.owner === me.slot && !b.dead && b.queue.length && D.SQUADS[b.queue[0].unit] && !D.SQUADS[b.queue[0].unit].crewWeapon && b.queue[0].total - b.queue[0].t < 12);
+      if (atBase && dHome > FERRY.home && dHome < FERRY.recall && v.hp > v.maxHp * .5 && !(S.rideHome && S.rideHome[v.id] > G.t)) {
+        SIM.issue(G, [v.id], { type: 'move', x: hq.rally.x, y: hq.rally.y }); F[v.id] = { phase: 'return', t: G.t };
+        (S.rideHome = S.rideHome || {})[v.id] = G.t + FERRY.recallEvery;
+      }
     }
   }
   function findSpot(G, slot, defId) {
@@ -735,6 +829,8 @@ const AI = (() => {
     answerCall(G, me, S, units);
     for (const e of units) {
       if (e.type === 'squad' && e.def.emplaced) { emplacementFire(G, me, e, visibleEnemies); continue; }
+      if (e.type === 'vehicle' && S.ferry && S.ferry[e.id]) continue;   // ferrying squads (below)
+      if (e.type === 'squad' && e.order.type === 'board' && !(G.t - e.lastHit < 3)) continue;   // walking to its ride
       // pull back when losing
       if (e.type === 'squad') {
         const al = e.models.filter(m => m.alive).length;
@@ -925,6 +1021,7 @@ const AI = (() => {
       if (U.dist2(tx, ty, e.x, e.y) < 6 * 6) continue;   // already there
       SIM.issue(G, [e.id], { type: e.crew ? 'move' : 'attackMove', x: tx, y: ty, face: toward });
     }
+    ferry(G, me, units, S, hq, visibleEnemies);
   }
   return { step, assist, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot };
 })();

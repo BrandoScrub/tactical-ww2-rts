@@ -1,6 +1,6 @@
 # Tactical WW2 RTS vs Company of Heroes 3: gap analysis
 
-First checked 2026-11-19 against `BrandoScrub/tactical-ww2-rts` (commit 796b3db), the repo's reference `docs/reference/coh3/README.md` ("How the systems work") and CoH3 as of the 3.0 update (Nov 2026). Progress updated 2026-11-24 (main at 3d40683, PR #38).
+First checked 2026-11-19 against `BrandoScrub/tactical-ww2-rts` (commit 796b3db), the repo's reference `docs/reference/coh3/README.md` ("How the systems work") and CoH3 as of the 3.0 update (Nov 2026). Progress updated 2026-12-20 (half-track transports and healing, item 33).
 
 Decisions:
 - Destroying the enemy HQ stays a win condition alongside victory points.
@@ -35,8 +35,8 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
 9. ⏸ **Battlegroups and command points.** Deferred until you design yours.
 10. ⏳ **More abilities.** Smoke, Breach, the howitzer barrage, snares (Sticky Bomb, Panzerfaust) and the Satchel Charge added (see 32). Still missing: demolition charges, the Pioneers' satchel (a CoH3 battlegroup ability), multiple weapon upgrade slots, the Scouts' Utility Package (flare, rifle grenade), the Stoßtruppen's Ambush Package and Shock Assault.
 11. ✅ **Mines** (anti-tank, anti-personnel, minesweepers). See 32.
-12. ⏳ **Transports** (half-tracks carrying squads). Not started.
-13. ⏳ **Healing sources.** The Medical Bunker heals (PR #38); the US has no healing yet (CoH3's US Medical Station, the HQ's heal).
+12. ✅ **Transports** (half-tracks carrying squads). See 33.
+13. ✅ **Healing sources.** US Medical Station, the Wehrmacht HQ's Medical Station upgrade, medical half-tracks, the Medical Bunker (PR #38). Nothing else heals, as in CoH3. See 33.
 14. ✅ **Match end.** HQ destruction stays a win.
 14a. ✅ **Base buildings from the HQ** (PR #25). Both armies' HQ cards have one button per tech building (Z X C V); placed, paid for, and it raises itself over its build time (blue fill in its icon). Engineers' Construct page keeps field defences and fighting positions; they can still repair. The AI orders its tech from the HQ too.
 14b. ✅ **Field defences and fighting positions** (PR #17, squash-merged 2026-11-20, 4181627).
@@ -141,7 +141,6 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Fix: engineers dropped a build job after 20 s of walking to it ("cannot reach"), so a cache on a far point never got built. Walking time no longer counts.
     - AI vs AI 16×22 min: US 4 / DE 12, the same as main on the same seeds. In normal AI matches the howitzer and heavy tanks seldom appear (fuel is short, see open questions); with extra fuel both sides build and fire them (about 7 barrages each in 10 minutes).
     - `node game/test/fieldworks.js` (in ship.py): cache placement, income and capture lock, a tank destroying it; bunker garrison and all three conversions; howitzer gating, cost, no auto-fire, barrage, damage to the pit, gun lost with the pit; every new unit fires; Stoßtruppen damage.
-
 32. ✅ **Mines, minesweepers, snares and satchels** (2026-12-20). Numbers from coh3stats.com unless marked stand-in.
     - Mines (`DATA.MINES`): US M1 Mine 30 mu and M6 Heavy Anti-tank Mine 50 mu (Engineers); German Schu-mine 42 30 mu and Teller Mine 50 mu (Pioneers); 10 s to lay each. Buttons on the builders' main card (slots 5 and 6, Shift lays several), not the Construct page: the German Construct page is full. Anti-personnel mines go off under enemy infantry or vehicles (100 damage in 3.5 m, suppression; engine damage to a vehicle). Anti-tank mines only under enemy vehicles (200 damage and engine damage; a damaged engine is wrecked, so the vehicle is immobilised). Friendly units never set them off. Damage, blast and trigger distance are stand-ins: CoH3 doesn't publish them.
     - Hidden from the enemy until found. Our own are drawn with a dashed ring; a found enemy mine has a red ring and "!". Mines are game-drawn markers for now, not artkit models.
@@ -151,6 +150,15 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - AI (stand-ins): from minute 2.5, a free builder with 15 munitions to spare lays a mine every 25 s or so on the enemy's way into the held point nearest the front, 7-22 m out, at the most squeezed stretch; anti-tank once it has seen enemy armour (or after minute 8), else anti-personnel; 4 standing at most. A builder fits the sweeper once one of ours hits a mine (or after minute 7), and sweepers defuse found mines within 30 m when no enemy is in sight within 25 m. Squads with a snare throw it at the nearest enemy vehicle within its range + 6 m; engineers satchel a set-up team weapon, a garrison, a stopped vehicle or an enemy field work within 16 m.
     - Not done: vehicles and squads don't path round mines they know of; blasts don't set mines off.
     - `node game/test/mines.js` (in ship.py) checks laying, hiding, triggering, sweeping, both snares and the satchel, and that the AI uses them. AI vs AI 3 × 16 min: about 13 mines laid, 4 hits, 16 snares. `balance.js` 8 × 20 min: US 4 / DE 4 (was 5 / 3 on main).
+33. ✅ **Half-track transports and healing** (this PR, 2026-12-20). Numbers from CoH3 game data (cohstats/coh3-data, 2026): `DATA.TRANSPORT`, `DATA.HEAL`, `BUILDINGS.us_medical`.
+    - **Transports:** the M3 and the 251 carry 2 squads (CoH3 `num_squad_slots` 2). Right-click your half-track with infantry selected (tap it on a phone): the nearest squads walk over and climb in within 10 m. Team weapons can't (CoH3 tows them; towing isn't in). Passengers can't be seen, shot or fire; they still count for population and upkeep, and are reinforced from the half-track. Unload button (D): everyone out behind the vehicle after 1 s; Shift queues it after a move. Destroyed: half of each squad inside dies (`percent_unload_on_death` 0.5), the rest are thrown out suppressed; abandoned: everyone gets out. Half-tracks reinforce within 20 m (was 12; CoH3 `reinforce_radius`).
+    - **Healing (decision to check):** only medical sources heal now, out of combat (4 s, stand-in): the free heal at every reinforce point (6/s at the HQ, 2/s elsewhere) is gone, as in CoH3. Rates are CoH3's 0.4 a tick = 3.2 health a second; overlapping sources don't add up.
+    - **US Medical Station** (CoH3 `triage_center_us`): ordered from the HQ card (slot A) like the base buildings, 100 mp 15 fu, 15 s, 1200 health, in your territory; heals within 35 m, reinforces nearby; no tier, no tab; more than one allowed. CoH3's Medics upgrade (80 mu, medics carry the fallen back) isn't in. Footprint 10 × 7 m is a stand-in. Art: `models/bases.py` `us_medical` (ward tent, red cross on the end wall, triage fly over stretchers, red cross pegged on the ground), shown painted straight away; previews `docs/previews/medical_station.png`, `medical_station_in_game.png`.
+    - **Wehrmacht HQ Medical Station upgrade** (CoH3 `medical_station_hq_ger`): HQ card slot S, 200 mp, 25 s; the HQ then heals within 35 m.
+    - **Medical Conversion** for both half-tracks (CoH3: M3 50 mu, 251 60 mu, 30 s): heals within 15 m while it stands still, and the men riding in it; it keeps carrying and reinforcing. Fitted anywhere (slot Z).
+    - **AI:** the US orders a Medical Station and the Germans the HQ upgrade once their first building stands (units wait for it); one half-track may take fuel kept for tech (none were ever built before); a half-track gives squads heading somewhere far a lift, drives them to 14 m short, unloads (at once under fire) and comes back to the base when squads gather there; one half-track gets the Medical Conversion with spare munitions.
+    - AI vs AI 16×20 min (`node game/test/balance.js 16 20`): US 9 / DE 7 (main: 10 / 6). Half-tracks built per game US 0.7, DE 0.6 (main: 0). Fuel is still short, so half-tracks come late (often after minute 12) and in some matches not at all.
+    - `node game/test/transports.js` (in ship.py): boarding, capacity, team weapons refused, move-and-unload, reinforce aboard, losses on death; no healing at a bare HQ; Medical Station, HQ upgrade and medical half-track rates, reach and combat check; the AI builds its medical source in 4 matches.
 
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
@@ -162,6 +170,8 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
 - **German first fuel vehicle about 4 minutes earlier** than the US (7–8 vs 11–14 min).
 - **US has no early fast capper in CoH3's sense**: fixed in PR #38 (Scout Squad from the HQ). The jeep still captures too (your decision).
 - **Unit class rules** (14c): what each class actually changes (damage or penetration by weapon type against class, crushing, abilities) is still to be designed. Two placements were my call: snipers as elite, and team-weapon crews as light.
+- **Healing only from medical sources** (33): the free heal at the HQ and every reinforce point is gone, as in CoH3. Say if you want some of it back.
+- **Half-track towing, the Medics upgrade, Assault Carrier and other conversions** (33) aren't in.
 - **Fuel income looks low.** Measured in AI-vs-AI: about 10 fuel a minute at minute 2, rising to 13 (US) to 24 (DE) by minute 14. Tanks (90 fuel plus the 140-fuel top building) don't show up within 18 minutes, and since PR #38 that also keeps heavy tanks and howitzers out of most AI matches. The per-point values in `data.js` (standard +2 fuel, fuel point +8) need checking against CoH3 3.0 data. Pre-3.0 CoH3 resource points were reported as low +5, medium +10, high +16; 3.0 changed the economy, and I couldn't find an authoritative source for the current values.
 - **Faction balance**: PR #37 measured 8 / 8 over 16 matches; on other seeds (16×22 min, PR #38) it's US 4 / DE 12 with or without PR #38. The gap is still there. Recheck with `node game/test/balance.js` after balance changes.
 - **HMG team in a position shows no unit icon** (seen in a screenshot on 2026-11-22; the rifle squad's shows). Not looked into yet.
