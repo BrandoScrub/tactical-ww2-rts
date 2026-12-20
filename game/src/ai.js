@@ -4,7 +4,7 @@
    and points anti-tank units at enemy vehicles. */
 const AI = (() => {
   const D = DATA;
-  /* unit wishes by phase: [unit, weight]; tech follows FACTIONS[side].buildings */
+  /* unit wishes by phase: [unit, weight]; tech follows TECH below */
   const PLAN = {
     de: { early: [['de_grenadiers', 3], ['de_hmg', 2.2], ['de_mortar', 1.2], ['de_pioneers', .4], ['de_bike', .2], ['de_kettenkrad', .3]], mid: [['de_grenadiers', 2], ['de_hmg', 1.2], ['de_mortar', 1.2], ['de_schreck', 1.5], ['de_221', 1.2], ['de_222', 1.2], ['de_pz2', 1.2], ['de_marder', 1.2], ['de_flak30', .6], ['de_wirbelwind', 1], ['de_nebel', .7], ['de_panzergrenadiers', 2], ['de_at_gun', 1.2], ['de_stug', 2], ['de_251', 1], ['de_sniper', .5]], late: [['de_pz4', 3], ['de_brummbaer', 1], ['de_wirbelwind', .8], ['de_panther', 2], ['de_tiger', .8], ['de_stoss', 1.5], ['de_stug', 2], ['de_panzergrenadiers', 1.5], ['de_grenadiers', 1.5], ['de_at_gun', 1], ['de_pz2', 1]] },
     us: { early: [['us_riflemen', 3], ['us_hmg', 2], ['us_mortar', 1.2], ['us_engineers', .4], ['us_jeep', .6], ['us_scouts', .5]], mid: [['us_riflemen', 2], ['us_hmg', 2], ['us_mortar', 1.2], ['us_bazooka', 1.5], ['us_m8', 2], ['us_at_gun', 1.2], ['us_halftrack', 1], ['us_sniper', .5], ['us_chaffee', 1.5], ['us_stuart', 1.2]], late: [['us_sherman', 3], ['us_hellcat', 1.5], ['us_dozer', 1], ['us_m10', 1.2], ['us_pershing', 1.2], ['us_riflemen', 2], ['us_at_gun', 1], ['us_bazooka', 1]] },
@@ -12,9 +12,30 @@ const AI = (() => {
   /* a house or field work a squad can go into: not a cache, a gun pit or a converted bunker */
   const holdable = h => !h.noGarrison && !h.role;
   const CAP = { de_brummbaer: 1, de_wirbelwind: 1, de_nebel: 1, de_flak30: 1, de_kettenkrad: 1, us_dozer: 1, de_tiger: 1, us_pershing: 1, de_stoss: 2, us_scouts: 1, de_bike: 1, us_jeep: 1, de_mortar: 2, us_mortar: 2, de_hmg: 2, us_hmg: 2, de_sniper: 1, us_sniper: 1, de_251: 1, us_halftrack: 1 };
-  /* fighting vehicles (fuel cost, not a transport) wanted before teching to tier 3 and 4: without this the AI saved its
-     fuel for the next building for the whole game and never fielded a vehicle */
-  const VEH_BEFORE_TECH = [0, 0, 1, 2];
+  /* Tech order and when each step is taken: once `army` squads are out or after `t` seconds, and (until `vehUntil` s) once
+     `veh` fighting vehicles are out. Like a CoH3 player, the German AI picks one tier-2 Kompanie for the match (either
+     unlocks the Panzer Kompanie) and adds the other only late; one vehicle, not two, before the top building. (Before:
+     the German AI built both, then wanted two vehicles before the Panzer Kompanie, and the fuel never added up to a tank
+     in 20 minutes.) The vehicle wanted before the top building is why the AI fields any at all: without it, it saved
+     its fuel for the next building the whole game. standIn: the gate numbers. */
+  const TECH = {
+    us: () => [
+      { b: 'us_barracks', army: 0, t: 0 },
+      { b: 'us_wsc', army: 4, t: 220 },
+      { b: 'us_motorpool', army: 6, t: 330 },
+      { b: 'us_depot', army: 8, t: 480, veh: 1, vehUntil: 840 },
+    ],
+    de: (S, G) => {
+      const first = S.branch || (S.branch = G.rng() < .5 ? 'de_luftwaffe' : 'de_pzgren'), other = first === 'de_luftwaffe' ? 'de_pzgren' : 'de_luftwaffe';
+      return [
+        { b: 'de_infanterie', army: 0, t: 0 },
+        { b: first, army: 4, t: 220 },
+        { b: 'de_panzer', army: 8, t: 480, veh: 1, vehUntil: 840 },
+        { b: other, army: 12, t: 1080, veh: 2, vehUntil: 1200 },
+      ];
+    },
+  };
+  const TOP = { us: 'us_depot', de: 'de_panzer' };
   const isFightingVehicle = def => def && def.armor && (def.cost.fu || 0) > 0 && !def.reinforces;
   /* what can hurt armour: anti-tank guns and rockets, and cannon that go through a light tank's front */
   const isAntiTank = def => !!def && (def.weapons || []).some(x => D.W[x] && (D.W[x].kind === 'at' || (D.W[x].kind === 'cannon' && D.W[x].pen[0] > 150)));
@@ -212,14 +233,13 @@ const AI = (() => {
     const buildings = mine.filter(e => e.type === 'building');
     // tech: next building in order, once a few squads are out
     const army = mine.filter(e => e.type !== 'building' && !(e.def && e.def.builder)).length;
-    const tech = me.F.buildings, owned = new Set(buildings.map(b => b.defId));
-    const next = tech.find(b => !owned.has(b) && !SIM.buildReqMissing(G, me.slot, b));
-    const ti = next ? tech.indexOf(next) : -1;
+    const owned = new Set(buildings.map(b => b.defId));
+    const step = TECH[me.side](S, G).find(s => !owned.has(s.b) && !SIM.buildReqMissing(G, me.slot, s.b)), next = step && step.b;
     // fighting vehicles out or on order, and the ones the finished buildings can make
     const queuedUnits = buildings.flatMap(b => b.queue.map(q => q.unit));
     const vehicles = mine.filter(e => e.type === 'vehicle' && isFightingVehicle(e.def)).length + queuedUnits.filter(u => isFightingVehicle(SIM.unitDef(u))).length;
     const vehOpts = PLAN[me.side].mid.concat(PLAN[me.side].late).map(([u]) => u).filter((u, i, a) => a.indexOf(u) === i && isFightingVehicle(SIM.unitDef(u)) && buildings.some(b => b.built >= 1 && b.def.produce.includes(u)));
-    const vehShort = vehOpts.length > 0 && ti >= 0 && vehicles < VEH_BEFORE_TECH[ti] && G.t < [0, 0, 600, 840][ti];
+    const vehShort = vehOpts.length > 0 && !!step && vehicles < (step.veh || 0) && G.t < (step.vehUntil || 0);
     // enemy armour: what is in sight now, remembered for a while
     const armourNow = G.ents.filter(e => !e.dead && e.owner !== me.slot && e.owner >= 0 && e.type === 'vehicle' && e.def.armor && FOG.visible(G, me.slot, e)).length;
     if (armourNow >= (S.armour || 0) || G.t - (S.armourT || 0) > ARMOUR_MEMORY) { S.armour = armourNow; S.armourT = G.t; }
@@ -239,8 +259,9 @@ const AI = (() => {
     }
     // the next building's fuel is minutes away and there is no vehicle out: a vehicle now is worth more than a tank later
     const techFuel = next ? (D.BUILDINGS[next].cost.fu || 0) - me.res.fu : 0;
-    const techFar = vehOpts.length > 0 && vehicles < 1 && techFuel / (Math.max(1, me.income ? me.income.fu : 6) / 60) > 180;
-    const wantTech = next && !vehShort && !techFar && !counter && (army >= [0, 4, 6, 8][ti] || G.t > [0, 220, 330, 480][ti]);
+    if (vehicles > 0) S.hadVeh = true;
+    const techFar = vehOpts.length > 0 && vehicles < 1 && !S.hadVeh && techFuel / (Math.max(1, me.income ? me.income.fu : 6) / 60) > 180;
+    const wantTech = next && !vehShort && !techFar && !counter && (army >= step.army || G.t > step.t);
     // base buildings are ordered from the HQ and raise themselves
     const hqB = SIM.hqOf(G, me.slot);
     if (wantTech && hqB && SIM.canAfford(me, D.BUILDINGS[next].cost) && !buildings.some(b => b.built < 1)) {
@@ -263,13 +284,13 @@ const AI = (() => {
     // saving for a vehicle instead: pick one the buildings can make and keep its fuel (and its manpower once the fuel is
     // nearly there), so infantry spending doesn't eat it
     let saveFor = null;
-    if (!wantTech && vehOpts.length && (vehShort || vehicles < 1 + (G.t > 600 ? 2 : 0) + (owned.has(tech[3]) ? 1 : 0))) {
+    if (!wantTech && vehOpts.length && (vehShort || vehicles < 1 + (G.t > 600 ? 2 : 0) + (owned.has(TOP[me.side]) ? 1 : 0))) {
       if (!S.saveFor || !vehOpts.includes(S.saveFor)) S.saveFor = vehOpts[Math.floor(G.rng() * vehOpts.length)];
       saveFor = S.saveFor;
       const c = SIM.unitDef(saveFor).cost, fuShort = (c.fu || 0) - me.res.fu, fuRate = Math.max(1, me.income ? me.income.fu : 6) / 60;
       reserve = { mp: fuShort > 0 && fuShort / fuRate > 30 ? 0 : (c.mp || 0), fu: c.fu || 0 };
     } else S.saveFor = null;
-    const phase = G.t < 240 ? 'early' : (owned.has(tech[3]) ? 'late' : 'mid');
+    const phase = G.t < 240 ? 'early' : (owned.has(TOP[me.side]) ? 'late' : 'mid');
     // the first half-track (a transport, reinforce and heal point) may take fuel kept for tech: without this the
     // reserve always held the fuel and no AI ever built one (0 in 8 matches)
     const firstRide = (def, u) => !!def.transport && G.t > RIDE_FROM && !mine.some(e => e.defId === u) && !buildings.some(b => b.queue.some(q => q.unit === u));
