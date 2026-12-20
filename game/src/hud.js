@@ -59,6 +59,12 @@ const HUD = (() => {
     howitzer: g => { g.lineWidth = 4; g.beginPath(); g.moveTo(-6, 4); g.lineTo(14, -10); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-6, 4); g.lineTo(-15, 13); g.moveTo(-6, 4); g.lineTo(-3, 14); g.stroke(); g.beginPath(); g.arc(-4, 6, 6, 0, 7); g.stroke(); },
     medical: g => { g.fillStyle = '#fff'; g.fillRect(-13, -13, 26, 26); g.fillStyle = '#d02a2a'; g.fillRect(-4, -11, 8, 22); g.fillRect(-11, -4, 22, 8); },
     mgbunker: g => { g.fillStyle = '#a9a9a2'; g.fillRect(-14, -2, 28, 14); g.lineWidth = 3; g.beginPath(); g.moveTo(-2, 2); g.lineTo(16, -8); g.stroke(); },
+    sticky: g => { g.fillStyle = '#c9b88c'; g.beginPath(); g.arc(-2, 4, 10, 0, 7); g.fill(); g.fillStyle = '#5a4a30'; g.fillRect(-6, -2, 8, 12); g.strokeStyle = '#e8dcc0'; g.beginPath(); g.moveTo(5, -4); g.lineTo(14, -14); g.stroke(); },
+    faust: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-15, 10); g.lineTo(6, -4); g.stroke(); g.fillStyle = '#7d8a5a'; g.beginPath(); g.ellipse(9, -6, 8, 5, -.6, 0, 7); g.fill(); g.fillStyle = '#ffb03a'; g.beginPath(); g.moveTo(-15, 10); g.lineTo(-11, 14); g.lineTo(-18, 15); g.closePath(); g.fill(); },
+    satchel: g => { g.fillStyle = '#8a7a4e'; g.fillRect(-12, -6, 24, 18); g.strokeStyle = '#5a4a30'; g.beginPath(); g.moveTo(-8, -6); g.quadraticCurveTo(0, -18, 8, -6); g.stroke(); g.fillStyle = '#ffb03a'; g.fillRect(-2, -2, 4, 4); },
+    mine_ap: g => { g.fillStyle = '#9a9a90'; g.beginPath(); g.ellipse(0, 6, 12, 6, 0, 0, 7); g.fill(); g.fillRect(-12, -2, 24, 8); g.beginPath(); g.ellipse(0, -2, 12, 6, 0, 0, 7); g.fillStyle = '#c4c4b8'; g.fill(); g.strokeStyle = '#e8dcc0'; g.beginPath(); for (const x of [-5, 0, 5]) { g.moveTo(x, -2); g.lineTo(x, -13); } g.stroke(); },
+    mine_at: g => { g.fillStyle = '#6f6e45'; g.beginPath(); g.ellipse(0, 5, 16, 8, 0, 0, 7); g.fill(); g.fillRect(-16, -1, 32, 6); g.fillStyle = '#9a9866'; g.beginPath(); g.ellipse(0, -1, 16, 8, 0, 0, 7); g.fill(); g.fillStyle = '#3c3b26'; g.beginPath(); g.ellipse(0, -2, 5, 2.5, 0, 0, 7); g.fill(); },
+    sweeper: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-12, -14); g.lineTo(6, 8); g.stroke(); g.beginPath(); g.ellipse(9, 11, 9, 4, .3, 0, 7); g.stroke(); g.fillStyle = '#ff5a4a'; g.beginPath(); g.arc(-12, -14, 3, 0, 7); g.fill(); },
     lock: g => { g.strokeStyle = '#999'; g.beginPath(); g.arc(0, -4, 7, Math.PI, 0); g.stroke(); g.fillStyle = '#999'; g.fillRect(-10, -4, 20, 15); },
   };
   const ico = name => icon(name, ICONS[name] || ICONS.stop);
@@ -223,13 +229,20 @@ const HUD = (() => {
       let a = 4;
       for (const ab of e.def.abilities || []) {
         const A = D.ABILITIES[ab], cd = Math.max(0, (e.cooldowns[ab] || 0) - G.t), why = cd > 0 ? 'Recharging' : !SIM.canAfford(P, A.cost) ? 'Not enough munitions' : ((ab === 'barrage' || ab === 'smokeBarrage') && !e.crew) ? 'No mortar' : null;
-        out[a++] = { img: ico(A.icon), label: A.name, tip: ab === 'breach' ? `<b>${A.name}</b><div>${costStr(A.cost)} &middot; click a building the enemy holds &middot; ${A.cooldown}s recharge</div><div>Grenades through the door throw the garrison out hurt and suppressed; your squad takes the building.</div>` : `<b>${A.name}</b><div>${costStr(A.cost)} &middot; range ${A.range} m &middot; ${A.cooldown}s recharge</div>`, cost: A.cost, cd, disabled: !!why, why, act: () => { ui.mode = { type: 'ability', id: ab, ids: sel.filter(s => (s.def.abilities || []).includes(ab)).map(s => s.id) }; } };
+        const extra = A.snare ? `<div>Click an enemy vehicle. ${A.dmg} damage through any armour, shocks the crew, and damages the engine of a vehicle at half health or less.</div>` : A.satchel ? `<div>Thrown, goes off ${A.fuse}s later: ${A.dmg} damage around it. Best against guns, buildings, bunkers and vehicles that sit still.</div>` : '';
+        out[a++] = { img: ico(A.icon), label: A.name, tip: ab === 'breach' ? `<b>${A.name}</b><div>${costStr(A.cost)} &middot; click a building the enemy holds &middot; ${A.cooldown}s recharge</div><div>Grenades through the door throw the garrison out hurt and suppressed; your squad takes the building.</div>` : `<b>${A.name}</b><div>${costStr(A.cost)} &middot; range ${A.range} m &middot; ${A.cooldown}s recharge</div>${extra}`, cost: A.cost, cd, disabled: !!why, why, act: () => { ui.mode = { type: 'ability', id: ab, ids: sel.filter(s => (s.def.abilities || []).includes(ab)).map(s => s.id) }; } };
       }
+      // mines (CoH3: on the engineers' build menu; here beside their abilities so both armies have room)
+      (e.def.mines || []).forEach((id, i) => {
+        const M = D.MINES[id], why = !SIM.canAfford(P, M.cost) ? 'Not enough munitions' : null, ids = sel.filter(s => (s.def.mines || []).includes(id)).map(s => s.id);
+        out[5 + i] = { img: ico(M.kind === 'at' ? 'mine_at' : 'mine_ap'), label: M.name, tip: `<b>${M.name}</b><div>${costStr(M.cost)} &middot; ${M.time}s to lay &middot; Shift to lay several</div><div>${M.kind === 'at' ? 'Set off only by vehicles: heavy damage and engine damage (a damaged engine is wrecked).' : 'Set off by infantry or vehicles: hurts and suppresses men, damages engines.'} Hidden from the enemy until a minesweeper finds it.</div><div class="note">Stand-in: ${M.standIn}</div>`, cost: M.cost, disabled: !!why, why,
+          act: () => { ui.mode = { type: 'mine', what: id, ids }; if (ui.touch) { mouse.x = RENDER.W / 2; mouse.y = RENDER.H * .42; mouse.inCanvas = true; flash('Tap where to lay it'); } } };
+      });
       if (e.crew) out[6] = { img: ico('setup'), label: e.crew.state === 'packed' ? 'Set up facing' : 'Re-face', tip: '<b>Set up facing</b><div>Click a direction. The weapon only fires inside its arc.</div>', act: () => { ui.mode = { type: 'face', ids: sel.filter(s => s.crew).map(s => s.id) }; } };
       let u = 8;
       for (const up of e.def.upgrades || []) {
         const done = e.upgrades.has(up.id), busy = e.upgrading, why = done ? 'Fitted' : busy ? 'Upgrading' : !SIM.canAfford(P, up.cost) ? 'Not enough munitions' : !SIM.nearReinforcePoint(G, e) ? 'Must be near a base building' : null;
-        out[u++] = { img: ico(up.swap && up.swap.sprite === 'flamethrower' ? 'flame' : 'lmg'), label: up.name, tip: `<b>${up.name}</b><div>${costStr(up.cost)} &middot; ${up.time}s</div>`, cost: up.cost, disabled: !!why, why, done, act: () => issue(G, [e.id], { type: 'upgrade', id: up.id }) };
+        out[u++] = { img: ico(up.sweeper ? 'sweeper' : up.swap && up.swap.sprite === 'flamethrower' ? 'flame' : 'lmg'), label: up.name, tip: `<b>${up.name}</b><div>${costStr(up.cost)} &middot; ${up.time}s</div>${up.sweeper ? `<div>Minesweeper: finds enemy mines within ${up.sweeper.detect} m. Right-click a mine it found to defuse it (${up.sweeper.defuse}s). Repairs +${up.sweeper.repair} health a second.</div>` : ''}`, cost: up.cost, disabled: !!why, why, done, act: () => issue(G, [e.id], { type: 'upgrade', id: up.id }) };
       }
       if (e.def.builder) {
         out[10] = { img: ico('repair'), label: 'Repair', tip: '<b>Repair</b><div>Right-click a damaged vehicle or building of yours.</div>', act: () => { ui.mode = { type: 'repair', ids: sel.filter(s => s.def.builder).map(s => s.id) }; } };
@@ -469,6 +482,12 @@ const HUD = (() => {
     for (const d of G.drops || []) { if (!FOG.shownAt(G, d.x, d.y)) continue; const [x, y] = RENDER.toScreen(d.x, d.y, .5); const q = (x - sx) ** 2 + (y - sy) ** 2; if (q < bd) { bd = q; best = d; } }
     return best;
   }
+  /* a mine under the cursor that the player can see (ours, or an enemy one a sweeper found) */
+  function mineAtScreen(sx, sy) {
+    let best = null, bd = (ui.touch ? 34 : 20) ** 2;
+    for (const q of G.mines || []) { if (!q.alive || !(q.owner === 0 || q.seen[0])) continue; const [x, y] = RENDER.toScreen(q.x, q.y); const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
   function entAt(sx, sy) {
     let best = null, bd = ui.touch ? 46 * 46 : 30 * 30;
     for (const e of G.ents) {
@@ -563,7 +582,15 @@ const HUD = (() => {
     if (m) {
       const ids = m.ids || selEnts().filter(s => s.owner === 0).map(s => s.id);
       if (m.type === 'attackMove' || m.type === 'reverse') { issue(G, ids, { type: m.type, x: wx, y: wy }, e.shiftKey); marker(wx, wy, m.type === 'attackMove' ? '#ff6a5a' : '#ffd36a'); pinnedNote(ids); if (!e.shiftKey) ui.mode = null; return; }
+      if (m.type === 'ability' && D.ABILITIES[m.id].target === 'vehicle') {
+        const v = entAt(e.clientX, e.clientY), ok = v && v.type === 'vehicle' && v.owner === 1;
+        if (!ok) { flash('Click an enemy vehicle'); return; }
+        // the selected squad that can use it nearest the vehicle, with it ready
+        const ent = ids.map(id => G.byId.get(id)).filter(s => s && (s.cooldowns[m.id] || 0) <= G.t).sort((a, b) => U.dist2(a.x, a.y, v.x, v.y) - U.dist2(b.x, b.y, v.x, v.y))[0];
+        if (ent) issue(G, [ent.id], { type: 'ability', id: m.id, x: v.x, y: v.y, target: v.id }, e.shiftKey); ui.mode = null; return;
+      }
       if (m.type === 'ability') { const ent = G.byId.get(ids[0]), hb = m.id === 'breach' ? houseAtScreen(e.clientX, e.clientY) : null; if (ent) issue(G, [ent.id], { type: 'ability', id: m.id, x: hb ? hb.x : wx, y: hb ? hb.y : wy }, e.shiftKey); ui.mode = null; return; }
+      if (m.type === 'mine') { if (!m.ids.some(id => G.byId.get(id))) { ui.mode = null; return; } const why = SIM.canMine(G, 0, m.what, wx, wy); if (why) { flash(why); return; } issue(G, m.ids.slice(0, 1), { type: 'build', what: m.what, x: wx, y: wy }, e.shiftKey); if (!e.shiftKey) ui.mode = null; return; }
       if (m.type === 'rally') { issue(G, [m.id], { type: 'rally', x: wx, y: wy }); ui.mode = null; return; }
       if (m.type === 'place') {
         const err = SIM.canPlace(G, 0, m.what, wx, wy) || SIM.buildReqMissing(G, 0, m.what) || (!SIM.canAfford(G.players[0], DATA.BUILDINGS[m.what].cost) ? 'Not enough resources' : null);
@@ -616,6 +643,13 @@ const HUD = (() => {
     if (t && t.owner === 0 && t.type !== 'squad' && t.hp < t.maxHp && !(t.type === 'building' && t.built < 1)) {
       const builders = sel.filter(s => s.def && s.def.builder).map(s => s.id);
       if (builders.length) { issue(G, builders, { type: 'repair', target: t.id }, Q); return; }
+    }
+    // a mine our sweepers found: the nearest selected squad with a minesweeper defuses it
+    const mn = !dragged && !t ? mineAtScreen(e.clientX, e.clientY) : null;
+    if (mn && mn.owner === 1) {
+      const sw = sel.filter(s => SIM.hasSweeper(s) && !s.retreating).sort((a, b) => U.dist2(a.x, a.y, mn.x, mn.y) - U.dist2(b.x, b.y, mn.x, mn.y));
+      if (sw.length) { issue(G, [sw[0].id], { type: 'defuse', mine: mn.id }, Q); marker(mn.x, mn.y, '#7fe0ff'); return; }
+      flash('Mine: a squad with the Hazard Removal Package can defuse it');
     }
     // right-click an abandoned gun or a dropped weapon: the nearest squad that can use it goes for it
     const dd = !dragged && !t ? dropAt(e.clientX, e.clientY) : null;
@@ -717,7 +751,7 @@ const HUD = (() => {
       if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) { touch.moved = true; clearTimeout(touch.lp); }
       if (!touch.moved) return;
       if (ui.boxMode) { mouse.x = e.clientX; mouse.y = e.clientY; return; }
-      if (ui.mode && (ui.mode.type === 'place' || ui.mode.type === 'pit' || ui.mode.type === 'line' && ui.mode.start)) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.inCanvas = true; return; }   // drag the outline, not the camera
+      if (ui.mode && (ui.mode.type === 'place' || ui.mode.type === 'pit' || ui.mode.type === 'mine' || ui.mode.type === 'line' && ui.mode.start)) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.inCanvas = true; return; }   // drag the outline, not the camera
       const k = RENDER.cam.k, dx = (e.clientX - s.x) / (22 * k), dy = (e.clientY - s.y) / (11 * k);
       RENDER.cam.x = s.cx - (dx + dy) / 2; RENDER.cam.y = s.cy - (dy - dx) / 2; RENDER.clampCam(G);
     });
@@ -727,7 +761,7 @@ const HUD = (() => {
       if (touch.pts.size) { const [p] = [...touch.pts.values()]; touch.start = { x: p.x, y: p.y, t: 0, cx: RENDER.cam.x, cy: RENDER.cam.y }; touch.pinch = null; return; }
       touch.pinch = null;
       if (ui.boxMode && mouse.drag) { if (touch.moved) leftUp(fake(e.clientX, e.clientY, ui.multi)); mouse.down = false; mouse.drag = null; if (touch.moved) { ui.boxMode = false; syncToolbar(); return; } }
-      if (e.type === 'pointerup' && ui.mode && (ui.mode.type === 'place' || ui.mode.type === 'pit') && touch.moved) { tapAt(mouse.x, mouse.y); touch.start = null; return; }   // drag-to-place: lift to build
+      if (e.type === 'pointerup' && ui.mode && (ui.mode.type === 'place' || ui.mode.type === 'pit' || ui.mode.type === 'mine') && touch.moved) { tapAt(mouse.x, mouse.y); touch.start = null; return; }   // drag-to-place: lift to build
       if (e.type === 'pointerup' && ui.mode && ui.mode.type === 'line' && ui.mode.start && touch.moved) { tapAt(mouse.x, mouse.y); touch.start = null; return; }
       if (e.type === 'pointerup' && !touch.moved && !touch.longed && touch.start) tapAt(touch.start.x, touch.start.y);
       touch.start = null;
@@ -777,15 +811,19 @@ const HUD = (() => {
     if (m) {
       if (m.type === 'place') ui.ghost = { kind: 'building', id: m.what, x: wx, y: wy, err: SIM.canPlace(G, 0, m.what, wx, wy) };
       else if (m.type === 'pit') { const foe = SIM.hqOf(G, 1), cp = D.DEFENCES[m.what].cache ? SIM.cachePoint(G, wx, wy) : null, gx = cp ? cp.x : wx, gy = cp ? cp.y : wy; ui.ghost = { kind: 'pit', x: gx, y: gy, r: D.DEFENCES[m.what].size / 2, art: D.DEFENCES[m.what].art, face: foe ? Math.atan2(foe.y - gy, foe.x - gx) : 0, err: SIM.canPit(G, 0, m.what, wx, wy) }; }
-      else if (m.type === 'line') ui.ghost = m.start ? { kind: 'line', x: m.start.x, y: m.start.y, x2: wx, y2: wy } : { kind: 'target', x: wx, y: wy, r: 1.5 };
+      else if (m.type === 'line') ui.ghost = m.start ? { kind: 'line', x: m.start.x, y: m.start.y, x2: wx, y2: wy, secs: Math.hypot(wx - m.start.x, wy - m.start.y) > 1.5 ? SIM.lineSections(G, m.what, m.start.x, m.start.y, wx, wy) : null } : { kind: 'target', x: wx, y: wy, r: 1.5 };
       else if (m.type === 'ability' && m.id === 'breach') { const hb = mouse.inCanvas ? houseAtScreen(mouse.x, mouse.y) : null, o = hb && hb.occ != null ? G.byId.get(hb.occ) : null; ui.ghost = hb ? { kind: 'house', h: hb, ok: !!(o && o.owner === 1), label: o && o.owner === 1 ? 'Breach' : 'No enemy inside' } : { kind: 'target', x: wx, y: wy, r: 1.5, err: 'Pick a building the enemy holds' }; }
+      else if (m.type === 'mine') ui.ghost = { kind: 'target', x: wx, y: wy, r: D.MINES[m.what].kind === 'at' ? 1.2 : .9, err: SIM.canMine(G, 0, m.what, wx, wy) };
+      else if (m.type === 'ability' && D.ABILITIES[m.id].target === 'vehicle') { const v = t && t.type === 'vehicle' && t.owner === 1 ? t : null; ui.ghost = v ? { kind: 'target', x: v.x, y: v.y, r: v.def.length / 2 + 1 } : { kind: 'target', x: wx, y: wy, r: 1.5, err: 'Pick an enemy vehicle' }; }
       else if (m.type === 'ability') { const A = D.ABILITIES[m.id], e = G.byId.get(m.ids[0]); const d = e ? Math.hypot(wx - e.x, wy - e.y) : 0; ui.ghost = { kind: 'target', x: wx, y: wy, r: A.smoke ? A.smoke.radius : m.id === 'barrage' ? 6 : 4, err: A.minRange && d < A.minRange ? 'Too close' : null }; }
       else if (m.type === 'face') { const e = G.byId.get(m.ids[0]); if (e) ui.ghost = { kind: 'face', x: e.x, y: e.y, a: Math.atan2(wy - e.y, wx - e.x) }; }
     }
     if (mouse.rdown && Math.hypot(mouse.x - mouse.rdown.x, mouse.y - mouse.rdown.y) > 12) { const [sx, sy] = RENDER.toWorld(mouse.rdown.x, mouse.rdown.y); ui.ghost = { kind: 'face', x: sx, y: sy, a: Math.atan2(wy - sy, wx - sx) }; }
     const pico = mouse.inCanvas && !m && !ui.touch ? pointIconAt(mouse.x, mouse.y) : null;
     const hd = mouse.inCanvas && !m && !t && !pico ? dropAt(mouse.x, mouse.y) : null; ui.hoverDrop = hd ? hd.id : null;
+    const hm = mouse.inCanvas && !m && !t && !pico && !hd ? mineAtScreen(mouse.x, mouse.y) : null;
     if (hd && selEnts().some(s => s.owner === 0 && SIM.canPickUp(s))) ui.ghost = { kind: 'label', x: hd.x, y: hd.y, z: 3, label: hd.kind === 'team' ? (hd.side !== G.players[0].side ? 'Capture ' : 'Recrew ') + D.SQUADS[hd.defId].name.replace(' Team', '') : 'Pick up ' + D.W[hd.weapon].name };
+    else if (hm && hm.owner === 1 && selEnts().some(s => s.owner === 0 && SIM.hasSweeper(s))) ui.ghost = { kind: 'label', x: hm.x, y: hm.y, z: 2, label: 'Defuse ' + D.MINES[hm.defId].name };
     else if (pico && selEnts().some(s => s.owner === 0 && s.type !== 'building')) ui.ghost = { kind: 'label', x: pico.x, y: pico.y, z: 12, label: pico.owner === 0 ? 'Hold point' : 'Capture point' };
     else if (!m && !t && mouse.inCanvas && selEnts().some(s => s.owner === 0 && s.type === 'squad')) {
       const hb = houseAtScreen(mouse.x, mouse.y);
