@@ -22,6 +22,9 @@ Result on main at 84b9826 (mines, snares, transports in), 368 skirmishes (16 per
 - Vehicles lost: 100 → 94. Enemy tanks killed 60 → 63, enemy anti-tank guns killed 38 → 29.
 - Light tanks lose a little more to enemy tanks that now face them front-on: Chaffee 31 → 40 of 100 (with the enemy
   side's changes switched off it was 9 → 10 of 40, so it is the enemy tank, not the Chaffee).
+- Re-run after rebasing on main at 1b3a4c7 (infantry AI, unit class rules): front-plate hits 55% → 60%, Sherman tail-on
+  73% → 12%, Panzer IV 28% → 0%, dozer 62% → 17%; vehicles lost 91 → 97, all of it light vehicles (medium and heavy
+  tanks 27 → 27). Treat ±6 over 368 runs as noise.
 - Balance (`balance.js 24 20 301`): US wins 7 → 10 of 24; vehicles lost per game US 1.6 → 1.6, DE 5.4 → 5.5. Main had DE
   ahead 17-7.
 
