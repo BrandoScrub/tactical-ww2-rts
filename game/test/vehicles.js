@@ -1,6 +1,6 @@
 /* Vehicle movement under fire.
    node game/test/vehicles.js   -> "vehicles ok" as its last line
-   1. An AI tank (turret) stopped tail-on to an enemy tank swings its front plate round to it while the turret keeps
+   1. An AI medium or heavy tank (turret) stopped tail-on to an enemy tank swings its front plate round to it while the turret keeps
       firing (before: it fired, so it never turned, and sat with its rear to the threat).
    2. The player's tanks don't turn on their own (CoH3: angling is the player's job), but a facing order is carried out
       even while the turret is firing. */
@@ -37,7 +37,7 @@ function run(G, secs, angle) {
   }
 }
 
-for (const [tankId, foeId] of [['us_sherman', 'de_pz4'], ['de_pz4', 'us_sherman'], ['us_chaffee', 'de_pz4'], ['de_tiger', 'us_pershing']]) {
+for (const [tankId, foeId] of [['us_sherman', 'de_pz4'], ['de_pz4', 'us_sherman'], ['us_m10', 'de_pz4'], ['de_tiger', 'us_pershing']]) {
   const S = setting(5, tankId, foeId, 1); if (!S) { bad.push(`${tankId}: no open ground for the test`); continue; }
   const { G, tank, foe } = S;
   let fired = false;

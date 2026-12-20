@@ -607,13 +607,15 @@ const AI = (() => {
     return MAP.nearestOpen(MAP.navGrids(G.map).veh, G.map, x, y, MAP.mainRegion(G.map, true));
   }
   /* Front plate to the danger (CoH3: good players angle the front armour at the AT gun or tank; front 55 degrees each
-     side here, see COMBAT.facingArmor). A stopped AI vehicle with a turret, or no gun, turns its hull toward the most
+     side here, see COMBAT.facingArmor). A stopped AI medium or heavy tank with a turret turns its hull toward the most
      dangerous thing that can go through it and sees it; the turret keeps firing meanwhile. Guns fixed in the hull already
      turn to their target. Measured before this (8 skirmishes each): a stopped Sherman had its rear to the main threat
      69% of the time, the dozer 82%. */
-  const ANGLE = { off: .35, pad: 10 };
+  // cls: light vehicles keep to speed, their front plate stops little (100 skirmishes each: angling and backing up cost
+  // the Chaffee 31 -> 39 losses, the Stuart 39 -> 43)
+  const ANGLE = { off: .35, pad: 10, cls: ['medium', 'heavy'] };
   function angleArmour(G, e, visibleEnemies) {
-    if (e.owner < 0 || (e.path && e.path.length) || e.speed > .3 || (e.crit && e.crit.engine === 2) || e.order.type === 'reverse') return;
+    if (!ANGLE.cls.includes(e.def.cls) || e.owner < 0 || (e.path && e.path.length) || e.speed > .3 || (e.crit && e.crit.engine === 2) || e.order.type === 'reverse') return;
     const main = e.weapons.length ? D.W[e.weapons[0].id] : null;
     if (main && !main.turret) return;
     let best = null, bs = 0;
@@ -676,7 +678,7 @@ const AI = (() => {
     return out;
   }
   const crowded = (spots, x, y) => spots.some(([sx, sy]) => U.dist2(sx, sy, x, y) < MOVE.spread * MOVE.spread);
-  /* backUp: a vehicle steps back to a spot behind it closer than this in reverse, when its target is in front (stand-in) */
+  /* backUp: a medium or heavy tank steps back to a spot behind it closer than this in reverse, when its target is in front (stand-in) */
   const RANGE = { backUp: 25, every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
   /* where this unit must not walk into: machine-gun lanes for infantry, anti-tank reach for vehicles */
   function dangerZones(G, e, visibleEnemies) {
@@ -804,7 +806,7 @@ const AI = (() => {
     if (!best) return false;
     if (best.via) { SIM.issue(G, [e.id], { type: 'move', x: best.via.x, y: best.via.y }); SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) }, true); e.rangeT = G.t + RANGE.every * 3; }
     // a step back from a target in front: reverse, front plate still to it (CoH3), instead of turning tail
-    else if (veh && Math.hypot(best.x - e.x, best.y - e.y) < RANGE.backUp && Math.abs(U.angNorm(Math.atan2(best.y - e.y, best.x - e.x) - e.heading)) > 2 &&
+    else if (veh && ANGLE.cls.includes(e.def.cls) && Math.hypot(best.x - e.x, best.y - e.y) < RANGE.backUp && Math.abs(U.angNorm(Math.atan2(best.y - e.y, best.x - e.x) - e.heading)) > 2 &&
              Math.abs(U.angNorm(Math.atan2(t.y - e.y, t.x - e.x) - e.heading)) < 1 && MAP.lineClear(grid, G.map, e.x, e.y, best.x, best.y))
       SIM.issue(G, [e.id], { type: 'reverse', x: best.x, y: best.y });
     else SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) });
