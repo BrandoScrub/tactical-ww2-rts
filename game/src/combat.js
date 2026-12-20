@@ -99,6 +99,8 @@ const COMBAT = (() => {
       return true;
     };
     if (force && ok(force)) return force;
+    // hold fire (CoH3): nothing but what the unit was told to attack (a field work it was sent at is handled above)
+    if (e.holdFire) return null;
     // cannons and AT prefer vehicles; everything else prefers infantry
     const wantV = w.kind === 'cannon' || w.kind === 'at';
     let best = null, bs = 1e9;
@@ -161,7 +163,7 @@ const COMBAT = (() => {
       if (c.state === 'deployed' && !sq.barrage) {
         sq.cwCd = (sq.cwCd || 0) - dt;
         const arcHalf = cw.arc ? cw.arc / 2 * Math.PI / 180 : null;
-        let t = cw.noAuto ? null : cw.kind === 'indirect' ? pickMortarTarget(G, sq, cw, cands) : pick(G, sq, cw, c.x, c.y, cands, c.heading, arcHalf);
+        let t = cw.noAuto ? null : cw.kind === 'indirect' ? (sq.holdFire ? null : pickMortarTarget(G, sq, cw, cands)) : pick(G, sq, cw, c.x, c.y, cands, c.heading, arcHalf);
         if (!t && cw.arc && sq.order.type === 'idle' && !sq.def.bunkerGun) {
           const out = pick(G, sq, cw, c.x, c.y, cands, 0, null);
           if (out) { sq.pivotT = (sq.pivotT || 0) + dt; if (sq.pivotT > 1.5) { sq.pivotT = 0; c.state = 'setting'; c.t = (cw.setup || 2.5) * .8; c.heading = Math.atan2(out.y - c.y, out.x - c.x); } }

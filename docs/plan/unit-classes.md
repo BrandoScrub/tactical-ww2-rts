@@ -70,7 +70,7 @@ Before this change, "light enough for small arms" was "front armour under 25". D
 
 - Mines and snares (PR #43) already treat vehicles and infantry apart; they can read `classRules` if they need weight
   classes (e.g. a Teller mine that only a medium or heavy vehicle sets off).
-- Transports: which classes ride in which vehicles.
+- Transports (PR #48): infantry ride in half-tracks, team weapons and emplacements don't. That matches the target classes; it reads the unit's role directly.
 - Battlegroup abilities that only hit some classes: wait for the owner's battlegroup design.
 - A class-based received-accuracy or blast modifier: not added, because CoH3 keeps those per unit.
 

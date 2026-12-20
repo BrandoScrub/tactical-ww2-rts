@@ -4,7 +4,7 @@
    loads in the middle of a fight. The main menu draws that battlefield behind it with a slow camera drift. */
 const MAIN = (() => {
   const ART = (window.ART_BASE || '../art/');
-  let G = null, BG = null, lib = {}, layout = null, assets = null, inMenu = true, last = 0, acc = 0, hudT = 0, mmT = 0, fogT = -1, fogSlot = 0, speed = 1, side = 'us';
+  let G = null, BG = null, lib = {}, layout = null, assets = null, inMenu = true, last = 0, acc = 0, hudT = 0, mmT = 0, tacT = 0, fogT = -1, fogSlot = 0, speed = 1, side = 'us';
   let screen = 'boot', back = 'main', ready = false, mode = 'skirmish', mapDef = null;   // mapDef: the map to play (null: MAPS.default)
   const $ = s => document.querySelector(s);
   const CINE = { selected: new Set(), hover: null, noFog: true, cinematic: true };
@@ -145,6 +145,7 @@ const MAIN = (() => {
     HUD.drawSelectBox();
     hudT -= dt; if (hudT <= 0) { HUD.update(); hudT = .1; }
     mmT -= dt; if (mmT <= 0) { HUD.drawMinimap(); mmT = .2; }
+    if (HUD.ui.tac) { tacT -= dt; if (tacT <= 0) { HUD.drawTac(); tacT = .1; } }
     if (G.over && !G.overShown) { G.overShown = true; showEnd(); }
   }
   /* Smooth drawing between simulation steps: remember where things were before each step, draw them partway

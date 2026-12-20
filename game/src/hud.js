@@ -57,6 +57,8 @@ const HUD = (() => {
     cache: g => { g.fillStyle = '#6f7a4a'; g.fillRect(-14, -4, 9, 16); g.fillRect(-4, -4, 9, 16); g.fillStyle = '#9a7a4e'; g.fillRect(6, 2, 10, 10); g.fillRect(4, -9, 10, 10); g.strokeStyle = '#2a2016'; g.lineWidth = 1; g.strokeRect(6, 2, 10, 10); g.strokeRect(4, -9, 10, 10); },
     bunker: g => { g.fillStyle = '#a9a9a2'; g.beginPath(); g.moveTo(-15, 12); g.lineTo(-12, -6); g.lineTo(12, -6); g.lineTo(15, 12); g.closePath(); g.fill(); g.fillStyle = '#7d8a5a'; g.fillRect(-12, -10, 24, 5); g.fillStyle = '#222'; g.fillRect(-8, 0, 16, 3); },
     howitzer: g => { g.lineWidth = 4; g.beginPath(); g.moveTo(-6, 4); g.lineTo(14, -10); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-6, 4); g.lineTo(-15, 13); g.moveTo(-6, 4); g.lineTo(-3, 14); g.stroke(); g.beginPath(); g.arc(-4, 6, 6, 0, 7); g.stroke(); },
+    board: g => { g.fillStyle = '#c9b88c'; g.fillRect(-15, -2, 24, 10); g.fillRect(-15, 8, 16, 4); g.beginPath(); g.arc(5, 10, 4, 0, 7); g.fill(); g.fillStyle = '#5ad6ff'; g.beginPath(); g.moveTo(2, -16); g.lineTo(14, -16); g.lineTo(14, -12); g.lineTo(8, -5); g.lineTo(2, -12); g.closePath(); g.fill(); },
+    unloadv: g => { g.fillStyle = '#c9b88c'; g.fillRect(-15, -2, 24, 10); g.fillRect(-15, 8, 16, 4); g.beginPath(); g.arc(5, 10, 4, 0, 7); g.fill(); g.fillStyle = '#5ad6ff'; g.beginPath(); g.moveTo(8, -16); g.lineTo(14, -9); g.lineTo(14, -5); g.lineTo(2, -5); g.lineTo(2, -9); g.closePath(); g.fill(); },
     medical: g => { g.fillStyle = '#fff'; g.fillRect(-13, -13, 26, 26); g.fillStyle = '#d02a2a'; g.fillRect(-4, -11, 8, 22); g.fillRect(-11, -4, 22, 8); },
     mgbunker: g => { g.fillStyle = '#a9a9a2'; g.fillRect(-14, -2, 28, 14); g.lineWidth = 3; g.beginPath(); g.moveTo(-2, 2); g.lineTo(16, -8); g.stroke(); },
     sticky: g => { g.fillStyle = '#c9b88c'; g.beginPath(); g.arc(-2, 4, 10, 0, 7); g.fill(); g.fillStyle = '#5a4a30'; g.fillRect(-6, -2, 8, 12); g.strokeStyle = '#e8dcc0'; g.beginPath(); g.moveTo(5, -4); g.lineTo(14, -14); g.stroke(); },
@@ -65,6 +67,8 @@ const HUD = (() => {
     mine_ap: g => { g.fillStyle = '#9a9a90'; g.beginPath(); g.ellipse(0, 6, 12, 6, 0, 0, 7); g.fill(); g.fillRect(-12, -2, 24, 8); g.beginPath(); g.ellipse(0, -2, 12, 6, 0, 0, 7); g.fillStyle = '#c4c4b8'; g.fill(); g.strokeStyle = '#e8dcc0'; g.beginPath(); for (const x of [-5, 0, 5]) { g.moveTo(x, -2); g.lineTo(x, -13); } g.stroke(); },
     mine_at: g => { g.fillStyle = '#6f6e45'; g.beginPath(); g.ellipse(0, 5, 16, 8, 0, 0, 7); g.fill(); g.fillRect(-16, -1, 32, 6); g.fillStyle = '#9a9866'; g.beginPath(); g.ellipse(0, -1, 16, 8, 0, 0, 7); g.fill(); g.fillStyle = '#3c3b26'; g.beginPath(); g.ellipse(0, -2, 5, 2.5, 0, 0, 7); g.fill(); },
     sweeper: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-12, -14); g.lineTo(6, 8); g.stroke(); g.beginPath(); g.ellipse(9, 11, 9, 4, .3, 0, 7); g.stroke(); g.fillStyle = '#ff5a4a'; g.beginPath(); g.arc(-12, -14, 3, 0, 7); g.fill(); },
+    holdFire: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-15, 2); g.lineTo(8, 2); g.lineTo(8, -4); g.lineTo(-15, -4); g.moveTo(-6, 2); g.lineTo(-9, 11); g.stroke(); g.strokeStyle = '#ff5a4a'; g.lineWidth = 3.5; g.beginPath(); g.arc(0, 0, 16, 0, 7); g.moveTo(-11, 11); g.lineTo(11, -11); g.stroke(); },
+    tacmap: g => { g.lineWidth = 2; g.beginPath(); g.moveTo(0, -16); g.lineTo(16, 0); g.lineTo(0, 16); g.lineTo(-16, 0); g.closePath(); g.stroke(); g.fillStyle = '#5ab4ff'; g.beginPath(); g.arc(-5, 2, 3, 0, 7); g.fill(); g.fillStyle = '#ff5a4a'; g.beginPath(); g.arc(6, -3, 3, 0, 7); g.fill(); },
     lock: g => { g.strokeStyle = '#999'; g.beginPath(); g.arc(0, -4, 7, Math.PI, 0); g.stroke(); g.fillStyle = '#999'; g.fillRect(-10, -4, 20, 15); },
   };
   const ico = name => icon(name, ICONS[name] || ICONS.stop);
@@ -97,11 +101,12 @@ const HUD = (() => {
   function init(game, canvas) {
     G = game; canvasEl = canvas;
     const root = $('#hud'); root.innerHTML = '';
+    el.tac = el.tacc = null; ui.tac = false;   // the tactical map is built the first time it opens
     el.ticker = h('div', 'ticker', `<div class="vp vp0"><b></b><i><s></s></i></div><div class="stars"></div><div class="vp vp1"><i><s></s></i><b></b></div><div class="clock"></div>`);
     el.alerts = h('div', 'alerts');
     el.roster = h('div', 'roster', '<div class="r-units"></div><div class="r-structs"></div>');
     el.mm = h('div', 'mmwrap', `<div class="mmframe"><canvas width="236" height="236"></canvas><div class="north">N</div></div>
-      <div class="mmbtns"><button data-a="menu" title="Menu (F10)">&#9776;</button><button data-a="selv" title="Select all vehicles">${'<img src="' + glyphIcon('tank') + '">'}</button><button data-a="seli" title="Select all infantry">${'<img src="' + glyphIcon('infantry') + '">'}</button><button data-a="height" title="Height view (H)">&#9650;</button><span class="logo">TACTICAL<br>WW2</span><button data-a="pause" title="Tactical pause (Space)">&#10074;&#10074;</button></div>`);
+      <div class="mmbtns"><button data-a="menu" title="Menu (F10)">&#9776;</button><button data-a="selv" title="Select all vehicles">${'<img src="' + glyphIcon('tank') + '">'}</button><button data-a="seli" title="Select all infantry">${'<img src="' + glyphIcon('infantry') + '">'}</button><button data-a="height" title="Height view (H)">&#9650;</button><button data-a="tac" title="Tactical map (M)"><img src="${ico('tacmap')}"></button><span class="logo">TACTICAL<br>WW2</span><button data-a="pause" title="Tactical pause (Space)">&#10074;&#10074;</button></div>`);
     el.bg = h('div', 'bgstrip', `<div class="bgtile" title="Battlegroups: the structure is in place (choose one of three, two branches, pick-one pairs). Content arrives when the battlegroups are designed."><span>BATTLE<br>GROUP</span></div><div class="dial" title="Command points: earned from veterancy experience; spend them on battlegroup abilities once battlegroups exist."><b>0</b><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" /></svg></div>`);
     el.bottom = h('div', 'bottom', `
       <div class="resrow"><div class="res mp"><i></i><b></b><small></small></div><div class="res mu"><i></i><b></b><small></small></div><div class="res fu"><i></i><b></b><small></small></div><div class="res pop"><i></i><b></b><small></small></div></div>
@@ -163,6 +168,15 @@ const HUD = (() => {
   function selectBuildingType(defId) { const b = G.ents.filter(e => e.type === 'building' && e.owner === 0 && e.defId === defId && !e.dead); if (!b.length) return; ui.selected = new Set([b[0].id]); ui.page = 'main'; }
 
   /* ---------------- command card ---------------- */
+  /* Hold fire (CoH3): a switch for every unit, in the toggle column beside the card (T, the key the HQ's reinforce
+     toggle uses; the card's own slots are full on some squads). On, the unit fires only at what it is told to attack, so
+     it stays hidden (camouflage lasts) and doesn't give itself away; an attack-move switches it off. */
+  const holdUnits = () => G.spectate ? [] : selEnts().filter(s => s.owner === 0 && s.type !== 'building');
+  function holdToggle() {
+    const units = holdUnits(); if (!units.length) return '';
+    const on = units.every(s => s.holdFire);
+    return `<button class="toggle hold ${on ? 'on' : ''}" data-act="hold" title="Hold fire${on ? ': on. Click to fire at will again' : ': the unit stops firing on its own; it still fires at a target you order it to attack. Keeps camouflaged units hidden. An attack-move switches it off'} (T)"><img src="${ico('holdFire')}"><span class="k">T</span></button>`;
+  }
   function cardFor() {
     const sel = G.spectate ? [] : selEnts().filter(e => e.owner === 0), out = new Array(12).fill(null);
     if (!sel.length) return out;
@@ -174,9 +188,18 @@ const HUD = (() => {
         const def = SIM.unitDef(u), why = SIM.prodBlock(G, e, u);
         out[keys[i]] = { img: unitIcon(u), label: def.name, tip: `<b>${def.name}</b><div class="role">${def.role}</div>${clsLine(def)}${rangeLine(u)}${def.standIn ? '<div class="note">Stand-in: ' + def.standIn + '</div>' : ''}<div>${costStr(def.cost)} &middot; ${def.pop} pop &middot; ${def.time}s</div>`, cost: def.cost, disabled: !!why, why, act: () => issue(G, [e.id], { type: 'produce', unit: u }) };
       });
-      out[7] = { img: ico('rally'), label: 'Set rally point', tip: '<b>Set rally point</b><div>New units walk here after they are produced.</div>', act: () => { ui.mode = { type: 'rally', id: e.id }; } };
+      if (e.def.produce.length) out[7] = { img: ico('rally'), label: 'Set rally point', tip: '<b>Set rally point</b><div>New units walk here after they are produced.</div>', act: () => { ui.mode = { type: 'rally', id: e.id }; } };
       // the HQ card holds one place-building button per tier (reference board 08, item 6): both armies order their base
       // buildings here and they raise themselves (CoH3); engineers and pioneers don't build them
+      // support buildings (the US Medical Station) and the HQ's own upgrades (the Wehrmacht's Medical Station)
+      if (e.def.retreat) (P.F.support || []).forEach((bid, i) => {
+        const def = D.BUILDINGS[bid], why = SIM.buildReqMissing(G, 0, bid) || (!SIM.canAfford(P, def.cost) ? 'Not enough resources' : null);
+        out[4 + i] = { img: buildingIcon(bid), label: def.name, tip: `<b>${def.name}</b><div>${def.about || ''}</div><div>${costStr(def.cost)} &middot; ${def.time}s build</div><div class="note">Ordered from the HQ; it builds itself. Place it inside your territory.</div>`, cost: def.cost, disabled: !!why, why, act: () => startPlace(bid, e.id) };
+      });
+      (e.def.upgrades || []).forEach((id, i) => {
+        const U2 = D.HEAL.hqUpgrades[id], done = e.upgrades && e.upgrades.has(id), why = SIM.buildingUpgradeBlock(G, e, id);
+        out[5 + i] = { img: ico('medical'), label: U2.name, tip: `<b>${U2.name}</b><div>${U2.about}</div><div>${costStr(U2.cost)} &middot; ${U2.time}s</div>${e.upgrading && e.upgrading.id === id ? `<div>Researching: ${Math.round(e.upgrading.t / e.upgrading.total * 100)}%</div>` : ''}`, cost: U2.cost, disabled: !!why, why: done ? 'Done' : why, done, act: () => issue(G, [e.id], { type: 'upgrade', id }) };
+      });
       if (e.def.retreat) P.F.buildings.forEach((bid, i) => {
         const def = D.BUILDINGS[bid], why = SIM.buildReqMissing(G, 0, bid) || (!SIM.canAfford(P, def.cost) ? 'Not enough resources' : null);
         if (why === 'Already built') return;
@@ -224,6 +247,14 @@ const HUD = (() => {
     out[1] = { img: ico('stop'), label: 'Stop', tip: '<b>Stop</b>', act: () => issue(G, sel.map(s => s.id), { type: 'stop' }) };
     if (e.type === 'vehicle') out[2] = { img: ico('reverse'), label: 'Reverse', tip: '<b>Reverse</b><div>Back away keeping the front armour on the enemy.</div>', act: () => { ui.mode = { type: 'reverse' }; } };
     out[3] = { img: ico('retreat'), label: 'Retreat', tip: '<b>Retreat</b><div>Fall back to the headquarters. Retreating squads take less fire and recover from suppression.</div>', act: () => issue(G, sel.map(s => s.id), { type: 'retreat' }) };
+    if (e.type === 'vehicle' && e.def.transport) {
+      const tr = sel.filter(s => s.type === 'vehicle' && s.cargo && s.cargo.length), n = (e.cargo || []).length;
+      out[6] = { img: ico('unloadv'), label: 'Unload', tip: `<b>Unload</b><div>Everyone out behind the vehicle (${D.TRANSPORT.unload}s). Holds ${e.def.transport} squads; right-click it with infantry to board. Shift queues it after the move.</div><div>${n ? n + ' aboard: ' + e.cargo.map(c => c.def.name).join(', ') : 'Empty'}</div>`, disabled: !tr.length, why: 'Nobody aboard', act: () => issue(G, tr.map(s => s.id), { type: 'unload' }, ui.queue || false) };
+    }
+    if (e.type === 'vehicle') (e.def.conversions || []).forEach((id, i) => {
+      const C = D.HEAL.conversions[id], why = SIM.conversionBlock(G, e, id), done = e.conversion === id;
+      out[8 + i] = { img: ico('medical'), label: C.name, tip: `<b>${C.name}</b><div>${C.about}</div><div>${costStr(C.cost[P.side] || C.cost)} &middot; ${C.time}s</div>${e.converting ? `<div>Converting: ${Math.round(e.converting.t / e.converting.total * 100)}%</div>` : ''}`, cost: C.cost[P.side] || C.cost, disabled: !!why, why, done, act: () => issue(G, [e.id], { type: 'upgrade', id }) };
+    });
     if (e.type === 'squad' && e.garrison != null) out[2] = { img: ico('unload'), label: 'Exit building', tip: '<b>Exit building</b><div>Leave the house. Any move order also brings the squad out.</div>', act: () => issue(G, sel.filter(s => s.garrison != null).map(s => s.id), { type: 'unload' }) };
     if (e.type === 'squad') {
       let a = 4;
@@ -259,6 +290,11 @@ const HUD = (() => {
   function slotColAct(a) {
     const P = G.players[0];
     if (a === 'reinforce') { P.autoReinforce = !P.autoReinforce; flash('Automatic reinforcement ' + (P.autoReinforce ? 'on' : 'off')); }
+    if (a === 'hold') {
+      const units = holdUnits(); if (!units.length) return;
+      const on = !units.every(s => s.holdFire);
+      issue(G, units.map(s => s.id), { type: 'holdFire', on }); flash(on ? 'Hold fire: firing only when ordered' : 'Hold fire off: firing at will'); lastPanelKey = ''; updatePanel();
+    }
   }
   function flash(text) { el.banner.textContent = text; el.banner.classList.add('on'); clearTimeout(flash.t); flash.t = setTimeout(() => el.banner.classList.remove('on'), 1600); }
   function showTip(i, b) { const s = cardFor()[i]; if (!s) return; tip = i; el.tip.innerHTML = s.tip + (s.why && s.disabled ? `<div class="why">${s.why}</div>` : '') + `<span class="hk">${KEYS[i]}</span>`; el.tip.classList.add('on'); }
@@ -327,7 +363,7 @@ const HUD = (() => {
       put(body, `<div class="own">${sel.length} selected</div><div class="multi">${sel.slice(0, 18).map(e => `<div class="mt o${e.owner}" title="${e.def.name}"><img src="${glyphIcon(e.def.glyph || 'house')}"><b>${e.type === 'squad' ? e.models.filter(m => m.alive).length : ''}</b><i style="width:${Math.round(U.clamp(hf(e), 0, 1) * 100)}%;background:${RENDER.HEALTH_COL(hf(e))}"></i></div>`).join('')}</div>`);
       // the portrait shows the first unit of the selection (an empty frame looked broken)
       if (key !== lastPanelKey) { const f = sel[0]; if (f.type === 'building') drawBuildingPortrait(pc, f); else RENDER.portrait(G, f, pc); lastPanelKey = key; }
-      put(sc, ''); return;
+      put(sc, holdToggle()); return;
     }
     const e = sel[0], P = G.players[e.owner] || { F: { name: 'Abandoned' } }, own = e.owner === 0;
     const key = e.id + ':' + (e.crew ? e.crew.state : '') + ':' + (e.type === 'building' ? e.built >= 1 : '');
@@ -335,8 +371,9 @@ const HUD = (() => {
     const name = `<div class="own" style="color:${RENDER.TEAM[e.owner] || '#bbb'}">${own ? 'You' : e.owner < 0 ? 'Nobody' : 'Enemy'} &middot; ${P.F.name}</div><h3>${e.def.name}</h3>`;
     if (e.type === 'building') {
       const hp = Math.max(0, e.hp / e.maxHp);
-      put(body, name + (e.def.reinforce ? '<div class="hl">Can reinforce infantry.</div>' : '') +
-        `<div class="desc">${e.built < 1 ? 'Under construction: ' + Math.round(e.built * 100) + '%' : 'Produces: ' + e.def.produce.map(u => SIM.unitDef(u).name).join(', ') + '.'}</div>` +
+      const heals = e.def.heal || (e.upgrades && e.upgrades.has('medical'));
+      put(body, name + (e.def.reinforce ? `<div class="hl">Can reinforce infantry.${heals ? ' Heals infantry within ' + (e.def.heal || D.HEAL.hqUpgrades.medical).reach + ' m out of combat.' : ''}</div>` : '') +
+        `<div class="desc">${e.built < 1 ? 'Under construction: ' + Math.round(e.built * 100) + '%' : e.def.produce.length ? 'Produces: ' + e.def.produce.map(u => SIM.unitDef(u).name).join(', ') + '.' : (e.def.about || '')}${e.upgrading ? ' Researching ' + D.HEAL.hqUpgrades[e.upgrading.id].name + ': ' + Math.round(e.upgrading.t / e.upgrading.total * 100) + '%.' : ''}</div>` +
         (own && e.queue.length ? `<div class="queue">${e.queue.map((q, i) => `<div class="qi" data-q="${i}" title="Click to cancel"><img src="${unitIcon(q.unit)}"><i style="width:${i ? 0 : Math.round(q.t / q.total * 100)}%"></i></div>`).join('')}</div>` : '') +
         `<div class="hp"><i style="width:${hp * 100}%;background:${RENDER.HEALTH_COL(hp)}"></i><span>${Math.ceil(e.hp)} / ${e.maxHp}</span></div>`);
       put(sc, own && e.def.retreat ? `<button class="toggle ${P.autoReinforce ? 'on' : ''}" data-act="reinforce" title="Automatic reinforcement: squads that have lost men refill near base buildings and pay manpower for each man. Toggle off to keep the manpower."><img src="${ico('reinforce')}"><span class="k">T</span></button>` : '');
@@ -352,12 +389,13 @@ const HUD = (() => {
     const weapons = e.type === 'squad' ? [...new Set(e.models.filter(m => m.alive && m.weapon).map(m => D.W[m.weapon].name).concat(e.def.crewWeapon ? [D.W[e.def.weapons[0]].name] : []))] : e.def.weapons.map(w => D.W[w].name);
     put(body, name + `<div class="role">${e.def.role}</div>${clsLine(e.def)}${rangeLine(e.defId)}${e.def.standIn ? '<div class="note">Stand-in: ' + e.def.standIn + '</div>' : ''}` +
       `<div class="vet"><span class="vs">${[0, 1, 2].map(i => `<b class="${i < e.vet ? 'on' : ''}">&#9733;</b>`).join('')}</span><span class="xpbar"><i style="width:${Math.round(U.clamp(xpf, 0, 1) * 100)}%"></i></span><span class="xpt">XP: ${Math.floor(e.xp)}/${e.vet >= 3 ? th[2] : next}</span></div>` +
-      `<div class="line">${strength}${(() => { const h = MAP.hAt(G.map, e.x, e.y); return h >= 1.5 ? `<span class="elev" title="Elevation: sees further; from 2.5 m above a target it fires over the target's cover">&#9650; ${h.toFixed(0)} m</span>` : ''; })()}${cov ? `<span class="cov" style="color:${D.COVER[cov].colour}">&#9960; ${cov === 'none' ? 'no' : cov} cover</span>` : ''}${state ? `<span class="state"${RENDER.squadState(e) ? ` style="color:${RENDER.STATE[RENDER.squadState(e)].col}"><img class="sb" src="${RENDER.badgeURL(RENDER.squadState(e))}">` : '>'}${state}</span>` : ''}</div>` +
+      `<div class="line">${strength}${(() => { const h = MAP.hAt(G.map, e.x, e.y); return h >= 1.5 ? `<span class="elev" title="Elevation: sees further; from 2.5 m above a target it fires over the target's cover">&#9650; ${h.toFixed(0)} m</span>` : ''; })()}${cov ? `<span class="cov" style="color:${D.COVER[cov].colour}">&#9960; ${cov === 'none' ? 'no' : cov} cover</span>` : ''}${state ? `<span class="state"${RENDER.squadState(e) ? ` style="color:${RENDER.STATE[RENDER.squadState(e)].col}"><img class="sb" src="${RENDER.badgeURL(RENDER.squadState(e))}">` : '>'}${state}</span>` : ''}${own && e.holdFire ? '<span class="hold" title="Hold fire: fires only at targets you order it to attack">&#10006; Hold fire</span>' : ''}</div>` +
       (e.type === 'squad' && !e.retreating && e.supp > .03 ? `<div class="supp" title="Suppression: past the first mark the squad is suppressed (slower, less accurate), past the second it is pinned (only a retreat order works). It wears off out of fire, faster in cover."><span>Suppression</span><b><i style="width:${Math.round(Math.min(1, e.supp / D.SUPP.cap) * 100)}%;background:${e.suppState === 2 ? RENDER.STATE.pinned.fill : e.suppState === 1 ? RENDER.STATE.suppressed.fill : '#c9a865'}"></i><u style="left:${D.SUPP.suppressed / D.SUPP.cap * 100}%"></u><u style="left:${D.SUPP.pinned / D.SUPP.cap * 100}%"></u></b></div>` : '') +
       `<div class="weap">${weapons.join(' &middot; ')}</div>` +
       (e.type === 'vehicle' ? `<div class="armor">Armour ${e.def.armor.join(' / ')} (front / side / rear)</div>` : '') +
+      (e.type === 'vehicle' && e.def.transport ? `<div class="hl">Carries ${e.def.transport} squads${(e.cargo || []).length ? ': ' + e.cargo.map(c => c.def.name + ' (' + c.models.filter(m => m.alive).length + ')').join(', ') : ' (empty)'}.${e.conversion === 'medical' ? ' Medical: heals infantry near it when stopped.' : e.converting ? ' Converting: ' + Math.round(e.converting.t / e.converting.total * 100) + '%' : ''}</div>` : '') +
       `<div class="hp"><i style="width:${Math.round(hpf * 100)}%;background:${RENDER.HEALTH_COL(hpf)}"></i></div>`);
-    put(sc, (e.upgrades && e.upgrades.size ? [...e.upgrades].map(u => `<div class="eq" title="${(e.def.upgrades.find(x => x.id === u) || {}).name}"><img src="${ico(u === 'flame' ? 'flame' : 'lmg')}"></div>`).join('') : ''));
+    put(sc, (own ? holdToggle() : '') + (e.upgrades && e.upgrades.size ? [...e.upgrades].map(u => `<div class="eq" title="${(e.def.upgrades.find(x => x.id === u) || {}).name}"><img src="${ico(u === 'flame' ? 'flame' : 'lmg')}"></div>`).join('') : ''));
   }
   function drawBuildingPortrait(cv, b) {
     const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
@@ -379,81 +417,255 @@ const HUD = (() => {
     if (tip != null) { const s = slots[tip]; if (!s) hideTip(); }
   }
 
-  /* ---------------- minimap (rotated 45 degrees to match the camera) ---------------- */
-  /* a diamond: the map turned 45 degrees like the camera, not squashed */
-  function mmQ() { return el.mmc.width / (2 * G.map.w) * .98; }
-  function mmToScreen(x, y) { const q = mmQ(), mx = x - G.map.w / 2, my = y - G.map.h / 2; return [el.mmc.width / 2 + (mx - my) * q, el.mmc.height / 2 + (mx + my) * q]; }
-  function mmToWorld(px, py) { const q = mmQ(), a = (px - el.mmc.width / 2) / q, b = (py - el.mmc.height / 2) / q; return [(a + b) / 2 + G.map.w / 2, (b - a) / 2 + G.map.h / 2]; }
-  function drawMinimap() {
-    const c = el.mmc, g = c.getContext('2d'), m = G.map;
-    g.clearRect(0, 0, c.width, c.height);
-    if (!el.mmBase) {
-      // terrain base, once
-      const b = document.createElement('canvas'); b.width = c.width; b.height = c.height; const bg = b.getContext('2d');
-      bg.fillStyle = '#4a4a38';
-      const pts = [[0, 0], [m.w, 0], [m.w, m.h], [0, m.h]].map(([x, y]) => mmToScreen(x, y));
-      bg.beginPath(); pts.forEach(([x, y], i) => i ? bg.lineTo(x, y) : bg.moveTo(x, y)); bg.closePath(); bg.fill();
-      // height: lighter on the rises, a contour every 1.5 m
-      if (m.hgt) for (let y = 0; y < m.h; y += 2) for (let x = 0; x < m.w; x += 2) {
-        const h = MAP.hAt(m, x + 1, y + 1); if (h < .8) continue;
-        const [a, bb] = mmToScreen(x + 1, y + 1), edge = Math.floor(MAP.hAt(m, x + 3, y + 1) / 1.5) !== Math.floor(h / 1.5) || Math.floor(MAP.hAt(m, x + 1, y + 3) / 1.5) !== Math.floor(h / 1.5);
-        bg.fillStyle = edge ? 'rgba(30,26,16,.35)' : `rgba(230,215,160,${Math.min(.35, h * .055)})`; bg.fillRect(a - 1.3, bb - 1.3, 2.6, 2.6);
+  /* ---------------- minimap and tactical map (both the map turned 45 degrees to match the camera) ---------------- */
+  /* a diamond: the map turned 45 degrees like the camera, not squashed. `cv` is the canvas being drawn or read: the
+     minimap, or the tactical map's big canvas */
+  let cv = null;
+  function mmQ() { return cv.width / (2 * G.map.w) * .98; }
+  function mmToScreen(x, y) { const q = mmQ(), mx = x - G.map.w / 2, my = y - G.map.h / 2; return [cv.width / 2 + (mx - my) * q, cv.height / 2 + (mx + my) * q]; }
+  function mmToWorld(px, py) { const q = mmQ(), a = (px - cv.width / 2) / q, b = (py - cv.height / 2) / q; return [(a + b) / 2 + G.map.w / 2, (b - a) / 2 + G.map.h / 2]; }
+  /* draw a grid canvas (one pixel a cell of `cell` m) onto the turned map: the turn is affine, so one drawImage does it */
+  function drawGrid(g, img, cell) {
+    const q = mmQ(), m = G.map; g.save();
+    g.setTransform(q * cell, q * cell, -q * cell, q * cell, cv.width / 2 + (-m.w / 2 + m.h / 2) * q, cv.height / 2 + (-m.w / 2 - m.h / 2) * q);
+    g.imageSmoothingEnabled = true; g.drawImage(img, 0, 0); g.restore();
+  }
+  function drawMinimap() { cv = el.mmc; paintMap(el.mmc, false); }
+  /* the terrain under both maps, drawn once per canvas size: k scales marks drawn for the 236 px minimap */
+  function mapBase(c, k) {
+    if (c._base && c._base.width === c.width && c._base.height === c.height) return c._base;
+    const m = G.map, b = document.createElement('canvas'); b.width = c.width; b.height = c.height; const bg = b.getContext('2d');
+    bg.fillStyle = '#4a4a38';
+    const pts = [[0, 0], [m.w, 0], [m.w, m.h], [0, m.h]].map(([x, y]) => mmToScreen(x, y));
+    bg.beginPath(); pts.forEach(([x, y], i) => i ? bg.lineTo(x, y) : bg.moveTo(x, y)); bg.closePath(); bg.fill();
+    // height: lighter on the rises, a contour every 1.5 m
+    if (m.hgt) for (let y = 0; y < m.h; y += 2) for (let x = 0; x < m.w; x += 2) {
+      const h = MAP.hAt(m, x + 1, y + 1); if (h < .8) continue;
+      const [a, bb] = mmToScreen(x + 1, y + 1), edge = Math.floor(MAP.hAt(m, x + 3, y + 1) / 1.5) !== Math.floor(h / 1.5) || Math.floor(MAP.hAt(m, x + 1, y + 3) / 1.5) !== Math.floor(h / 1.5);
+      bg.fillStyle = edge ? 'rgba(30,26,16,.35)' : `rgba(230,215,160,${Math.min(.35, h * .055)})`; bg.fillRect(a - 1.3 * k, bb - 1.3 * k, 2.6 * k, 2.6 * k);
+    }
+    for (const rd of m.roads) { bg.strokeStyle = rd.kind === 'track' ? '#8f7a5a' : '#a89878'; bg.lineWidth = (rd.kind === 'track' ? 1.3 : 2) * k; bg.beginPath(); rd.pts.forEach(([x, y], i) => { const [a, bb] = mmToScreen(x, y); i ? bg.lineTo(a, bb) : bg.moveTo(a, bb); }); bg.stroke(); }
+    bg.fillStyle = '#2f3a22'; for (const t of m.trees) { const [a, bb] = mmToScreen(t.x, t.y); bg.fillRect(a - k, bb - k, 2.5 * k, 2.5 * k); }
+    bg.fillStyle = '#c9b89a';
+    for (const hh of m.houses) {
+      if (hh.pit) continue;
+      // the big map draws each house's real footprint; the minimap a dot
+      if (k > 1.5 && hh.w) { const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => mmToScreen(hh.x + sx * hh.w / 2, hh.y + sy * hh.d / 2)); bg.beginPath(); P.forEach(([x, y], i) => i ? bg.lineTo(x, y) : bg.moveTo(x, y)); bg.closePath(); bg.fill(); }
+      else { const [a, bb] = mmToScreen(hh.x, hh.y); bg.fillRect(a - 2.5 * k, bb - 2.5 * k, 5 * k, 5 * k); }
+    }
+    return c._base = b;
+  }
+  /* territory tint and fog as one small grid image each, laid over the turned map */
+  function overlayGrids(g, P) {
+    const m = G.map, step = 4, tw = Math.ceil(m.w / step), th = Math.ceil(m.h / step);
+    const T = overlayGrids.t || (overlayGrids.t = document.createElement('canvas')); if (T.width !== tw) { T.width = tw; T.height = th; }
+    const tg = T.getContext('2d'), ti = tg.createImageData(tw, th);
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+      const S = MAP.sectorAt(m, x * step + 2, y * step + 2); if (S.owner < 0) continue;
+      const o = (y * tw + x) * 4, col = S.owner === 0 ? [74, 163, 255] : [255, 90, 74];
+      ti.data[o] = col[0]; ti.data[o + 1] = col[1]; ti.data[o + 2] = col[2]; ti.data[o + 3] = S.supplied ? 82 : 36;
+    }
+    tg.putImageData(ti, 0, 0); drawGrid(g, T, step);
+    if (ui.noFog) return;
+    const gw = m.w / FOG.C, gh = m.h / FOG.C;
+    const F = overlayGrids.f || (overlayGrids.f = document.createElement('canvas')); if (F.width !== gw) { F.width = gw; F.height = gh; }
+    const fg = F.getContext('2d'), fi = fg.createImageData(gw, gh);
+    for (let i = 0; i < P.vis.length; i++) if (P.vis[i] !== 2) { fi.data[i * 4] = 10; fi.data[i * 4 + 1] = 12; fi.data[i * 4 + 2] = 16; fi.data[i * 4 + 3] = P.vis[i] ? 100 : 150; }
+    fg.putImageData(fi, 0, 0); drawGrid(g, F, FOG.C);
+  }
+  function paintMap(c, big) {
+    const g = c.getContext('2d'), m = G.map, k = c.width / 236, z = big ? c._z || 1 : 1;   // z: icon px to canvas px (smaller on a small map)
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    g.drawImage(mapBase(c, big ? k : 1), 0, 0);
+    const P = G.players[ui.fogSide || 0];
+    if (big) overlayGrids(g, P);
+    else {
+      // territory tint, sector by sector, on the 2 m grid sampled coarse
+      const step = 4;
+      for (let y = 0; y < m.h; y += step) for (let x = 0; x < m.w; x += step) {
+        const S = MAP.sectorAt(m, x + 2, y + 2); if (S.owner < 0) continue;
+        const [a, b] = mmToScreen(x + 2, y + 2);
+        g.fillStyle = S.owner === 0 ? (S.supplied ? 'rgba(74,163,255,.32)' : 'rgba(74,163,255,.14)') : (S.supplied ? 'rgba(255,90,74,.32)' : 'rgba(255,90,74,.14)');
+        g.fillRect(a - 2.6, b - 2.6, 5.2, 5.2);
       }
-      for (const rd of m.roads) { bg.strokeStyle = rd.kind === 'track' ? '#8f7a5a' : '#a89878'; bg.lineWidth = rd.kind === 'track' ? 1.3 : 2; bg.beginPath(); rd.pts.forEach(([x, y], i) => { const [a, bb] = mmToScreen(x, y); i ? bg.lineTo(a, bb) : bg.moveTo(a, bb); }); bg.stroke(); }
-      bg.fillStyle = '#2f3a22'; for (const t of m.trees) { const [a, bb] = mmToScreen(t.x, t.y); bg.fillRect(a - 1, bb - 1, 2.5, 2.5); }
-      bg.fillStyle = '#c9b89a'; for (const hh of m.houses) { const [a, bb] = mmToScreen(hh.x, hh.y); bg.fillRect(a - 2.5, bb - 2.5, 5, 5); }
-      el.mmBase = b;
+      // fog
+      const gw = m.w / FOG.C;
+      g.fillStyle = 'rgba(10,12,16,.45)';
+      if (!ui.noFog) for (let i = 0; i < P.vis.length; i++) if (P.vis[i] !== 2) { const x = (i % gw) * FOG.C + 2, y = ((i / gw) | 0) * FOG.C + 2; const [a, b] = mmToScreen(x, y); g.fillRect(a - 2.1, b - 2.1, 4.2, 4.2); }
     }
-    g.drawImage(el.mmBase, 0, 0);
-    // territory tint, sector by sector, on the 2 m grid sampled coarse
-    const step = 4;
-    for (let y = 0; y < m.h; y += step) for (let x = 0; x < m.w; x += step) {
-      const S = MAP.sectorAt(m, x + 2, y + 2); if (S.owner < 0) continue;
-      const [a, b] = mmToScreen(x + 2, y + 2);
-      g.fillStyle = S.owner === 0 ? (S.supplied ? 'rgba(74,163,255,.32)' : 'rgba(74,163,255,.14)') : (S.supplied ? 'rgba(255,90,74,.32)' : 'rgba(255,90,74,.14)');
-      g.fillRect(a - 2.6, b - 2.6, 5.2, 5.2);
-    }
-    // fog
-    const P = G.players[ui.fogSide || 0], gw = m.w / FOG.C;
-    g.fillStyle = 'rgba(10,12,16,.45)';
-    if (!ui.noFog) for (let i = 0; i < P.vis.length; i++) if (P.vis[i] !== 2) { const x = (i % gw) * FOG.C + 2, y = ((i / gw) | 0) * FOG.C + 2; const [a, b] = mmToScreen(x, y); g.fillRect(a - 2.1, b - 2.1, 4.2, 4.2); }
     // points (always shown, even in fog)
-    for (const p of m.points) { const [a, b] = mmToScreen(p.x, p.y); RENDER.pointIcon(g, p, a, b, .55, null); }
-    // units
+    for (const p of m.points) { const [a, b] = mmToScreen(p.x, p.y); RENDER.pointIcon(g, p, a, b, big ? 1.1 * z : .55, null); }
+    // units: dots on the minimap; on the tactical map each unit's own icon in its side's colour
     for (const e of G.ents) {
       if (e.dead || !FOG.shown(G, e)) continue;
-      const [a, b] = mmToScreen(e.x, e.y);
-      g.fillStyle = e.owner === 0 ? (ui.selected.has(e.id) ? '#fff' : '#5ab4ff') : '#ff5a4a';
+      const [a, b] = mmToScreen(e.x, e.y), sel = ui.selected.has(e.id);
+      const col = e.owner === 0 ? '#5ab4ff' : e.owner < 0 ? '#bbb' : '#ff5a4a';
+      if (big) { tacIcon(g, e, a, b, col, sel, z); continue; }
+      g.fillStyle = e.owner === 0 ? (sel ? '#fff' : '#5ab4ff') : '#ff5a4a';
       if (e.type === 'building') g.fillRect(a - 3.5, b - 3.5, 7, 7); else if (e.type === 'vehicle') g.fillRect(a - 2.5, b - 2.5, 5, 5); else { g.beginPath(); g.arc(a, b, 2.2, 0, 7); g.fill(); }
     }
     // alerts
-    for (const al of P.alerts) if (G.t - al.t < 4 && (al.kind === 'attack' || al.kind === 'lost')) { const [a, b] = mmToScreen(al.x, al.y); g.strokeStyle = '#fff'; g.lineWidth = 2; const s = 6 + (G.t * 6 % 4); g.strokeRect(a - s, b - s, s * 2, s * 2); }
+    for (const al of P.alerts) if (G.t - al.t < 4 && (al.kind === 'attack' || al.kind === 'lost')) { const [a, b] = mmToScreen(al.x, al.y); g.strokeStyle = '#fff'; g.lineWidth = 2; const s = (big ? 16 * z : 6) + (G.t * 6 % 4) * z; g.strokeRect(a - s, b - s, s * 2, s * 2); }
     // where selected units are going, queued stops included (reference board: order path on the minimap)
-    g.setLineDash([2, 2]); g.lineWidth = 1;
+    g.setLineDash(big ? [5 * z, 4 * z] : [2, 2]); g.lineWidth = big ? 1.6 * z : 1;
     for (const e of selEnts()) {
       if (e.owner !== 0 || e.type === 'building') continue;
       const stops = []; if (e.path && e.path.length) stops.push(e.path[e.path.length - 1]); for (const q of e.queue || []) if (q.x != null) stops.push(q);
       if (!stops.length) continue;
       g.strokeStyle = 'rgba(200,240,255,.85)'; g.beginPath(); let [a, b] = mmToScreen(e.x, e.y); g.moveTo(a, b);
       for (const q of stops) { [a, b] = mmToScreen(q.x, q.y); g.lineTo(a, b); } g.stroke();
-      g.fillStyle = '#e8f8ff'; for (const q of stops) { [a, b] = mmToScreen(q.x, q.y); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
+      const r = big ? 3 * z : 1.5; g.fillStyle = '#e8f8ff'; for (const q of stops) { [a, b] = mmToScreen(q.x, q.y); g.fillRect(a - r, b - r, r * 2, r * 2); }
     }
     g.setLineDash([]);
     // camera footprint: the whole screen, as the ground the camera shows (the HUD floats over the view, it doesn't crop it)
     const corners = [[0, 0], [RENDER.W, 0], [RENDER.W, RENDER.H], [0, RENDER.H]].map(([x, y]) => RENDER.toWorld(x, y)).map(([x, y]) => mmToScreen(x, y));
-    g.save(); g.beginPath(); g.arc(c.width / 2, c.height / 2, c.width / 2, 0, 7); g.clip();
-    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; g.beginPath(); corners.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1.4; g.stroke();
+    g.save();
+    if (!big) { g.beginPath(); g.arc(c.width / 2, c.height / 2, c.width / 2, 0, 7); g.clip(); }
+    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3 * z; g.beginPath(); corners.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1.4 * z; g.stroke();
     g.restore();
   }
+
+  /* ---------------- tactical map (CoH3: M) ----------------
+     The whole battlefield on one screen while the battle runs on: territory and supply, points, fog, every unit you can
+     see as its icon, where selected units are headed, and the camera. Orders work on it as on the field: left-click or
+     drag selects your units, right-click moves (an enemy: attack; a point's icon: capture), Shift queues, attack-move
+     and reverse from the card aim on it, a double-click on the ground takes the camera there and closes the map.
+     Touch: tap your unit to select it, tap ground, an enemy or a point to order; double-tap ground to look there. */
+  const TAC_R = 11;   // icon radius on the tactical map, px
+  function tacIcon(g, e, a, b, col, sel, z) {
+    const r = (e.type === 'building' ? TAC_R + 2 : TAC_R) * z;
+    g.beginPath(); if (e.type === 'building') g.rect(a - r, b - r, r * 2, r * 2); else g.arc(a, b, r, 0, 7);
+    g.fillStyle = 'rgba(14,15,13,.85)'; g.fill(); g.lineWidth = (sel ? 3 : 2) * z; g.strokeStyle = sel ? '#fff' : col; g.stroke();
+    g.save(); g.translate(a, b); g.scale(.85 * z, .85 * z); g.fillStyle = g.strokeStyle = col; g.lineWidth = 2;
+    try { (RENDER.GLYPHS[e.def.glyph] || RENDER.GLYPHS.infantry)(g); } catch (err) { }
+    g.restore();
+    if (e.type === 'squad' && (e.retreating || e.suppState)) { g.fillStyle = e.retreating ? '#e8b23a' : e.suppState === 2 ? '#e2402f' : '#f08a24'; g.beginPath(); g.arc(a + r * .8, b - r * .8, 4 * z, 0, 7); g.fill(); }
+    if (e.owner === 0 && e.holdFire) { g.strokeStyle = '#ff5a4a'; g.lineWidth = 2 * z; g.beginPath(); g.moveTo(a - r * .7, b + r * .7); g.lineTo(a + r * .7, b - r * .7); g.stroke(); }
+  }
+  function tacSize() {
+    if (!el.tacc) return;
+    const W = window.innerWidth, H = window.innerHeight, phone = document.body.classList.contains('mobile'), side = Math.max(200, phone ? Math.min(W - 180, H - 12) : Math.min(W - 16, H - 56));
+    const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.round(side * dpr);
+    el.tacc.style.width = el.tacc.style.height = side + 'px';
+    el.tacc._dpr = dpr; el.tacc._z = dpr * U.clamp(side / 760, .62, 1); if (el.tacc.width !== px) el.tacc.width = el.tacc.height = px;
+  }
+  function drawTac() {
+    if (!ui.tac || !el.tacc) return;
+    const keep = cv; cv = el.tacc;
+    const g = el.tacc.getContext('2d');
+    paintMap(el.tacc, true);
+    // the box being dragged
+    const d = tac.drag; if (d && d.moved) { g.strokeStyle = '#78dcff'; g.lineWidth = 1.5; g.fillStyle = 'rgba(120,220,255,.08)'; g.fillRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0); g.strokeRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0); }
+    cv = keep;
+  }
+  const tac = { drag: null, lastTap: 0 };
+  function toggleTac(on) {
+    ui.tac = on == null ? !ui.tac : !!on;
+    if (ui.tac && !el.tac) buildTac();
+    if (!el.tac) return;
+    el.tac.classList.toggle('on', ui.tac);
+    const b = el.mm.querySelector('[data-a=tac]'); if (b) b.classList.toggle('on', ui.tac);
+    if (ui.tac) { tacSize(); drawTac(); } else tac.drag = null;
+  }
+  function tacPos(e) { const r = el.tacc.getBoundingClientRect(), s = el.tacc.width / r.width; return [(e.clientX - r.left) * s, (e.clientY - r.top) * s]; }
+  /* the unit icon under a tactical-map position (canvas px): own units first */
+  function tacEntAt(px, py, mineOnly) {
+    const keep = cv; cv = el.tacc;
+    const z = el.tacc._dpr || 1; let best = null, bd = ((TAC_R + (ui.touch ? 10 : 3)) * z) ** 2;
+    for (const e of G.ents) {
+      if (e.dead || !FOG.shown(G, e) || (mineOnly && e.owner !== 0)) continue;
+      const [a, b] = mmToScreen(e.x, e.y), q = (a - px) ** 2 + (b - py) ** 2 - (e.owner === 0 ? 20 * z * z : 0);
+      if (q < bd) { bd = q; best = e; }
+    }
+    cv = keep; return best;
+  }
+  function tacPointAt(px, py) {
+    const keep = cv; cv = el.tacc; let best = null, bd = ((ui.touch ? 26 : 18) * (el.tacc._dpr || 1)) ** 2;
+    for (const p of G.map.points) { const [a, b] = mmToScreen(p.x, p.y), q = (a - px) ** 2 + (b - py) ** 2; if (q < bd) { bd = q; best = p; } }
+    cv = keep; return best;
+  }
+  /* where a world spot shows on the tactical map, in page px (for tests) */
+  function tacToClient(x, y) { const keep = cv; cv = el.tacc; const [a, b] = mmToScreen(x, y); cv = keep; const r = el.tacc.getBoundingClientRect(), s = r.width / el.tacc.width; return [r.left + a * s, r.top + b * s]; }
+  function tacWorld(px, py) { const keep = cv; cv = el.tacc; const w = mmToWorld(px, py); cv = keep; return w; }
+  /* an order from the tactical map: the same choices as a right-click on the field, for what a map can show */
+  function tacOrder(px, py, Q) {
+    const units = selEnts().filter(s => s.owner === 0 && s.type !== 'building').map(s => s.id);
+    const [wx, wy] = tacWorld(px, py);
+    const m = ui.mode;
+    if (m && (m.type === 'attackMove' || m.type === 'reverse')) { const ids = m.ids || units; if (ids.length) { issue(G, ids, { type: m.type, x: wx, y: wy }, Q); marker(wx, wy, m.type === 'attackMove' ? '#ff6a5a' : '#ffd36a'); pinnedNote(ids); } if (!Q) ui.mode = null; return true; }
+    const bsel = selEnts().filter(s => s.owner === 0 && s.type === 'building');
+    if (!units.length) { if (bsel.length) { issue(G, bsel.map(s => s.id), { type: 'rally', x: wx, y: wy }); flash('Rally point set'); return true; } return false; }
+    const foe = tacEntAt(px, py, false);
+    if (foe && foe.owner === 1) { issue(G, units, { type: 'attack', target: foe.id }, Q); marker(foe.x, foe.y, '#ff6a5a'); return true; }
+    const p = tacPointAt(px, py);
+    if (p) { issue(G, units, { type: 'move', x: p.x, y: p.y, point: p.id }, Q); marker(p.x, p.y, '#ffe27a'); pinnedNote(units); flash(p.owner === 0 ? 'Holding the point' : 'Capturing the point'); return true; }
+    issue(G, units, { type: 'move', x: wx, y: wy }, Q); marker(wx, wy, Q ? '#b8f0ff' : '#7fe0ff'); pinnedNote(units); return true;
+  }
+  function tacLook(px, py) { const [wx, wy] = tacWorld(px, py); RENDER.cam.x = U.clamp(wx, 0, G.map.w); RENDER.cam.y = U.clamp(wy, 0, G.map.h); RENDER.clampCam(G); toggleTac(false); }
+  function tacSelect(px, py, add) {
+    const t = tacEntAt(px, py, true);
+    if (t) { if (add) { if (ui.selected.has(t.id)) ui.selected.delete(t.id); else ui.selected.add(t.id); } else ui.selected = new Set([t.id]); ui.page = 'main'; return true; }
+    return false;
+  }
+  function buildTac() {
+    el.tac = h('div', 'tacmap', `<div class="tachead"><b>Tactical map</b><span class="tachelp desk">Left-click / drag: select &middot; Right-click: move, attack, capture &middot; Shift: queue &middot; Double-click: look there &middot; M: close</span><span class="tachelp touch">Tap your unit, then tap where to go &middot; double-tap to look there</span><button class="tacx" title="Close (M)">&#10005;</button></div><canvas></canvas>`);
+    el.tacc = el.tac.querySelector('canvas');
+    $('#hud').appendChild(el.tac);
+    el.tac.querySelector('.tacx').addEventListener('click', () => toggleTac(false));
+    const c = el.tacc;
+    c.addEventListener('contextmenu', e => e.preventDefault());
+    c.style.touchAction = 'none';
+    c.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const [px, py] = tacPos(e);
+      if (e.pointerType === 'touch') { ui.touch = true; tac.touch = { px, py, t: performance.now() }; return; }
+      if (e.button === 0) tac.drag = { x0: px, y0: py, x1: px, y1: py, moved: false, shift: e.shiftKey };
+      if (e.button === 2) tacOrder(px, py, e.shiftKey);
+    });
+    c.addEventListener('pointermove', e => {
+      if (!tac.drag || e.pointerType === 'touch') return;
+      const [px, py] = tacPos(e); tac.drag.x1 = px; tac.drag.y1 = py;
+      if (Math.hypot(px - tac.drag.x0, py - tac.drag.y0) > 6) tac.drag.moved = true;
+    });
+    c.addEventListener('pointerup', e => {
+      const [px, py] = tacPos(e), now = performance.now();
+      if (e.pointerType === 'touch') {
+        const t0 = tac.touch; tac.touch = null; if (!t0 || Math.hypot(px - t0.px, py - t0.py) > 14 * (el.tacc._dpr || 1)) return;
+        const dbl = now - tac.lastTap < 320 && Math.hypot(px - tac.lastX, py - tac.lastY) < 30; tac.lastTap = now; tac.lastX = px; tac.lastY = py;
+        if (dbl && !tacEntAt(px, py, false)) { tacLook(px, py); return; }
+        if (ui.mode && (ui.mode.type === 'attackMove' || ui.mode.type === 'reverse')) { tacOrder(px, py, !!ui.queue); return; }
+        // your own unit: select it (Add on the toolbar adds); anything else with units selected: an order
+        if (tacSelect(px, py, !!ui.multi)) return;
+        tacOrder(px, py, !!ui.queue);
+        return;
+      }
+      const d = tac.drag; tac.drag = null; if (!d || e.button !== 0) return;
+      if (d.moved) {
+        const keep = cv; cv = el.tacc;
+        const x0 = Math.min(d.x0, px), x1 = Math.max(d.x0, px), y0 = Math.min(d.y0, py), y1 = Math.max(d.y0, py);
+        const got = G.ents.filter(en => !en.dead && en.owner === 0 && en.type !== 'building' && (() => { const [a, b] = mmToScreen(en.x, en.y); return a >= x0 && a <= x1 && b >= y0 && b <= y1; })());
+        cv = keep;
+        if (!d.shift) ui.selected.clear(); got.forEach(g => ui.selected.add(g.id)); ui.page = 'main'; return;
+      }
+      if (ui.mode && (ui.mode.type === 'attackMove' || ui.mode.type === 'reverse')) { tacOrder(px, py, e.shiftKey); return; }
+      const dbl = now - tac.lastTap < 320 && Math.hypot(px - tac.lastX, py - tac.lastY) < 12; tac.lastTap = now; tac.lastX = px; tac.lastY = py;
+      if (tacSelect(px, py, e.shiftKey)) return;
+      if (dbl) { tacLook(px, py); return; }
+      if (!e.shiftKey) ui.selected.clear();
+    });
+    c.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+    if (!tac.resizeBound) { tac.resizeBound = true; window.addEventListener('resize', () => { if (ui.tac) { tacSize(); drawTac(); } }); }
+  }
   /* event position on the minimap in canvas pixels, whatever size the HUD is drawn at */
-  function mmEventWorld(e) { const r = el.mmc.getBoundingClientRect(); return mmToWorld((e.clientX - r.left) * el.mmc.width / r.width, (e.clientY - r.top) * el.mmc.height / r.height); }
+  function mmEventWorld(e) { cv = el.mmc; const r = el.mmc.getBoundingClientRect(); return mmToWorld((e.clientX - r.left) * el.mmc.width / r.width, (e.clientY - r.top) * el.mmc.height / r.height); }
   function toggleHeight() { ui.heightView = !ui.heightView; flash(ui.heightView ? 'Height view: green low, red high, a line every metre (H to hide)' : 'Height view off'); const b = el.mm.querySelector('[data-a=height]'); if (b) b.classList.toggle('on', ui.heightView); }
   function mmButton(a) {
     if (a === 'selv') ui.selected = new Set(G.ents.filter(e => e.owner === 0 && e.type === 'vehicle' && !e.dead).map(e => e.id));
     else if (a === 'seli') ui.selected = new Set(G.ents.filter(e => e.owner === 0 && e.type === 'squad' && !e.dead).map(e => e.id));
     else if (a === 'pause') togglePause();
     else if (a === 'height') toggleHeight();
+    else if (a === 'tac') { toggleTac(); return; }
     else if (a === 'menu') MAIN.menu(true);
     ui.page = 'main';
   }
@@ -547,6 +759,8 @@ const HUD = (() => {
     if (MAIN.inMenu()) { if (e.key === 'Escape') MAIN.menu(false); return; }
     const k = e.key;
     keys.add(k);
+    if ((k === 'm' || k === 'M' || k === 'Tab') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) toggleTac(); return; }
+    if (k === 'Escape' && ui.tac && !ui.mode) { toggleTac(false); return; }
     if (k === 'Escape') { if (ui.mode) ui.mode = null; else if (ui.page !== 'main') ui.page = 'main'; else ui.selected.clear(); ui.ghost = null; return; }
     if (k === ' ') { togglePause(); e.preventDefault(); return; }
     if (k === 'F10') { MAIN.menu(true); e.preventDefault(); return; }
@@ -570,7 +784,7 @@ const HUD = (() => {
       return;
     }
     if ((k === 'a' || k === 'A') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ui.selected = new Set(G.ents.filter(x => x.owner === 0 && !x.dead && x.type !== 'building').map(x => x.id)); ui.page = 'main'; return; }
-    if (k === 't' || k === 'T') { const p = primary(); if (p && p.type === 'building' && p.def.retreat) { slotColAct('reinforce'); return; } }
+    if ((k === 't' || k === 'T') && !e.ctrlKey && !e.metaKey) { const p = primary(); if (p && p.type === 'building' && p.def.retreat) { slotColAct('reinforce'); return; } if (holdUnits().length) { if (!e.repeat) slotColAct('hold'); return; } }
     const idx = KEYS.indexOf(k.toUpperCase());
     // a held key used to repeat the order (five tanks queued from one press of a production key)
     if (idx >= 0 && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) pressSlot(idx); return; }
@@ -640,6 +854,14 @@ const HUD = (() => {
       issue(G, units, { type: 'attack', target: t.id }, Q); marker(wx, wy, '#ff6a5a'); return;
     }
     if (t && t.owner === 1) { issue(G, units, { type: 'attack', target: t.id }, Q); marker(wx, wy, '#ff6a5a'); return; }
+    // our own half-track: the nearest infantry squads climb in, as many as it has room for (builders repair it instead
+    // when only builders are selected and it is damaged)
+    if (t && t.owner === 0 && t.type === 'vehicle' && t.def.transport && !(t.hp < t.maxHp && sel.every(s => s.def && s.def.builder))) {
+      const inf = sel.filter(s => SIM.canBoard(s, t)).sort((a, b) => U.dist2(a.x, a.y, t.x, t.y) - U.dist2(b.x, b.y, t.x, t.y)).slice(0, t.def.transport - (t.cargo || []).length);
+      if (inf.length) { issue(G, inf.map(s => s.id), { type: 'board', target: t.id }, Q); marker(t.x, t.y, '#7fe0ff'); if (!ui.touch) flash(inf.length > 1 ? 'Boarding' : inf[0].def.name + ' boarding'); return; }
+      const why = sel.find(s => s.type === 'squad') ? SIM.boardBlock(sel.find(s => s.type === 'squad'), t) : null;
+      if (why) { flash(why); return; }
+    }
     if (t && t.owner === 0 && t.type !== 'squad' && t.hp < t.maxHp && !(t.type === 'building' && t.built < 1)) {
       const builders = sel.filter(s => s.def && s.def.builder).map(s => s.id);
       if (builders.length) { issue(G, builders, { type: 'repair', target: t.id }, Q); return; }
@@ -708,6 +930,7 @@ const HUD = (() => {
     const t = entAt(x, y), mine = selEnts().filter(s => s.owner === 0);
     // a point's icon with units selected: take it
     if (mine.length && mine[0].type !== 'building' && pointIconAt(x, y)) { rightUp(fake(x, y, ui.queue)); return; }
+    if (t && t.owner === 0 && t.type === 'vehicle' && t.def.transport && mine.some(s => SIM.canBoard(s, t)) && !ui.multi) { rightUp(fake(x, y, ui.queue)); return; }
     if (t && t.owner === 0 && !(mine.length && mine.some(s => s.def && s.def.builder) && t.type !== 'squad' && t.hp < t.maxHp && !(t.built < 1) && !ui.multi)) { mouse.drag = null; leftUp(fake(x, y, ui.multi)); return; }
     if (mine.length && mine[0].type !== 'building' || mine.length && mine[0].type === 'building' && !t) { rightUp(fake(x, y, ui.queue)); return; }
     mouse.drag = null; leftUp(fake(x, y));
@@ -801,7 +1024,7 @@ const HUD = (() => {
     let dx = 0, dy = 0;
     if (keys.has('ArrowLeft')) dx -= 1; if (keys.has('ArrowRight')) dx += 1; if (keys.has('ArrowUp')) dy -= 1; if (keys.has('ArrowDown')) dy += 1;
     const edge = 6;
-    if (!ui.touch && mouse.moved && mouse.inWindow && !MAIN.inMenu() && document.hasFocus()) { if (mouse.x < edge) dx -= 1; if (mouse.x > RENDER.W - edge) dx += 1; if (mouse.y < edge) dy -= 1; if (mouse.y > RENDER.H - edge) dy += 1; }
+    if (!ui.touch && !ui.tac && mouse.moved && mouse.inWindow && !MAIN.inMenu() && document.hasFocus()) { if (mouse.x < edge) dx -= 1; if (mouse.x > RENDER.W - edge) dx += 1; if (mouse.y < edge) dy -= 1; if (mouse.y > RENDER.H - edge) dy += 1; }
     if (dx || dy) { c.x += (dx + dy) * sp * .5; c.y += (dy - dx) * sp * .5; }
     RENDER.clampCam(G);
     const t = mouse.inCanvas ? entAt(mouse.x, mouse.y) : null; ui.hover = t ? t.id : null;
@@ -850,5 +1073,5 @@ const HUD = (() => {
     Object.assign(box.style, { display: 'block', left: Math.min(d.x, mouse.x) + 'px', top: Math.min(d.y, mouse.y) + 'px', width: Math.abs(mouse.x - d.x) + 'px', height: Math.abs(mouse.y - d.y) + 'px' });
   }
 
-  return { init, update, tick, drawMinimap, drawSelectBox, ui, flash, keys };
+  return { init, update, tick, drawMinimap, drawTac, toggleTac, tacToClient, drawSelectBox, ui, flash, keys };
 })();
