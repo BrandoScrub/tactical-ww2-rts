@@ -102,6 +102,9 @@ or the published game will not have it.
   `tools/build_scenery.py` into `art/scenery/`; a new house footprint in `game/src/map.js` needs a variant there and in
   `HOUSE_ART`. Base buildings (`models/bases.py`): `tools/build_bases.py` into `art/bases/` (stages build33, build66, normal,
   damaged; flag recoloured per player); design review: `tools/review_bases.py`.
+- **Effects and ground marks are painted in code** (`game/src/fxart.js`: craters, soot, smoke, fire, wrecks, standing wheat,
+  smoothed territory borders) as sprites of 256 px or less, and placed by `render.js`. No per-frame gradients: they split
+  the WebGL batches.
 - **Maps are data.** `game/src/maps.js` holds each map as a definition (bases, points, roads and tracks, field polygons,
   houses, walls, hedges, trees, hills, craters), the same format the in-game map editor (`game/src/editor.js`, main menu >
   Map editor) loads, saves and exports as JSON. `MAP.create` builds the playable map from one; `MAP.check` reports what

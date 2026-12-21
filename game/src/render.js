@@ -440,19 +440,11 @@ const RENDER = (() => {
     buildGround(G); propSprites();
     R.fogC = canvas(G.map.w / FOG.C, G.map.h / FOG.C);
     R.cam.x = G.map.bases[0].x + 16; R.cam.y = G.map.bases[0].y - 16;
-    buildSectorEdges(G);
+    buildSectorEdges(G); buildWheat(G); buildWires(G); fxs();
   }
   function resize(w, h, dpr) { R.W = w; R.H = h; R.dpr = dpr; }
 
-  function buildSectorEdges(G) {
-    const m = G.map, gw = m.secW, gh = m.secH, s = m.SEC, out = [];
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-      const a = m.sectorGrid[y * gw + x];
-      if (x + 1 < gw) { const b = m.sectorGrid[y * gw + x + 1]; if (a !== b) out.push({ a, b, x0: (x + 1) * s, y0: y * s, x1: (x + 1) * s, y1: (y + 1) * s, nx: 1, ny: 0 }); }
-      if (y + 1 < gh) { const b = m.sectorGrid[(y + 1) * gw + x]; if (a !== b) out.push({ a, b, x0: x * s, y0: (y + 1) * s, x1: (x + 1) * s, y1: (y + 1) * s, nx: 0, ny: 1 }); }
-    }
-    R.secEdges = out;
-  }
+  function buildSectorEdges(G) { R.borders = FXART.borders(G.map); }
 
   function updateFogCanvas(G, slot) {
     const P = G.players[slot], c = R.fogC, g = c.getContext('2d'), gw = c.width, gh = c.height;
@@ -462,23 +454,23 @@ const RENDER = (() => {
     g.putImageData(R.fogImg, 0, 0);
   }
 
-  /* Crater sprites: discs of crater_earth with a soft edge, a few variants cut from different parts of the tile,
-     drawn on a plain 2D canvas once (the frame context may be WebGL, which has no patterns). One sprite spans a
-     4 m crater, so the tile keeps about the ground's scale (TILE_M metres a tile). */
-  function craterSprites() {
-    if (R.craterSpr !== undefined) return R.craterSpr;
-    const im = R.tiles.crater_earth; if (!im) return null;
-    const P = 128, D = 4, tile = Math.round(TILE_M._ / D * P), out = [];
-    for (let v = 0; v < 4; v++) {
-      const s = canvas(P, P), g = s.getContext('2d'), t = canvas(tile, tile);
-      t.getContext('2d').drawImage(im, 0, 0, tile, tile);
-      g.save(); g.translate(-(v * 53 % tile), -(v * 97 % tile)); g.fillStyle = g.createPattern(t, 'repeat'); g.fillRect(0, 0, P + tile, P + tile); g.restore();
-      const rg = g.createRadialGradient(P / 2, P / 2, P * .22, P / 2, P / 2, P / 2);
-      rg.addColorStop(0, 'rgba(0,0,0,.95)'); rg.addColorStop(.6, 'rgba(0,0,0,.8)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.globalCompositeOperation = 'destination-in'; g.fillStyle = rg; g.fillRect(0, 0, P, P);
-      out.push(s);
-    }
-    return (R.craterSpr = out);
+  const fxs = () => FXART.sprites(R.tiles.crater_earth);
+  /* one round-ish sprite centred on screen (x, y), rad px from middle to edge, turned by rot, at strength a */
+  function puff(c, im, x, y, rad, rot, a) {
+    if (a <= .01) return;
+    c.globalAlpha = Math.min(1, a);
+    if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(im, -rad, -rad, 2 * rad, 2 * rad); c.restore(); } else c.drawImage(im, x - rad, y - rad, 2 * rad, 2 * rad);
+    c.globalAlpha = 1;
+  }
+  /* draw ground-plane sprites (world metres) through the same iso transform as the ground */
+  function onGround(c, k, f) {
+    const [ox, oy] = toScreen(0, 0); c.setTransform(PXM * k, PXM * .5 * k, -PXM * k, PXM * .5 * k, ox, oy); f(); c.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  const pick = (L, x, y) => L[Math.abs(Math.round(x * 71 + y * 137)) % L.length];
+  /* craters, oldest first, so a fresh one throws its earth over the ones it lands on */
+  function drawCraters(G, c, k, vis) {
+    const S = fxs().crater;
+    onGround(c, k, () => { for (const cr of G.map.craters) { if (!vis(cr.x, cr.y, 60 + cr.r * 62 * k)) continue; const e = cr.r * FXART.CRATER_E; c.drawImage(pick(S, cr.x, cr.y), cr.x - e, cr.y - e, 2 * e, 2 * e); } });
   }
   /* Camera shake from blasts near the middle of the view: a quick decaying jolt, stronger for bigger blasts and fading
      out with distance from the camera (none past ~60 m). */
@@ -506,22 +498,8 @@ const RENDER = (() => {
     drawFlat(c, k, R.ground, R.groundS || 8);
     if (ui.heightView) { if (R.heightKey !== G.map.seed + ':' + G.map.w) buildHeightView(G); drawFlat(c, k, R.heightC, 4); }
     const vis = (x, y, pad) => { const [sx, sy] = toScreen(x, y); return sx > -pad && sx < R.W + pad && sy > -pad && sy < R.H + pad * 1.5; };
-    // craters: a soft dark stain, then churned earth (crater_earth) inside it
-    c.fillStyle = 'rgba(58,46,30,.55)';
-    for (const cr of G.map.craters) { if (!vis(cr.x, cr.y, 80)) continue; const [sx, sy] = toScreen(cr.x, cr.y); c.beginPath(); c.ellipse(sx, sy, cr.r * 31 * k, cr.r * 15.5 * k, 0, 0, U.TAU); c.fill(); }
-    const cs = craterSprites();
-    if (cs) {                                  // laid flat on the ground through the same iso transform as the tiles
-      const [ox, oy] = toScreen(0, 0);
-      c.setTransform(PXM * k, PXM * .5 * k, -PXM * k, PXM * .5 * k, ox, oy);
-      for (const cr of G.map.craters) {
-        if (!vis(cr.x, cr.y, 80)) continue; const rr = cr.r * .9;
-        c.drawImage(cs[(Math.round(cr.x * 7 + cr.y * 13) % cs.length + cs.length) % cs.length], cr.x - rr, cr.y - rr, 2 * rr, 2 * rr);
-      }
-      c.setTransform(1, 0, 0, 1, 0, 0);
-    }
-    c.strokeStyle = 'rgba(30,24,16,.4)'; c.lineWidth = 1.5 * k;
-    for (const cr of G.map.craters) { if (!vis(cr.x, cr.y, 80)) continue; const [sx, sy] = toScreen(cr.x, cr.y); c.beginPath(); c.ellipse(sx, sy - 1, cr.r * 27 * k, cr.r * 13 * k, 0, 0, U.TAU); c.stroke(); }
     drawScorch(G, c, k, vis);
+    drawCraters(G, c, k, vis);
     drawDebris(G, c, k, vis);
     drawSectorLines(G, c, k);
     drawPoints(G, c, k);
@@ -531,6 +509,7 @@ const RENDER = (() => {
     R.under = [];                                         // squads and vehicles shown this frame (trees over them fade)
     for (const e of G.ents) if (!e.dead && (e.type === 'squad' || e.type === 'vehicle') && FOG.shown(G, e)) R.under.push(e);
     for (const t of G.map.trees) if (vis(t.x, t.y, 160)) list.push({ d: t.x + t.y, f: () => drawTree(c, t, k) });
+    if (R.wheat && isGL()) wheatRows(G, c, k, vis, list);
     for (const o of G.map.objects || []) if (vis(o.x, o.y, 160)) list.push({ d: o.x + o.y, f: () => drawObject(c, o, k) });
     const shadows = [];
     for (const h of G.map.houses) {
@@ -562,6 +541,7 @@ const RENDER = (() => {
     if (R.opt.shadows) for (const s of shadows) s();
     list.sort((a, b) => a.d - b.d);
     for (const o of list) o.f();
+    drawWires(c, k);
     drawProjectiles(G, c, k);
     drawFx(G, c, k);
     drawSmoke(G, c, k);
@@ -582,29 +562,24 @@ const RENDER = (() => {
   }
 
   /* ---------------- ground markers ---------------- */
+  /* Territory: a line along the border just inside each held side, with a soft band of its colour behind it; the base
+     sectors' edge is dashed black on top */
   function drawSectorLines(G, c, k) {
-    const m = G.map, col = s => { const S = m.sectors[s]; return S.owner === 0 ? 'rgba(74,163,255,.75)' : S.owner === 1 ? 'rgba(255,90,74,.75)' : null; };
-    c.lineWidth = 2 * k;
-    for (const e of R.secEdges) {
-      const A = m.sectors[e.a], B = m.sectors[e.b];
-      if (A.owner === B.owner) { if (A.owner === -1) continue; if (A.base < 0 && B.base < 0) continue; }
-      for (const [s, sgn] of [[e.a, -1], [e.b, 1]]) {
-        const cc = col(s); if (!cc) continue;
-        const ox = e.nx * .45 * sgn, oy = e.ny * .45 * sgn;
-        const [x0, y0] = toScreen(e.x0 + ox, e.y0 + oy), [x1, y1] = toScreen(e.x1 + ox, e.y1 + oy);
-        if (x1 < -20 || x0 > R.W + 20 || y0 < -20 || y0 > R.H + 20) continue;
-        c.strokeStyle = cc; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-      }
+    const m = G.map, RGB = ['74,163,255', '255,90,74'];
+    const path = P => { c.beginPath(); P.forEach(([x, y], i) => { const [sx, sy] = toScreen(x, y); i ? c.lineTo(sx, sy) : c.moveTo(sx, sy); }); };
+    const seen = R.borders.filter(({ box: [x0, y0, x1, y1] }) => toScreen(x1, y0)[0] > -40 && toScreen(x0, y1)[0] < R.W + 40 && toScreen(x1, y1)[1] > -40 && toScreen(x0, y0)[1] < R.H + 40);
+    c.lineJoin = 'round';
+    for (const e of seen) {
+      const own = [m.sectors[e.a].owner, m.sectors[e.b].owner]; if (own[0] === own[1]) continue;
+      own.forEach((o, i) => {
+        if (o < 0) return;
+        c.strokeStyle = `rgba(${RGB[o]},.15)`; c.lineWidth = 26 * k; path(e.band[i]); c.stroke();
+        c.strokeStyle = `rgba(${RGB[o]},.85)`; c.lineWidth = Math.max(1.2, 2.4 * k); path(e.line[i]); c.stroke();
+      });
     }
-    // base boundary: black and white dashes
-    c.setLineDash([6 * k, 6 * k]); c.lineWidth = 2.5 * k;
-    for (const e of R.secEdges) {
-      const A = m.sectors[e.a], B = m.sectors[e.b]; if (A.base < 0 && B.base < 0) continue;
-      const [x0, y0] = toScreen(e.x0, e.y0), [x1, y1] = toScreen(e.x1, e.y1);
-      if (x1 < -20 || x0 > R.W + 20 || y0 < -20 || y0 > R.H + 20) continue;
-      c.strokeStyle = 'rgba(15,15,15,.8)'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-    }
-    c.setLineDash([]);
+    c.setLineDash([9 * k, 7 * k]); c.lineWidth = Math.max(1.2, 2.2 * k); c.strokeStyle = 'rgba(15,15,15,.75)';
+    for (const e of seen) { if (m.sectors[e.a].base < 0 && m.sectors[e.b].base < 0) continue; path(e.pts); c.stroke(); }
+    c.setLineDash([]); c.lineJoin = 'miter';
   }
   function drawPoints(G, c, k) {
     for (const p of G.map.points) {
@@ -645,6 +620,60 @@ const RENDER = (() => {
     const sp = treeSprite(t.kind, t.seed), s = .55 * k * t.s;
     c.fillStyle = 'rgba(20,24,10,.28)'; c.beginPath(); c.ellipse(sx + 10 * s, sy + 3 * s, (t.kind === 'olive' ? 50 : 16) * s, (t.kind === 'olive' ? 22 : 8) * s, 0, 0, U.TAU); c.fill();
     c.drawImage(sp.c, sx - sp.ax * s, sy - sp.ay * s, sp.c.width * s, sp.c.height * s);
+  }
+  /* Standing wheat: clumps on a jittered grid over each wheat field, drawn in depth order so men wade through it.
+     None on roads, capture points, by houses or by cover; craters, wrecks, vehicles and men
+     flatten it for the rest of the match. Looks only:
+     the crop gives no cover and doesn't slow anyone. Left out on the plain 2D fallback, where it costs too much. */
+  const WHEAT_STEP = 1.45;
+  function buildWheat(G) {
+    const m = G.map, r = U.rng(77), B = R.wheat = new Map(); R.wheatCr = R.wheatWr = 0;
+    for (const f of m.fields) {
+      if (f.kind !== 'wheat') continue;
+      const xs = f.pts.map(p => p[0]), ys = f.pts.map(p => p[1]);
+      for (let y = Math.min(...ys); y < Math.max(...ys); y += WHEAT_STEP) for (let x = Math.min(...xs); x < Math.max(...xs); x += WHEAT_STEP) {
+        const t = { x: x + r() * .8, y: y + r() * .8, i: r() * 5 | 0, s: .85 + r() * .3 }, X = clampCell(m.w, t.x), Y = clampCell(m.h, t.y);
+        if (!MAP.inPoly(f.pts, t.x, t.y) || MAP.polyEdgeDist(f.pts, t.x, t.y) < .7 || m.road[Y * m.w + X]) continue;
+        if (m.points.some(p => Math.hypot(p.x - t.x, p.y - t.y) < p.radius + .6) || m.houses.some(h => Math.abs(h.x - t.x) < h.w / 2 + 1.5 && Math.abs(h.y - t.y) < h.d / 2 + 1.5)) continue;
+        if (m.covers.some(v => U.segDist2(t.x, t.y, v.ax, v.ay, v.bx, v.by) < 2.6)) continue;   // walls and sandbags stay in plain sight
+        const key = (t.y >> 2) * 4096 + (t.x >> 2); if (!B.has(key)) B.set(key, []); B.get(key).push(t);
+      }
+    }
+    if (!B.size) R.wheat = null;
+  }
+  const clampCell = (n, v) => U.clamp(v | 0, 0, n - 1);
+  function clearWheat(x, y, r) {
+    for (let j = (y - r) >> 2; j <= (y + r) >> 2; j++) for (let i = (x - r) >> 2; i <= (x + r) >> 2; i++) { const key = j * 4096 + i, L = R.wheat.get(key); if (L && L.some(t => U.dist2(t.x, t.y, x, y) <= r * r)) R.wheat.set(key, L.filter(t => U.dist2(t.x, t.y, x, y) > r * r)); }
+  }
+  function wheatRows(G, c, k, vis, list) {
+    const S = fxs().wheat, cr = G.map.craters;
+    for (; R.wheatCr < cr.length; R.wheatCr++) clearWheat(cr[R.wheatCr].x, cr[R.wheatCr].y, cr[R.wheatCr].r * 1.25);
+    for (const W = G.wrecks || []; R.wheatWr < W.length; R.wheatWr++) clearWheat(W[R.wheatWr].x, W[R.wheatWr].y, 4);
+// only what this side can see tramples it, so tracks never give away a hidden enemy
+    for (const e of R.under) if (e.type === 'vehicle') clearWheat(e.x, e.y, e.def.width * .6 + .3); else if (e.garrison == null) for (const q of e.models) if (q.alive) clearWheat(q.x, q.y, .8);
+    for (const e of G.ents) if (!e.dead && e.type === 'building' && FOG.shown(G, e)) clearWheat(e.x, e.y, Math.max(e.w, e.d) * .6 + 1);
+    for (const [key, L] of R.wheat) {
+      if (!L.length || !vis((key % 4096) * 4 + 2, Math.floor(key / 4096) * 4 + 2, 130 * k + 20)) continue;
+      for (const t of L) list.push({ d: t.x + t.y, f: () => { const [sx, sy] = toScreen(t.x, t.y), w = 72 * t.s * k, h = 40 * t.s * k; c.drawImage(S[t.i], sx - w / 2, sy - h * .85, w, h); } });
+    }
+  }
+  /* telegraph wires: poles placed one after another along a road (up to WIRE_M apart) are joined by sagging lines */
+  const WIRE_M = 34;
+  function buildWires(G) {
+    const P = (G.map.objects || []).filter(o => o.kind === 'pole'); R.wires = [];
+    for (let i = 1; i < P.length; i++) if (Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) <= WIRE_M) R.wires.push([P[i - 1], P[i]]);
+  }
+  function drawWires(c, k) {
+    c.strokeStyle = 'rgba(28,26,22,.6)'; c.lineWidth = Math.max(.7, .9 * k);
+    for (const [a, b] of R.wires || []) {
+      const [ax, ay] = toScreen(a.x, a.y, 6.3), [bx, by] = toScreen(b.x, b.y, 6.3); if (Math.max(ax, bx) < 0 || Math.min(ax, bx) > R.W || Math.max(ay, by) < -10 || Math.min(ay, by) > R.H + 40) continue;
+      // the crossarm lies across the pole's heading; keep each wire on its own side of the road
+      const flip = Math.cos(a.rot - b.rot) < 0 ? -1 : 1;
+      for (const o of [-.65, .65]) {
+        const p = toScreen(a.x - Math.sin(a.rot) * o, a.y + Math.cos(a.rot) * o, 6.35), q = toScreen(b.x - Math.sin(b.rot) * o * flip, b.y + Math.cos(b.rot) * o * flip, 6.35);
+        c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 1; i <= 8; i++) { const t = i / 8; c.lineTo(U.lerp(p[0], q[0], t), U.lerp(p[1], q[1], t) + 4 * t * (1 - t) * 26 * k); } c.stroke();
+      }
+    }
   }
   /* a farmyard or roadside object (map.js OBJECTS; art models/farmyard.py as 'obj_' + kind): a soft shadow the size of
      its footprint, then the sprite turned to its heading; without the art, a plain brown mound */
@@ -938,17 +967,15 @@ const RENDER = (() => {
       spill(c, d.kind, sx, sy, k, r, d.kind === 'hedge' ? 7 : 6, 1.2);
     }
   }
-  /* blast scorch: a dark sooty stain, strong at first, fading to a faint mark over a minute and a half */
+  /* blast scorch: soot thrown out in rays, strong at first, fading to a faint mark over a minute and a half; burnt-out
+     vehicles sit in a bigger, lasting one */
   function drawScorch(G, c, k, vis) {
-    for (const s of G.map.scorch || []) {
-      if (!vis(s.x, s.y, 80)) continue;
-      const a = .5 * Math.max(.3, 1 - (G.t - s.t) / 90), [sx, sy] = toScreen(s.x, s.y), rx = s.r * 32 * k;
-      c.save(); c.translate(sx, sy); c.scale(1, .5);
-      const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
-      g.addColorStop(0, `rgba(22,18,14,${a})`); g.addColorStop(.55, `rgba(34,28,20,${a * .7})`); g.addColorStop(1, 'rgba(34,28,20,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, U.TAU); c.fill();
-      c.restore();
-    }
+    const S = fxs().soot, put = (x, y, r, a) => { c.globalAlpha = a; c.drawImage(pick(S, x, y), x - r, y - r, 2 * r, 2 * r); };
+    onGround(c, k, () => {
+      for (const s of G.map.scorch || []) if (vis(s.x, s.y, 120)) put(s.x, s.y, s.r * 1.5, .72 * Math.max(.3, 1 - (G.t - s.t) / 90));
+      for (const w of G.wrecks || []) if (vis(w.x, w.y, 160)) put(w.x, w.y, 5.2, .85 * Math.min(1, .3 + (G.t - w.t) / 6));
+      c.globalAlpha = 1;
+    });
   }
   function drawCover(c, cv, k) {
     const L = Math.hypot(cv.bx - cv.ax, cv.by - cv.ay);
@@ -1160,29 +1187,36 @@ const RENDER = (() => {
   }
   function drawVehicle(G, c, v, k) { vehDraw(G, v, k, false); }
   function drawVehicleShadow(G, c, v, k) { vehDraw(G, v, k, true); }
+  /* a burnt-out vehicle: its sprite burnt and broken (FXART.wreck, once a wreck), bits blown off it lying round, flames
+     for the first half minute, then a thinning column of black smoke */
   function drawWreck(G, c, w, k) {
-    const key = w.art, lib = R.lib[key]; if (!lib) return;
-    const [sx, sy] = toScreen(w.x, w.y), s = { clip: 'idle', frame: 0, heading: w.heading * 180 / Math.PI, upperHeading: w.turret * 180 / Math.PI };
-    ArtKit.drawUnit(c, R.lib, key, s, sx, sy, k);
-    c.globalCompositeOperation = 'multiply'; ArtKit.drawUnit(c, R.lib, key, s, sx, sy, k); ArtKit.drawUnit(c, R.lib, key, s, sx, sy, k); c.globalCompositeOperation = 'source-over';
-    // smoke
-    const age = G.t - w.t;
-    if (age < 60) for (let i = 0; i < 4; i++) {
-      const tt = ((G.t * .35 + i * .25) % 1), [px, py] = toScreen(w.x + tt * 2, w.y - tt, 1.5 + tt * 7);
-      c.fillStyle = `rgba(50,48,44,${.35 * (1 - tt) * (1 - age / 60)})`; c.beginPath(); c.arc(px, py, (8 + tt * 26) * k, 0, U.TAU); c.fill();
+    const mem = memOf(w), [sx, sy] = toScreen(w.x, w.y), age = G.t - w.t, S = fxs();
+    if (mem.spr === undefined) mem.spr = FXART.wreck(R.lib, w.art, w);
+    spill(c, 'wreck', sx, sy + 8 * k, k, U.rng(((w.x * 31 + w.y * 57) | 0) + 9), 9, 3.2);
+    if (mem.spr) c.drawImage(mem.spr.c, sx - mem.spr.ax * k, sy - mem.spr.ay * k, mem.spr.c.width * k, mem.spr.c.height * k);
+    else if (R.lib[w.art]) {
+      const s = { clip: 'idle', frame: 0, heading: w.heading * 180 / Math.PI, upperHeading: w.turret * 180 / Math.PI };
+      ArtKit.drawUnit(c, R.lib, w.art, s, sx, sy, k); c.globalCompositeOperation = 'multiply'; ArtKit.drawUnit(c, R.lib, w.art, s, sx, sy, k); c.globalCompositeOperation = 'source-over';
+    }
+    if (age < 90) for (let i = 0; i < 9; i++) {
+      const u = G.t * .22 + i / 9, tt = u % 1, id = Math.floor(u) * 9 + i, wob = Math.sin(id * 12.9) * 5, [px, py] = toScreen(w.x + tt * 2.6, w.y - tt * 1.2, 1.2 + tt * 7.5);
+      puff(c, S.smoke[Math.abs(id * 7) % S.smoke.length], px + wob * k, py, (11 + tt * 34) * k, Math.sin(id) * .5, 1.1 * Math.min(1, tt * 8) * (1 - tt) * (1 - age / 90));
+    }
+    if (age < 35) for (let i = 0; i < 5; i++) {
+      const u = G.t * (1.5 + i * .13) + i * .37, tt = u % 1, id = Math.floor(u) * 5 + i, [px, py] = toScreen(w.x, w.y, 1 + tt * 1.3), r = (19 - 9 * tt) * k * (1 - age / 60);
+      puff(c, S.fire[Math.abs(id * 3) % S.fire.length], px + (i - 2) * 7 * k + Math.sin(id * 7.7) * 4 * k, py, r, Math.sin(id * 3) * .8, Math.min(1, tt * 6) * (1 - tt) * 1.3);
     }
   }
-  /* smoke clouds: overlapping soft puffs that drift a little and swell with the cloud */
+  /* smoke clouds: overlapping soft billows that drift a little and swell with the cloud */
   function drawSmoke(G, c, k) {
+    const S = fxs().white;
     for (const sm of G.map.smokes || []) {
       if (sm.r < .3) continue;
       const r = U.rng((sm.t0 * 1000) | 0), age = G.t - sm.t0;
-      for (let i = 0; i < 14; i++) {
-        const a = r() * U.TAU, d = Math.sqrt(r()) * sm.r * .75, z = .6 + r() * 2.4 + age * .03, drift = age * .08;
-        const [sx, sy] = toScreen(sm.x + Math.cos(a) * d + drift, sm.y + Math.sin(a) * d - drift, z);
-        const pr = (sm.r * .45 + r() * sm.r * .25) * 22 * k;
-        c.fillStyle = `rgba(${200 + (i % 3) * 10},${200 + (i % 3) * 10},${195 + (i % 3) * 10},${.16 + .1 * (sm.r / sm.R)})`;
-        c.beginPath(); c.ellipse(sx, sy, pr, pr * .7, 0, 0, U.TAU); c.fill();
+      const P = Array.from({ length: 16 }, (_, i) => { const a = r() * U.TAU, d = Math.sqrt(r()) * sm.r * .75; return { i, x: Math.cos(a) * d, y: Math.sin(a) * d, z: .5 + r() * 2.2, s: r(), w: r() * U.TAU }; }).sort((a, b) => a.x + a.y - b.x - b.y);
+      for (const p of P) {
+        const drift = age * .08, [sx, sy] = toScreen(sm.x + p.x + drift, sm.y + p.y - drift, p.z + age * .03);
+        puff(c, S[p.i % S.length], sx, sy, (sm.r * .62 + p.s * sm.r * .3) * 22 * k, Math.sin(age * .12 + p.w) * .4, .3 + .35 * (sm.r / sm.R));
       }
     }
   }
@@ -1243,7 +1277,7 @@ const RENDER = (() => {
       if (f.kind === 'muzzle') {
         if (!FOG.shownNow(G, f.x, f.y)) continue;
         const [sx, sy] = toScreen(f.x, f.y, f.big ? 1.6 : 1.1); c.globalCompositeOperation = 'lighter';
-        c.fillStyle = `rgba(255,210,120,${.9 * (1 - age / .15)})`; c.beginPath(); c.arc(sx, sy, (f.big ? 11 : 3.5) * k, 0, U.TAU); c.fill(); c.globalCompositeOperation = 'source-over';
+        c.fillStyle = `rgba(255,210,120,${.9 * (1 - age / .15)})`; if (f.big) puff(c, pick(fxs().flash, f.t * 50, f.x), sx, sy, 24 * k, f.t * 9 % 6, 1 - age / .15); else { c.beginPath(); c.arc(sx, sy, 3.5 * k, 0, U.TAU); c.fill(); } c.globalCompositeOperation = 'source-over';
       } else if (f.kind === 'tracer' || f.kind === 'flame') {
         const [ax, ay] = toScreen(f.ax, f.ay, 1.1), [bx, by] = toScreen(f.bx, f.by, .9);
         c.strokeStyle = f.kind === 'flame' || f.flame ? `rgba(255,140,40,${.8 * (1 - age / f.life)})` : `rgba(255,230,150,${.7 * (1 - age / f.life)})`;
@@ -1266,73 +1300,47 @@ const RENDER = (() => {
     }
   }
 
-  /* An explosion, in layers, all from its seed so every frame draws the same blast:
-     flash (a white-hot core for a tenth of a second), fireball (orange, swelling then gone by half a second), shock ring
-     (a pale ellipse racing out over the ground), earth thrown up (a dark column of dirt for shells and mortars that rises
-     and falls back), flying debris (specks on ballistic arcs) and smoke (grey puffs that climb, drift and thin out). */
+  /* An explosion, in layers, all from its seed so every frame draws the same blast: a hard star of light for a tenth of
+     a second, ragged fire that breaks up by half a second, earth thrown up in jets that fall back (shells, mortars,
+     grenades, mines), dust rolling out low along the ground, clods and sparks on arcs, and a leaning column of smoke
+     that billows, thins and blows away. A vehicle or building going up (src 'wreck') has more fire and blacker smoke,
+     and no earth; a house coming down is mostly dust. */
   function drawBoom(c, f, age, k) {
-    const s = f.big || 1, life = f.life || 2.6, r = U.rng(f.seed || ((f.x * 1000 + f.y * 7) | 0) + 1);
-    const [sx, sy] = toScreen(f.x, f.y), S = s * k;
-    const earth = f.src === 'mortar' || f.src === 'shell' || f.src === 'grenade' || f.src === 'mine' || f.src === 'satchel' || !f.src;
-    // smoke first (behind the fire): 7 puffs
+    const s = f.big || 1, life = f.life || 2.6, r = U.rng(f.seed || ((f.x * 1000 + f.y * 7) | 0) + 1), A = fxs(), wreck = f.src === 'wreck', house = f.src === 'house', earth = f.src && !wreck && !house;
+    const [sx, sy] = toScreen(f.x, f.y), S = s * k, out = t => 1 - Math.pow(1 - t, 3), one = L => L[r() * L.length | 0];
+    // dust along the ground
     for (let i = 0; i < 7; i++) {
-      const a0 = r() * U.TAU, d0 = r() * 10, dl = .15 + r() * .35, dx = (r() - .3) * 14, rise = 26 + r() * 30, rad = 9 + r() * 9;
-      const t = (age - dl) / (life - dl); if (t <= 0 || t >= 1) continue;
-      const e = 1 - Math.pow(1 - t, 2);
-      const x = sx + Math.cos(a0) * d0 * S + dx * e * S, y = sy - 8 * S - rise * e * S + Math.sin(a0) * d0 * .5 * S;
-      const g = 70 + i * 6;
-      c.fillStyle = `rgba(${g},${g - 4},${g - 10},${.42 * (1 - t) * Math.min(1, t * 6)})`;
-      c.beginPath(); c.arc(x, y, (rad + 16 * e) * S, 0, U.TAU); c.fill();
+      const a = i / 7 * U.TAU + r() * .7, d = 26 + r() * 22, im = one(A.dust), rot = (r() - .5) * .8, sz = 11 + r() * 8, end = 1.1 + r() * .9, t = age / end; if (t >= 1) continue;
+      const e = out(t); puff(c, im, sx + Math.cos(a) * d * e * S, sy + (Math.sin(a) * d * .5 * e - 4 - 5 * e) * S, (sz + 15 * e) * S, rot, .8 * (1 - t) * Math.min(1, t * 12));
     }
-    // earth thrown up: a column of dirt clods that rise and fall back
-    if (earth && age < 1.1) {
-      // a dusty pillar of earth...
-      const t = age / 1.1, e = 1 - Math.pow(1 - t, 3), ry = (14 + 46 * e) * S;
-      const g = c.createLinearGradient(sx, sy, sx, sy - ry * 2);
-      g.addColorStop(0, `rgba(92,74,50,${.7 * (1 - t)})`); g.addColorStop(1, 'rgba(110,92,66,0)');
-      c.fillStyle = g; c.beginPath(); c.ellipse(sx, sy - ry, (10 + 8 * e) * S, ry, 0, 0, U.TAU); c.fill();
+    // smoke: a column leaning with the wind, the oldest puffs highest
+    const n = wreck ? 12 : 9;
+    for (let i = 0; i < n; i++) {
+      const q = 1 - i / n, im = one(house || (!wreck && i % 3 === 2) ? A.dust : A.smoke), x0 = (r() - .5) * 20, sz = 12 + r() * 9, rot = (r() - .5) * .9, dl = .08 + r() * .22, end = life * (.6 + r() * .4), rise = (18 + 66 * q) * (.8 + r() * .4) * (wreck ? 1.25 : 1);
+      const t = (age - dl) / (end - dl); if (t <= 0 || t >= 1) continue;
+      const e = out(t); puff(c, im, sx + (x0 + (8 + 26 * q) * t) * S, sy - (8 + rise * e) * S, (sz * 1.2 + 26 * e) * S, rot + t * .3, .85 * Math.min(1, t * 9) * (1 - t * t));
     }
-    if (earth && age < 1.4) {
-      // ...and clods thrown up out of it that fall back
-      for (let i = 0; i < 12; i++) {
-        const ang = -Math.PI / 2 + (r() - .5) * 1.3, v = 80 + r() * 90, g = 220, t = age;
-        const x = sx + Math.cos(ang) * v * t * .35 * S, y = sy - (Math.sin(-ang) * v * t - .5 * g * t * t) * S;
-        if (y > sy + 2) continue;
-        const a = Math.max(0, 1 - age / 1.4);
-        c.fillStyle = `rgba(${62 + i * 3},${48 + i * 2},${32 + i},${.9 * a})`;
-        c.beginPath(); c.arc(x, y, (3 + r() * 5) * S, 0, U.TAU); c.fill();
-      }
+    // earth in jets, up fast and falling back
+    const jet = one(A.fountain), lean = (r() - .5) * .25;
+    if (earth && age < .95) {
+      const t = age / .95, up = Math.sin(Math.PI * Math.min(1, .16 + t * .72)), h = 104 * up * S, w = (46 + 34 * t) * S;
+      c.save(); c.translate(sx, sy + 3 * S); c.rotate(lean); c.globalAlpha = Math.min(1, 1.6 * (1 - t)); c.drawImage(jet, -w / 2, -h, w, h); c.restore(); c.globalAlpha = 1;
     }
-    // shock ring on the ground
-    if (age < .4) {
-      const t = age / .4, rr = (8 + 70 * t) * S;
-      c.strokeStyle = `rgba(255,240,210,${.5 * (1 - t)})`; c.lineWidth = (3 - 2 * t) * k;
-      c.beginPath(); c.ellipse(sx, sy, rr, rr * .5, 0, 0, U.TAU); c.stroke();
+    // fire
+    for (let i = 0; i < (wreck ? 9 : 6); i++) {
+      const im = one(A.fire), a = r() * U.TAU, d = 4 + r() * 13, sz = 11 + r() * 10, dl = r() * .07, end = (.28 + r() * .32) * (wreck ? 1.7 : 1), rot = r() * U.TAU, t = (age - dl) / end; if (t <= 0 || t >= 1) continue;
+      const e = out(t); puff(c, im, sx + Math.cos(a) * d * (.5 + e) * S, sy + (Math.sin(a) * d * .55 * (.5 + e) - 9 - 20 * t) * S, (sz * .6 + sz * e) * S, rot, 1.5 * (1 - t));
     }
-    // fireball and flash (added light)
-    c.globalCompositeOperation = 'lighter';
-    if (age < .55) {
-      const t = age / .55, rad = (14 + 32 * Math.sqrt(t)) * S, y = sy - (8 + 14 * t) * S;
-      const g = c.createRadialGradient(sx, y, 0, sx, y, rad);
-      g.addColorStop(0, `rgba(255,236,170,${.95 * (1 - t)})`); g.addColorStop(.4, `rgba(255,150,50,${.8 * (1 - t)})`); g.addColorStop(1, 'rgba(180,60,10,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(sx, y, rad, 0, U.TAU); c.fill();
-    }
-    if (age < .12) {
-      const t = age / .12;
-      c.fillStyle = `rgba(255,255,235,${1 - t})`; c.beginPath(); c.arc(sx, sy - 6 * S, (16 + 14 * t) * S, 0, U.TAU); c.fill();
-      // a short glow on the ground round it
-      c.fillStyle = `rgba(255,190,110,${.3 * (1 - t)})`; c.beginPath(); c.ellipse(sx, sy, 40 * S, 20 * S, 0, 0, U.TAU); c.fill();
-    }
-    c.globalCompositeOperation = 'source-over';
-    // flying debris: dark specks on arcs, some trailing sparks early on
-    if (age < 1.2) {
-      for (let i = 0; i < 14; i++) {
-        const a = r() * U.TAU, v = 30 + r() * 60, up = 40 + r() * 70, t = age;
-        const z = up * t - 75 * t * t; if (z < 0 && t > .1) continue;
-        const x = sx + Math.cos(a) * v * t * S, y = sy + Math.sin(a) * v * t * .5 * S - z * S;
-        c.fillStyle = i % 4 === 0 && age < .35 ? `rgba(255,200,110,${1 - age / .35})` : `rgba(40,34,26,${1 - age / 1.2})`;
-        c.fillRect(x - 1.5 * k, y - 1.5 * k, 3 * k, 3 * k);
-      }
+    // light: the star, and a glow on the ground round it
+    const star = one(A.flash), turn = r() * U.TAU;
+    if (age < .3) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - age / .3; c.drawImage(A.glow[0], sx - 84 * S, sy - 42 * S, 168 * S, 84 * S); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    if (age < .11) { const t = age / .11; puff(c, star, sx, sy - 9 * S, (40 + 26 * t) * S, turn, 1.3 * (1 - t * .8)); }
+    // clods and sparks on arcs
+    if (age < 1.3) for (let i = 0; i < 18; i++) {
+      const a = r() * U.TAU, v = 34 + r() * 70, up = 60 + r() * 90, sz = 1.6 + r() * r() * 4.2, t = age, z = up * t - 85 * t * t; if (z < 0) continue;
+      const x = sx + Math.cos(a) * v * t * S, y = sy + Math.sin(a) * v * t * .5 * S - z * S, w = sz * S;
+      c.fillStyle = i % 4 === 0 && age < .45 ? `rgba(255,190,90,${1 - age / .45})` : `rgba(${46 + i},${36 + i * .8 | 0},25,${Math.min(1, 2 * (1 - age / 1.3))})`;
+      c.save(); c.translate(x, y); c.rotate(age * (i - 9)); c.fillRect(-w / 2, -w / 2, w, w * .7); c.restore();
     }
   }
   /* bits of a cover piece knocked off by a blast or a track: tumbling chunks in the piece's colours, thrown away from
@@ -1612,6 +1620,7 @@ const RENDER = (() => {
     for (const key in lib) { const o = lib[key]; for (const k in o.img || {}) if (o.img[k]) out.push(o.img[k]); }
     for (const k in R.sprites) { const v = R.sprites[k], cv = v && (v.c || v); if (cv && cv.width) out.push(cv); }
     if (R.ground) out.push(R.ground);
+    out.push(...FXART.list());
     for (const key in R.props || {}) { const r = R.props[key]; if (r.img) out.push(r.img); for (const e in r.ends || {}) if (r.ends[e].img) out.push(r.ends[e].img); if (r.front && r.front.img) out.push(r.front.img); }
     return out;
   }
