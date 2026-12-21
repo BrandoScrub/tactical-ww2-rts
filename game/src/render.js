@@ -442,7 +442,14 @@ const RENDER = (() => {
     R.cam.x = G.map.bases[0].x + 16; R.cam.y = G.map.bases[0].y - 16;
     buildSectorEdges(G);
   }
-  function resize(w, h, dpr) { R.W = w; R.H = h; R.dpr = dpr; }
+  /* w, h: the view in CSS pixels, which all drawing, the camera and the mouse work in. dpr: canvas pixels per CSS pixel;
+     every absolute transform set on the view is scaled by it, so nothing else needs to know. */
+  function resize(w, h, dpr) {
+    R.W = w; R.H = h; R.dpr = dpr;
+    const c = R.ctx; if (!c) return;
+    if (!c.setAbs) { c.setAbs = c.setTransform; c.setTransform = (a, b, cc, d, e, f) => { const r = R.dpr || 1; c.setAbs(a * r, b * r, cc * r, d * r, e * r, f * r); }; }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+  }
 
   function buildSectorEdges(G) {
     const m = G.map, gw = m.secW, gh = m.secH, s = m.SEC, out = [];

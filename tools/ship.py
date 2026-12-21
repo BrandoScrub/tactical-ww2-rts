@@ -31,6 +31,7 @@ What it runs, in order (it stops at the first failure and says which):
   6. real input in the browser              game/test/flow.py de, game/test/mobile.py    no page errors
      Watch AI fog button and folding bar   game/test/spectate.py (PC and phone)          spectate ok
      tactical map and hold fire            game/test/tacmap.py (PC and phone)            tacmap ok
+     sharp picture, clear score, new dice  game/test/view.py (PC and phone)              view ok
      map editor: place, draw, move, erase,  game/test/editor.py (PC and phone)            editor ok
      undo, check, files, play
      a fight is heard, pause and mute      game/test/sound.py (PC and phone)             sound ok
@@ -120,7 +121,7 @@ def input_stage():
     """The repo's real-input browser tests, each in its own process, answered from the repository folder."""
     good = True
     for script, args, ok in (('game/test/flow.py', ['de'], 'no page errors'), ('game/test/mobile.py', [], 'no page errors'),
-                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/editor.py', [], 'editor ok'), ('game/test/sound.py', [], 'sound ok')):
+                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/view.py', [], 'view ok'), ('game/test/editor.py', [], 'editor ok'), ('game/test/sound.py', [], 'sound ok')):
         good &= run(f'{script} {" ".join(args)}'.strip(), [sys.executable, __file__, '--offline', script] + args, ok=ok, timeout=900)
     return good
 
