@@ -11,7 +11,7 @@ const AI = (() => {
   };
   /* a house or field work a squad can go into: not a cache, a gun pit or a converted bunker */
   const holdable = h => !h.noGarrison && !h.role;
-  const CAP = { de_brummbaer: 1, de_wirbelwind: 1, de_nebel: 1, de_flak30: 1, de_kettenkrad: 1, us_dozer: 1, de_tiger: 1, us_pershing: 1, de_stoss: 2, us_scouts: 1, de_bike: 1, us_jeep: 1, de_mortar: 2, us_mortar: 2, de_hmg: 2, us_hmg: 2, de_sniper: 1, us_sniper: 1, de_251: 1, us_halftrack: 1 };
+  const CAP = { de_brummbaer: 1, de_wirbelwind: 1, de_nebel: 1, de_flak30: 1, de_kettenkrad: 1, us_dozer: 1, de_tiger: 1, us_pershing: 1, de_stoss: 2, us_scouts: 1, de_bike: 1, us_jeep: 1, de_mortar: 1, us_mortar: 1, de_hmg: 2, us_hmg: 2, de_sniper: 1, us_sniper: 1, de_251: 1, us_halftrack: 1 };
   /* Tech order and when each step is taken: once `army` squads are out or after `t` seconds, and (until `vehUntil` s) once
      `veh` fighting vehicles are out. Like a CoH3 player, the German AI picks one tier-2 Kompanie for the match (either
      unlocks the Panzer Kompanie) and adds the other only late; one vehicle, not two, before the top building. (Before:
@@ -243,7 +243,9 @@ const AI = (() => {
     const vehOpts = PLAN[me.side].mid.concat(PLAN[me.side].late).map(([u]) => u).filter((u, i, a) => a.indexOf(u) === i && isFightingVehicle(SIM.unitDef(u)) && buildings.some(b => b.built >= 1 && b.def.produce.includes(u)));
     const vehShort = vehOpts.length > 0 && !!step && vehicles < (step.veh || 0) && G.t < (step.vehUntil || 0);
     // enemy armour: what is in sight now, remembered for a while
-    const armourNow = G.ents.filter(e => !e.dead && e.owner !== me.slot && e.owner >= 0 && e.type === 'vehicle' && e.def.armor && FOG.visible(G, me.slot, e)).length;
+    // (not ultralight vehicles: a Kettenkrad, motorcycle or jeep seen once set the US AI saving for bazookas and AT guns
+    // instead of machine guns for minutes; patch 1.0)
+    const armourNow = G.ents.filter(e => !e.dead && e.owner !== me.slot && e.owner >= 0 && e.type === 'vehicle' && e.def.armor && e.def.cls !== 'ultralight' && FOG.visible(G, me.slot, e)).length;
     if (armourNow >= (S.armour || 0) || G.t - (S.armourT || 0) > ARMOUR_MEMORY) { S.armour = armourNow; S.armourT = G.t; }
     const enemyV = S.armour || 0;
     // ...and what we have against it. Short of it, an anti-tank unit comes before the next building, before the vehicle

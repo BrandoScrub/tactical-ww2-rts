@@ -318,8 +318,8 @@ const DATA = (() => {
       cost: { mp: 500, fu: 160 }, pop: 18, time: 60, upkeep: 26, hp: 1000, armor: [300, 160, 80], targetSize: 23, speed: 4.6, accel: 1.7, rot: 36, sight: 35,
       weapons: ['m26_90', 'coax30', 'hull30'], vet: [2400, 7200, 14400], length: 7, width: 3.5 },
 
-    de_bike: { name: 'Motorcycle and Sidecar', side: 'de', cls: 'ultralight', art: 'de_scout', role: 'Ultra-light Vehicle / Recon', glyph: 'jeep', standIn: 'not in the CoH3 Wehrmacht roster; kept beside the Kettenkrad as the armed scout',
-      cost: { mp: 160 }, pop: 2, time: 20, upkeep: 2, hp: 180, armor: [4, 3, 3], targetSize: 9, speed: 11.75, accel: 8.5, rot: 85, sight: 40, capture: 1.5,
+    de_bike: { name: 'Motorcycle and Sidecar', side: 'de', cls: 'ultralight', art: 'de_scout', role: 'Ultra-light Vehicle / Recon', glyph: 'jeep', standIn: 'not in the CoH3 Wehrmacht roster; kept beside the Kettenkrad as the armed scout. Patch 1.0: from the Infanterie Kompanie at 200 mp, like the US jeep from the Barracks (from the HQ at 160 it killed a US Scout squad a match by minute 8)',
+      cost: { mp: 200 }, pop: 2, time: 20, upkeep: 2, hp: 180, armor: [4, 3, 3], targetSize: 9, speed: 11.75, accel: 8.5, rot: 85, sight: 40, capture: 1.5,
       weapons: ['mg34bike'], vet: [500, 1500, 3000], length: 2.4, width: 1.6, soft: true },
     de_kettenkrad: { name: 'Kettenkrad Recon Vehicle', side: 'de', cls: 'ultralight', art: 'de_tracked_scout', role: 'Ultra-light Vehicle / Fast capture (unarmed)', glyph: 'jeep',
       cost: { mp: 160 }, pop: 2, time: 20, upkeep: 2, hp: 180, armor: [4, 3, 3], targetSize: 9, speed: 11.75, accel: 8.5, rot: 85, sight: 40, capture: 1.5,
@@ -376,8 +376,8 @@ const DATA = (() => {
       heal: { rate: 3.2, reach: 35 }, about: 'Heals your infantry within 35 m when they are out of combat, and reinforces them nearby.', standIn: 'footprint' },
     us_depot: { name: 'Tank Depot', side: 'us', hp: 2000, size: [16, 12], glyph: 'tank', cost: { mp: 300, fu: 140 }, time: 80, req: ['us_motorpool'], produce: ['us_sherman', 'us_dozer', 'us_hellcat', 'us_m10', 'us_pershing'], tab: 4 },
 
-    de_hq: { name: 'Headquarters', side: 'de', hp: 3000, size: [14, 10], glyph: 'house', produce: ['de_pioneers', 'de_kettenkrad', 'de_bike'], reinforce: true, retreat: true, upgrades: ['medical'] },
-    de_infanterie: { name: 'Infanterie Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'infantry', cost: { mp: 100, fu: 15 }, time: 15, produce: ['de_grenadiers', 'de_hmg', 'de_mortar', 'de_sniper'], reinforce: true, tab: 1 },
+    de_hq: { name: 'Headquarters', side: 'de', hp: 3000, size: [14, 10], glyph: 'house', produce: ['de_pioneers', 'de_kettenkrad'], reinforce: true, retreat: true, upgrades: ['medical'] },
+    de_infanterie: { name: 'Infanterie Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'infantry', cost: { mp: 100, fu: 15 }, time: 15, produce: ['de_grenadiers', 'de_hmg', 'de_mortar', 'de_sniper', 'de_bike'], reinforce: true, tab: 1 },
     de_luftwaffe: { name: 'Luftwaffe Kompanie', side: 'de', hp: 1500, size: [12, 9], glyph: 'shield', cost: { mp: 150, fu: 50 }, time: 40, req: ['de_infanterie'], produce: ['de_schreck', 'de_flak30', 'de_221', 'de_222', 'de_marder', 'de_pz2', 'de_wirbelwind'], reinforce: true, tab: 2 },
     de_pzgren: { name: 'Panzergrenadier Kompanie', side: 'de', hp: 2000, size: [14, 10], glyph: 'halftrack', cost: { mp: 150, fu: 40 }, time: 40, req: ['de_infanterie'], produce: ['de_panzergrenadiers', 'de_251', 'de_at_gun', 'de_nebel', 'de_stug'], reinforce: true, tab: 3 },
     de_panzer: { name: 'Panzer Kompanie', side: 'de', hp: 2000, size: [16, 12], glyph: 'tank', cost: { mp: 300, fu: 135 }, time: 55, req: [['de_luftwaffe', 'de_pzgren']], produce: ['de_stoss', 'de_pz4', 'de_brummbaer', 'de_panther', 'de_tiger'], tab: 4 },
