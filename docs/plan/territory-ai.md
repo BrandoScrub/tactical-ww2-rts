@@ -29,6 +29,8 @@ How the AI decides which point each capturer goes to, measured, and what is left
   (win it back), +0.5 for each enemy point its loss would cut off.
 - `want`: how many capturers a point needs (1; 2 for an enemy point; enemies seen there + 1). Every capturer on it or
   walking to it beyond that costs 45 score (squads spread out). Walking costs 0.5 a metre (was 0.35).
+- Scouts (infantry-ai.md PR 7, `AI.SCOUT`) add their own bonus for free points on top, with a smaller walking cost.
+  Since every capturer now avoids points the enemy stands on, `infantryai.js` no longer checks the "rule off" control.
 - All stand-in numbers.
 
 ## Measured after (same 12 games)
