@@ -1202,27 +1202,67 @@ const AI = (() => {
     }
   }
 
+  /* Which points to go for (CoH3 players: spread out at the start, one squad to each nearby point, fuel and
+     munitions first, the closest victory point once there is a squad to spare; take points joined to your territory so
+     they pay; win back what was lost; take the enemy point that cuts others of theirs off; a held point needs nobody
+     unless it is under threat).
+     v: what the point is worth (40 score each); want: how many capturers it needs before another one is wasted there.
+     A point we hold and nobody threatens is worth only CAPTURE.heldQuiet of its value (it held squads on it for good
+     before, with the map's other half left neutral); the frontline ones a little more. Stand-in numbers. */
+  const CAPTURE = { type: { victory: 3.2, fuel: 2.4, munitions: 2, standard: 1.3 }, walk: .5, crowd: 45, heldQuiet: .1, heldFront: .2, vpEarly: .6, vpFull: 360, threatR: 30,
+    unjoined: .5, enemyHeld: 1.15, ourHalf: 1.35, cutEach: .5, guarded: 14 };
+  function pointGoals(G, slot, visibleEnemies, cappers) {
+    const enemy = 1 - slot, pts = G.map.points, secs = G.map.sectors;
+    const hq = SIM.hqOf(G, slot), foe = SIM.hqOf(G, enemy);
+    // the enemy's supplied sectors if one sector were lost: points of theirs that would be cut off by taking it
+    const supplied = (owner, without) => {
+      const seen = new Set(), st = [];
+      secs.forEach((S, i) => { if (S.base === owner && i !== without) { seen.add(i); st.push(i); } });
+      while (st.length) { const i = st.pop(); for (const n of secs[i].neigh) if (!seen.has(n) && n !== without && secs[n].owner === owner) { seen.add(n); st.push(n); } }
+      return seen;
+    };
+    const theirs = pts.filter(p => p.owner === enemy), base = supplied(enemy, -1);
+    return pts.map(p => {
+      let v = CAPTURE.type[p.type] || 1.3, want = 1;
+      // early on fuel and munitions come first; a victory point grows to its full worth by CAPTURE.vpFull s (the VP
+      // count only matters once there is a difference to bleed)
+      if (p.type === 'victory') v *= U.clamp(CAPTURE.vpEarly + (1 - CAPTURE.vpEarly) * G.t / CAPTURE.vpFull, CAPTURE.vpEarly, 1);
+      const near = visibleEnemies.filter(e => e.type !== 'building' && U.dist2(e.x, e.y, p.x, p.y) < CAPTURE.threatR * CAPTURE.threatR);
+      const threat = near.length || (p.owner === slot && p.cap < 1) || (p.owner < 0 && p.capSide === enemy && p.cap > 0);
+      const ourSide = hq && foe ? U.dist2(p.x, p.y, hq.x, hq.y) < U.dist2(p.x, p.y, foe.x, foe.y) : false;
+      if (p.owner === slot) {
+        const front = [...secs[p.sector].neigh].some(n => secs[n].owner !== slot && secs[n].base < 0 || secs[n].base === enemy);
+        v *= threat ? 1.1 : front ? CAPTURE.heldFront : CAPTURE.heldQuiet;
+        if (threat) want = Math.max(1, near.length);
+      } else {
+        if (!SIM.connected(G, slot, p) && p.type !== 'victory') v *= CAPTURE.unjoined;   // a cut-off point pays nothing (victory points still count)
+        if (p.owner === enemy) {
+          v *= CAPTURE.enemyHeld * (ourSide ? CAPTURE.ourHalf : 1);   // win back what was ours
+          const after = supplied(enemy, p.sector);
+          v += CAPTURE.cutEach * theirs.filter(q => q !== p && base.has(q.sector) && !after.has(q.sector)).length;
+          want = 2;
+        }
+        if (near.length) { want = Math.max(want, near.length + 1); v -= Math.min(near.length, 3) * CAPTURE.guarded / 40; }
+      }
+      const takerIds = new Set(cappers.filter(e => e.goalP === p || U.dist2(e.x, e.y, p.x, p.y) < (p.radius + 4) ** 2 ||
+        e.order && e.order.x != null && U.dist2(e.order.x, e.order.y, p.x, p.y) < (p.radius + 4) ** 2).map(e => e.id));
+      return { p, v, want, takerIds, threat: !!threat };
+    });
+  }
+
   function command(G, me, mine, S) {
     const slot = me.slot, enemy = 1 - slot, pts = G.map.points;
     const hq = SIM.hqOf(G, slot); if (!hq) return;
     const enemyHq = SIM.hqOf(G, enemy);
     const visibleEnemies = G.ents.filter(e => !e.dead && e.owner === enemy && e.type !== 'building' && FOG.visible(G, slot, e));
-    // value of each point to us
-    const goals = pts.map(p => {
-      let v = p.type === 'victory' ? 3.2 : p.type === 'fuel' ? 2.4 : p.type === 'munitions' ? 2 : 1.3;
-      if (p.owner === slot) v *= .45; else if (p.owner === enemy) v *= 1.15;
-      if (!SIM.connected(G, slot, p) && p.type !== 'victory') v *= .5;   // a cut-off point pays nothing (victory points still count)
-      const threat = visibleEnemies.filter(e => U.dist2(e.x, e.y, p.x, p.y) < 30 * 30).length;
-      if (p.owner === slot && threat) v *= 2.5;
-      return { p, v, assigned: 0, takers: 0, threat };
-    });
     const units = mine.filter(e => e.type !== 'building');
     // Only infantry and vehicles with `capture` (the Kettenkrad's stand-in) can take a point; a jeep, armoured car or
     // tank can't (CoH3). Those go only to points we hold or points our own capturers are taking, as escort, and don't
     // count as the point's taker (a jeep counted as one kept squads away while it sat on a point it could never take).
     const canCapture = e => e.type === 'squad' || !!e.def.capture;
-    for (const g of goals) g.takers = units.filter(e => canCapture(e) && !e.retreating && (U.dist2(e.x, e.y, g.p.x, g.p.y) < (g.p.radius + 4) ** 2 ||
-      e.order && e.order.x != null && U.dist2(e.order.x, e.order.y, g.p.x, g.p.y) < (g.p.radius + 4) ** 2)).length;
+    // AT squads hang back only while the line has squads of its own to take the points (ATHOLD.line)
+    const lineSquads = units.filter(u => u.type === 'squad' && !u.crew && !u.retreating && !u.def.builder && !isSniper(u) && !isAtSquad(u)).length;
+    const goals = pointGoals(G, slot, visibleEnemies, units.filter(e => canCapture(e) && !e.retreating && !isSniper(e) && !e.def.emplaced && !(isAtSquad(e) && lineSquads >= ATHOLD.line)));
     answerCall(G, me, S, units);
     const infZones = dangerZones(G, { type: 'squad' }, visibleEnemies);   // set-up enemy machine guns' lanes
     // a squad walking a path that now runs through a lane it isn't in (the gun set up after the path was found): find
@@ -1234,8 +1274,6 @@ const AI = (() => {
       for (const w of e.path) { if (wayDanger(G, infZones, x, y, w.x, w.y, inside)) { hit = true; break; } x = w.x; y = w.y; }
       if (hit) { const end = e.path[e.path.length - 1]; SIM.setPath(G, e, end.x, end.y); e.relaneT = G.t + 5; }
     }
-    // AT squads hang back only while the line has squads of its own to take the points (ATHOLD.line)
-    const lineSquads = units.filter(u => u.type === 'squad' && !u.crew && !u.retreating && !u.def.builder && !isSniper(u) && !isAtSquad(u)).length;
     for (const e of units) {
       if (e.type === 'squad' && e.def.emplaced) { emplacementFire(G, me, e, visibleEnemies); continue; }
       if (e.type === 'vehicle' && S.ferry && S.ferry[e.id]) continue;   // ferrying squads (below)
@@ -1425,24 +1463,29 @@ const AI = (() => {
       let best = null, bs = -1e9, cur = null, curS = -1e9;
       const scout = isScout(e), capper = canCapture(e), lanes = e.type === 'squad' && !e.crew ? infZones : [], inLane = new Set(lanes.filter(z => inZone(G, z, e.x, e.y)));
       for (const g of goals) {
-        if (!capper && g.p.owner !== slot && !g.takers) continue;
+        if (!capper && g.p.owner !== slot && !g.takerIds.size) continue;
         const d = Math.hypot(g.p.x - e.x, g.p.y - e.y);
         // builders take only points close to home: losing the only builder stalls the whole tech tree
         if (e.def.builder && Math.hypot(g.p.x - hq.x, g.p.y - hq.y) > 75) continue;
         const isMg = e.crew && e.def.crewWeapon === 'tripod_mg';
-        let s = g.v * 40 - d * .35 - g.assigned * 25 + (e.type === 'vehicle' && g.p.type === 'victory' ? 20 : 0) + (isMg ? (g.p.owner === slot ? 35 : g.p.owner === enemy ? -25 : 0) : 0);
+        // others already on it or on their way: past what the point needs, each one more costs CAPTURE.crowd (squads
+        // spread over the map instead of all walking to the same victory point)
+        const others = g.takerIds.size - (g.takerIds.has(e.id) ? 1 : 0);
+        let s = g.v * 40 - d * CAPTURE.walk - (capper ? Math.max(0, others - g.want + 1) * CAPTURE.crowd : 0) + (e.type === 'vehicle' && g.p.type === 'victory' ? 20 : 0) + (isMg ? (g.p.owner === slot ? 35 : g.p.owner === enemy ? -25 : 0) : 0);
         if (lanes.length && wayDanger(G, lanes, e.x, e.y, g.p.x, g.p.y, inLane)) s -= MOVE.laneCost;
-        if (scout) s += (g.p.owner === -1 ? SCOUT.neutral : 0) - (g.threat ? SCOUT.contested : 0) + d * (.35 - SCOUT.dist);
+        if (scout) s += (g.p.owner === -1 ? SCOUT.neutral : 0) - (g.threat ? SCOUT.contested : 0) + d * (CAPTURE.walk - SCOUT.dist);
         if (e.goalP === g.p) { cur = g; curS = s; }
         if (s > bs) { bs = s; best = g; }
       }
-      if (cur && cur !== best && curS > bs - MOVE.goalStick) best = cur;
+      // (a point already ours with nobody at it isn't worth sticking to: the squad moves on to the next one)
+      if (cur && cur !== best && curS > bs - MOVE.goalStick && !(cur.p.owner === slot && !cur.threat)) best = cur;
       if (!best) continue;
       // still walking to the same point: let it get there (a fresh order only moved the spot a few metres, or back)
-      if (best === cur && e.path && e.path.length && !e.crew) { if (capper && !isSniper(e) && !(isAtSquad(e) && lineSquads >= ATHOLD.line)) { best.assigned++; best.takers++; } continue; }
+      const holdBack = isSniper(e) || isAtSquad(e) && lineSquads >= ATHOLD.line;   // AT squads hold back behind the line: not a taker
+      if (best === cur && e.path && e.path.length && !e.crew) { if (capper && !holdBack) best.takerIds.add(e.id); continue; }
       e.goalP = best.p;
-      const holdBack = isSniper(e) || isAtSquad(e) && lineSquads >= ATHOLD.line;
-      if (capper && !holdBack) { best.assigned++; best.takers++; }
+      for (const g of goals) g.takerIds.delete(e.id);
+      if (capper && !holdBack) best.takerIds.add(e.id);
       const p = best.p;
       // team weapons sit a little back from the point, facing the enemy
       const toward = enemyHq ? Math.atan2(enemyHq.y - p.y, enemyHq.x - p.x) : 0;
@@ -1495,6 +1538,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { DODGE, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
+  return { CAPTURE, pointGoals, DODGE, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;
