@@ -36,6 +36,18 @@ spot behind it (up to `FIX.hide`, 21 m) that no visible enemy gun or tank can se
 spot close by it backs off 14 m as before. 736 skirmishes (32 per vehicle) on main at 7c87b91: vehicles that died on
 the way to repair 104 → 94 of about 430 that broke off; all vehicles lost 192 → 185.
 
+**Third PR: casemates and the Kettenkrad.**
+- Casemates (StuG, Marder, Brummbär) on the move with a target in reach and sight but outside their gun arc stop and
+  swing the hull onto it, and hold 4 s (`CASEMATE`, stand-in). 180 skirmishes (60 each) on main at b6f0d15: time with a
+  target outside the arc Brummbär 55% → 31%, Marder 28% → 19%, StuG 15% → 13%; enemy tanks the Brummbär killed 0 → 8;
+  losses 23 → 22.
+- The unarmed Kettenkrad, with an armed enemy in sight and near its reach, drives 25 m away from it toward home and
+  holds 5 s before going back to points (`UNARMED`, stand-in). 60 skirmishes: time with a threat in sight 61% → 36%,
+  within 12 m of enemy infantry 15% → 0%, lost 17 → 15.
+- All vehicles, 368 skirmishes: lost 84 → 86. Balance (`balance.js`, 48 games, seeds 301 and 401): US wins 25 → 21
+  of 48; German points held 4.3 → 5.5 on average (the Kettenkrad now lives to take points). Mild German gain, logged for
+  the faction balance work.
+
 Tried in the same runs and dropped: keeping vehicles out of snare and satchel reach (each enemy squad with a sticky bomb,
 Panzerfaust or satchel counted as a danger zone of its throwing range + 3 m). Time within 12 m of enemy infantry fell
 5.9% → 4.2% and enemy tanks killed rose 132 → 144, but vehicles lost rose 192 → 200 (staying 21 m off infantry pushed
@@ -80,7 +92,7 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
    (Kettenkrad 67%, Wirbelwind 67%, motorcycle 63%, jeep 59%, Panzer II 54%, 221 51%, Stuart 44%). CoH3's AI moves
    armour with infantry for spotting and against anti-tank infantry. Proposal: vehicles take goals that infantry are
    already going to, and hold behind the line.
-7. **Casemates can't bring the gun round.** Brummbär 58% of combat time with a target in reach but outside its gun arc;
+7. **Casemates can't bring the gun round** (done for the StuG, Marder and Brummbär in the third PR; MG arcs left). Brummbär 58% of combat time with a target in reach but outside its gun arc;
    Marder 40%, StuG 33%; the 221, 251, jeep, motorcycle and M3 (MGs with an arc) 19-37%. The hull only turns to aim when
    the vehicle has no path. Proposal: casemates stop to fire (CoH3's turn to target when stopped), and their AI picks
    spots ahead of them rather than to the side.
@@ -90,7 +102,7 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
 9. **Vehicles shoving each other.** In full matches the Chaffee spent 38% of its life overlapping a friendly vehicle,
    the M8 19%, Stuart 14%, M3 13% (US vehicles queue by the Motor Pool and the half-tracks wait by squads). They are
    pushed apart instead of pathing round each other.
-10. **Unarmed vehicles.** The Kettenkrad has no gun but is in combat 66% of the time in skirmishes and within 12 m of
+10. **Unarmed vehicles** (done in the third PR). The Kettenkrad has no gun but is in combat 66% of the time in skirmishes and within 12 m of
     infantry 15%: it drives to points through the fight. Proposal: it avoids anything armed and takes points away from
     the fight.
 11. **Idle out of the fight.** Chaffee 28%, M8 21%, Stuart 17%, Kettenkrad 15% of their life in matches idle with no

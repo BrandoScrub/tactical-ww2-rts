@@ -675,6 +675,48 @@ const AI = (() => {
     const want = Math.atan2(best.y - e.y, best.x - e.x);
     if (Math.abs(U.angNorm(want - e.heading)) > ANGLE.off) e.faceTo = want;
   }
+  /* Casemates (StuG, Marder, Brummbär: a gun in the hull with a 20-24 degree arc). On the move the AI drove past targets
+     it could have shot: the Brummbär had a target in reach but outside its arc 58% of its time in a fight, the Marder 40%,
+     the StuG 33%. CoH3 players stop a casemate and swing the hull onto the target. Here: moving, with something its gun can
+     hurt in reach and sight but outside the arc, it stops (the hull then turns to aim, see COMBAT vehicleFire) and holds
+     CASEMATE.hold s before the range rules may move it again. Stand-in. */
+  const CASEMATE = { hold: 4, reach: .95 };
+  function casemateHold(G, e, visibleEnemies) {
+    const main = e.weapons.length ? D.W[e.weapons[0].id] : null;
+    if (!main || main.turret || main.kind !== 'cannon' || !main.arc || e.owner < 0 || e.fixing || e.order.type === 'reverse' || (e.crit && (e.crit.engine === 2 || e.crit.gun))) return false;
+    if ((e.caseT || 0) > G.t) return true;
+    if (!(e.path && e.path.length)) return false;
+    let t = null, ts = 0;
+    for (const o of visibleEnemies) {
+      const d = Math.hypot(o.x - e.x, o.y - e.y); if (d > main.rng[2] * CASEMATE.reach) continue;
+      const v = COMBAT.weaponDps(main, o, d); if (v > ts && MAP.los(G.map, e.x, e.y, o.x, o.y)) { ts = v; t = o; }
+    }
+    if (!t || Math.abs(U.angNorm(Math.atan2(t.y - e.y, t.x - e.x) - e.heading)) <= main.arc / 2 * Math.PI / 180) return false;
+    SIM.issue(G, [e.id], { type: 'stop' }); e.caseT = G.t + CASEMATE.hold; e.rangeT = Math.max(e.rangeT || 0, e.caseT);
+    return true;
+  }
+  /* An unarmed vehicle (the Kettenkrad) has nothing to fight with: in skirmishes it spent 66% of its life with something
+     that could hurt it in sight, and 15% within 12 m of enemy infantry, driving to points through the fight. Now, with
+     an armed enemy in sight within its reach + UNARMED.pad m, it drives UNARMED.run m away from the nearest one, toward home,
+     and holds that for UNARMED.hold s, then goes back to taking points. Stand-ins. */
+  const UNARMED = { pad: 10, run: 25, hold: 5 };
+  function unarmedAway(G, e, visibleEnemies) {
+    if (e.weapons.length || e.owner < 0 || e.fixing) return false;
+    if ((e.fleeT || 0) > G.t) return true;
+    let foe = null, fd = 1e9;
+    for (const o of visibleEnemies) {
+      const d = Math.hypot(o.x - e.x, o.y - e.y);
+      if (d < fd && d < COMBAT.maxRangeOf(o) + UNARMED.pad && COMBAT.unitDps(o, e, Math.max(1, d)) > 0) { fd = d; foe = o; }
+    }
+    if (!foe) return false;
+    // away from it and toward home: straight away alone ran it into other enemies
+    const hq = SIM.hqOf(G, e.owner), ax = (e.x - foe.x) / (fd || 1), ay = (e.y - foe.y) / (fd || 1);
+    const hd = hq ? Math.hypot(hq.x - e.x, hq.y - e.y) || 1 : 1, hx = hq ? (hq.x - e.x) / hd : 0, hy = hq ? (hq.y - e.y) / hd : 0;
+    const a = Math.atan2(ay + hy, ax + hx), grid = MAP.navGrids(G.map).veh;
+    const q = MAP.nearestOpen(grid, G.map, U.clamp(e.x + Math.cos(a) * UNARMED.run, 3, G.map.w - 3), U.clamp(e.y + Math.sin(a) * UNARMED.run, 3, G.map.h - 3), MAP.mainRegion(G.map, true));
+    SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y }); e.fleeT = G.t + UNARMED.hold;
+    return true;
+  }
   function vehicleFix(G, me, e, visibleEnemies) {
     const crit = e.crit && (e.crit.engine || e.crit.gun);
     if (!e.fixing && (e.hp < e.maxHp * FIX.low || (crit && e.hp < e.maxHp * FIX.crit))) { e.fixing = true; e.backT = 0; }
@@ -1132,7 +1174,7 @@ const AI = (() => {
         if (e.retreating) continue;
         // just back from a retreat: wait to refill
         if (al < e.maxModels && SIM.nearReinforcePoint(G, e) && me.res.mp > e.def.reinforce) { if (e.order.type !== 'idle') SIM.issue(G, [e.id], { type: 'stop' }); continue; }
-      } else if (e.type === 'vehicle') { const fixing = vehicleFix(G, me, e, visibleEnemies); angleArmour(G, e, visibleEnemies); if (fixing) continue; }
+      } else if (e.type === 'vehicle') { const fixing = vehicleFix(G, me, e, visibleEnemies); angleArmour(G, e, visibleEnemies); if (fixing || casemateHold(G, e, visibleEnemies) || unarmedAway(G, e, visibleEnemies)) continue; }
       // a builder shot at while working leaves the job for cover (a half-dug position is finished later, see fortify);
       // it used to keep digging in the open and lost about a third of its men that way
       if (e.type === 'squad' && e.def.builder && (e.order.type === 'build' || e.order.type === 'repair') && shotAt(G, e) && COMBAT.squadCover(G, e) !== 'heavy') {
