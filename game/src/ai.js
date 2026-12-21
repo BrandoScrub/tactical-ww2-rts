@@ -935,7 +935,8 @@ const AI = (() => {
       }
     }
   }
-  /* backUp: a medium or heavy tank steps back to a spot behind it closer than this in reverse, when its target is in front (stand-in) */
+  /* backUp: a medium or heavy tank steps to a spot closer than this in reverse when driving there nose first would show the target its rear
+     (the spot more than backOff rad from the target's bearing, COMBAT's rear arc) (stand-ins) */
   /* Leaving barrages (2026-12-20, docs/plan/infantry-ai.md). Stand-ins:
      BARRAGE: an enemy shell (mortar, rocket, howitzer) about to land within `r` m of a squad that isn't walking: it
        moves `move` m away, to cover if there is some, and keeps off for `hold` s. Reacts to the shell landing (as a
@@ -956,7 +957,7 @@ const AI = (() => {
     e.barrageT = e.commitT = G.t + BARRAGE.hold; e.barrageDodges = (e.barrageDodges || 0) + 1;
     return true;
   }
-  const RANGE = { backUp: 25, every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
+  const RANGE = { backUp: 25, backOff: 2.18, front: .96, sideCost: .12, every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
   /* where this unit must not walk into: machine-gun lanes for infantry, anti-tank reach for vehicles */
   function dangerZones(G, e, visibleEnemies) {
     const out = [];
@@ -1046,7 +1047,7 @@ const AI = (() => {
     const cover = (x, y) => e.type !== 'squad' ? 0 : (CV[MAP.coverAt(G.map, x, y, t.x, t.y)] || 0);
     const d0 = Math.hypot(e.x - t.x, e.y - t.y);
     const here = plan.score(d0) + (e.type === 'squad' ? (CV[COMBAT.squadCover(G, e)] || 0) : 0) - (already.size ? 4 : 0);
-    const away = Math.atan2(e.y - t.y, e.x - t.x);
+    const away = Math.atan2(e.y - t.y, e.x - t.x), armoured = veh && ANGLE.cls.includes(e.def.cls);
     let best = null, bs = here, blocked = 0, closer = 0;
     const tries = [];
     for (const r of [plan.d, plan.d - 4, plan.d + 4]) if (r >= 3 && r <= plan.maxR) for (const a of RANGE.angles) tries.push([r, away + a]);
@@ -1072,7 +1073,9 @@ const AI = (() => {
       }
       if (d < d0 - 3) { closer++; if (inside || way) blocked++; }
       if (inside || way) continue;   // never into a lane or across one on purpose
-      const sc = plan.score(d) + cover(x, y) - (via ? Math.hypot(via.x - e.x, via.y - e.y) + Math.hypot(x - via.x, y - via.y) : trav) * travelCost - (crowded(others, x, y) ? MOVE.spreadCost : 0);
+      // a medium or heavy tank driving across the target's front shows it a side: such a spot costs more the further the drive
+      const side = !armoured ? 0 : (() => { const o = Math.abs(U.angNorm(Math.atan2(y - e.y, x - e.x) - Math.atan2(t.y - e.y, t.x - e.x))); return o > RANGE.front && o < RANGE.backOff ? trav * RANGE.sideCost : 0; })();
+      const sc = plan.score(d) + cover(x, y) - side - (via ? Math.hypot(via.x - e.x, via.y - e.y) + Math.hypot(x - via.x, y - via.y) : trav) * travelCost - (crowded(others, x, y) ? MOVE.spreadCost : 0);
       if (sc > bs + RANGE.minGain) { bs = sc; best = { x, y, via }; }
     }
     // every way closer is covered by a gun: hold, and ask for smoke, shells or a vehicle on it
@@ -1083,8 +1086,9 @@ const AI = (() => {
     if (!best) return false;
     if (best.via) { SIM.issue(G, [e.id], { type: 'move', x: best.via.x, y: best.via.y }); SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) }, true); e.rangeT = G.t + RANGE.every * 3; }
     // a step back from a target in front: reverse, front plate still to it (CoH3), instead of turning tail
-    else if (veh && ANGLE.cls.includes(e.def.cls) && Math.hypot(best.x - e.x, best.y - e.y) < RANGE.backUp && Math.abs(U.angNorm(Math.atan2(best.y - e.y, best.x - e.x) - e.heading)) > 2 &&
-             Math.abs(U.angNorm(Math.atan2(t.y - e.y, t.x - e.x) - e.heading)) < 1 && MAP.lineClear(grid, G.map, e.x, e.y, best.x, best.y))
+    // goes by where the target is, not where the hull points now, so a tank caught side-on still backs off nose first
+    else if (veh && ANGLE.cls.includes(e.def.cls) && Math.hypot(best.x - e.x, best.y - e.y) < RANGE.backUp &&
+             Math.abs(U.angNorm(Math.atan2(best.y - e.y, best.x - e.x) - Math.atan2(t.y - e.y, t.x - e.x))) > RANGE.backOff && MAP.lineClear(grid, G.map, e.x, e.y, best.x, best.y))
       SIM.issue(G, [e.id], { type: 'reverse', x: best.x, y: best.y });
     else SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) });
     if (resume) SIM.issue(G, [e.id], resume, true);

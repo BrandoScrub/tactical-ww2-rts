@@ -55,6 +55,14 @@ our other vehicles and where they are heading, trying rings of 6, 10 and 14 m ro
 2%, Chaffee 11% → 0%, 251 10% → 0%; vehicles lost 41 → 36. Balance, 48 games (seeds 301, 401): US wins 21 → 18 of 48
 (within noise); German vehicles lost per game 3.9 → 3.2.
 
+**Fifth PR: tanks don't drive across the target's front.** Medium and heavy tanks picked their fighting spot by range
+alone, so a spot off to one side meant driving there side-on to the gun (Sherman: 37% of hits on a side). Now a spot
+whose drive points more than 55 degrees off the target costs 0.12 per metre driven (`RANGE.sideCost`, stand-in), and the
+reverse step goes by where the target is rather than where the hull points (`RANGE.backOff`, the rear arc). 48 skirmishes
+each, main at 3d13350: Sherman front hits 49% → 62%, side 37% → 24%; Panther, Tiger and Panzer IV within a few points;
+losses within noise (28 → 30 of 288). 12 full matches: losses 55 → 64, but mostly in light vehicles the change doesn't
+touch (noise). Balance, 48 games (seeds 301, 401): US wins 17 → 18 of 48, vehicles lost per game unchanged.
+
 Tried in the same runs and dropped: keeping vehicles out of snare and satchel reach (each enemy squad with a sticky bomb,
 Panzerfaust or satchel counted as a danger zone of its throwing range + 3 m). Time within 12 m of enemy infantry fell
 5.9% → 4.2% and enemy tanks killed rose 132 → 144, but vehicles lost rose 192 → 200 (staying 21 m off infantry pushed
@@ -85,7 +93,7 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
    Proposal: vehicle smoke as an ability the AI uses when it breaks off; a reverse speed per vehicle from CoH3 data
    instead of 45% for all (not checked yet; 45% is a stand-in); then back out only while something that can hurt it is
    in reach.
-3. **Moving tanks don't angle.** Angling now works when stopped (medium and heavy); on the move the hull points where it drives, and the
+3. **Moving tanks don't angle.** *(Partly done, fifth PR: no more driving across the target's front.)* Angling now works when stopped (medium and heavy); on the move the hull points where it drives, and the
    slow turners can't swing round in time (Tiger still 39% tail-on when stopped, Brummbär 25%). Proposal: when the next
    spot is to one side of the threat, choose the way there (forward or reverse) that keeps the threat in the front 55
    degrees, and pick spots that need no turn.
