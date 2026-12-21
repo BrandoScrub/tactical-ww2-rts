@@ -48,6 +48,13 @@ the way to repair 104 → 94 of about 430 that broke off; all vehicles lost 192 
   of 48; German points held 4.3 → 5.5 on average (the Kettenkrad now lives to take points). Mild German gain, logged for
   the faction balance work.
 
+**Fourth PR: vehicles don't park on each other.** Two AI vehicles sent to the same point were given the same spot
+(the point ± 4 m) and shoved each other for most of their time near the front. Now a vehicle's goal spot keeps 9 m from
+our other vehicles and where they are heading, trying rings of 6, 10 and 14 m round the point, our side first
+(`VSPREAD`, stand-in). 16 matches on main at b7414fb: time overlapping another vehicle Panzer IV 37% → 1%, StuG 14% →
+2%, Chaffee 11% → 0%, 251 10% → 0%; vehicles lost 41 → 36. Balance, 48 games (seeds 301, 401): US wins 21 → 18 of 48
+(within noise); German vehicles lost per game 3.9 → 3.2.
+
 Tried in the same runs and dropped: keeping vehicles out of snare and satchel reach (each enemy squad with a sticky bomb,
 Panzerfaust or satchel counted as a danger zone of its throwing range + 3 m). Time within 12 m of enemy infantry fell
 5.9% → 4.2% and enemy tanks killed rose 132 → 144, but vehicles lost rose 192 → 200 (staying 21 m off infantry pushed
@@ -99,7 +106,7 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
 8. **Slow turners pivot a lot.** Marder 18%, Brummbär and Tiger 17%, Pershing 14%, StuG 13%, Panzer IV, Panther and
    dozer 10% of moving time is turning on the spot. Paths ignore heading. Proposal: a turning cost in vehicle paths,
    reverse to spots behind (already done for short player moves: `autoRev`), arcs instead of pivots.
-9. **Vehicles shoving each other.** In full matches the Chaffee spent 38% of its life overlapping a friendly vehicle,
+9. **Vehicles shoving each other** (done in the fourth PR). In full matches the Chaffee spent 38% of its life overlapping a friendly vehicle,
    the M8 19%, Stuart 14%, M3 13% (US vehicles queue by the Motor Pool and the half-tracks wait by squads). They are
    pushed apart instead of pathing round each other.
 10. **Unarmed vehicles** (done in the third PR). The Kettenkrad has no gun but is in combat 66% of the time in skirmishes and within 12 m of

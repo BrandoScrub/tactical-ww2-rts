@@ -700,6 +700,8 @@ const AI = (() => {
      an armed enemy in sight within its reach + UNARMED.pad m, it drives UNARMED.run m away from the nearest one, toward home,
      and holds that for UNARMED.hold s, then goes back to taking points. Stand-ins. */
   const UNARMED = { pad: 10, run: 25, hold: 5 };
+  /* gap: metres kept between our vehicles' goal spots; r: rings tried round the point; stand-ins */
+  const VSPREAD = { gap: 9, tries: 9, r: [6, 10, 14] };
   function unarmedAway(G, e, visibleEnemies) {
     if (e.weapons.length || e.owner < 0 || e.fixing) return false;
     if ((e.fleeT || 0) > G.t) return true;
@@ -1400,6 +1402,16 @@ const AI = (() => {
       // not on top of another of our squads (or where one is heading): a few tries round the point
       if (e.type === 'squad' && !e.crew) { const others = squadSpots(G, e, units); for (let k = 0; k < 6 && crowded(others, tx, ty); k++) { const a = G.rng() * U.TAU, r = G.rng.range(2, Math.max(3, p.radius - 1)); tx = p.x + Math.cos(a) * r; ty = p.y + Math.sin(a) * r; } }
       if (e.crew) { tx = p.x - Math.cos(toward) * 8; ty = p.y - Math.sin(toward) * 8; }
+      // a vehicle: not on top of another of ours (or where one is heading). Two sent to one point parked on the same spot
+      // and spent their time shoving each other (Chaffee 38% of its life in matches). Tries round the point, our side first.
+      if (e.type === 'vehicle') {
+        const vs = []; for (const o of units) if (o !== e && o.type === 'vehicle') { vs.push([o.x, o.y]); if (o.order && o.order.x != null) vs.push([o.order.x, o.order.y]); }
+        const busy = (x, y) => vs.some(([vx, vy]) => U.dist2(vx, vy, x, y) < VSPREAD.gap * VSPREAD.gap), grid = MAP.navGrids(G.map).veh;
+        for (let k = 0; k < VSPREAD.tries && (busy(tx, ty) || !MAP.walkable(grid, G.map, tx, ty)); k++) {
+          const a = toward + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .7, r = VSPREAD.r[k % VSPREAD.r.length];
+          tx = U.clamp(p.x + Math.cos(a) * r, 3, G.map.w - 3); ty = U.clamp(p.y + Math.sin(a) * r, 3, G.map.h - 3);
+        }
+      }
       if (!(e.crew && e.def.crewWeapon === 'tripod_mg') && e.garrison != null && G.map.houses[e.garrison] && G.map.houses[e.garrison].pit && U.dist2(e.x, e.y, p.x, p.y) < 25 * 25) continue;   // already holding it from a position
       // a machine gun: behind cover, in a house or in a fighting position by the point, whichever watches most of the
       // enemy's way in (a position or house it already holds gets a bonus, so it doesn't hop about)
