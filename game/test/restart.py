@@ -6,7 +6,7 @@ async def main():
         b = await p.chromium.launch(channel='chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         pg = await b.new_page(viewport={'width': 1400, 'height': 860}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
-        await pg.goto('http://localhost:8765/game/index.html')
+        await pg.goto('http://localhost:8765/game/index.html?seed=7')
         await pg.wait_for_function("!document.querySelector('#start').disabled", timeout=120000)
         await pg.click('#mm-skirmish'); await pg.click('#start2'); await pg.wait_for_timeout(500)
         await pg.keyboard.press('F10'); await pg.wait_for_timeout(200); await pg.click('#quit'); await pg.wait_for_timeout(200)
