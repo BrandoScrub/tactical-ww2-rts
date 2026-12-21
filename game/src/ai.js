@@ -906,7 +906,11 @@ const AI = (() => {
      squads only (CoH3 leaves it to the player). Stand-ins. */
   const DODGE = { react: .4, pad: 1.5, run: 8, chance: .75 };
   /* where a grenade catches most of a squad's men: the man with the most mates within r (and how many that is) */
-  const GREN = { clump: 3 };
+  /* close: a squad with a grenade ready and a good target (in heavy cover, a team weapon, or bunched) up to `close` m
+     beyond throwing range walks in to range - 3, to cover on the way if there is some, and keeps that for `commit` s; it
+     throws on arrival (the rule above). Not at a set-up MG whose arc covers the way in. (2026-12-21, docs/plan/infantry-ai.md,
+     stand-ins) */
+  const GREN = { clump: 3, close: 12, commit: 6, trade: .8 };
   function bunch(sq, r) {
     let best = null, bn = 0;
     const al = sq.models.filter(m => m.alive);
@@ -1370,6 +1374,15 @@ const AI = (() => {
           const A = D.ABILITIES[ab];
           const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump));
           if (tgt && G.rng() < .5) { const b = bunch(tgt, A.aoe || 4); SIM.issue(G, [e.id], { type: 'ability', id: ab, x: b.x, y: b.y }); continue; }
+          if (!tgt && !e.crew && (e.grenCloseT || 0) < G.t && e.suppState < 1) {
+            const far = visibleEnemies.filter(o => o.type === 'squad' && !o.retreating && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon && !COMBAT.isMg(o) || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump))
+              .map(o => ({ o, d: Math.hypot(o.x - e.x, o.y - e.y) })).filter(t => t.d >= A.range - 2 && t.d < A.range + GREN.close && COMBAT.unitDps(e, t.o, A.range - 3) >= COMBAT.unitDps(t.o, e, A.range - 3) * GREN.trade).sort((a, b) => a.d - b.d)[0];
+            if (far && !infZones.some(z => inZone(G, z, far.o.x + (e.x - far.o.x) * (A.range - 3) / far.d, far.o.y + (e.y - far.o.y) * (A.range - 3) / far.d))) {
+              const o = far.o, k = (A.range - 3) / far.d, gx = o.x + (e.x - o.x) * k, gy = o.y + (e.y - o.y) * k, face = Math.atan2(o.y - gy, o.x - gx);
+              const sp = coverSpot(G, gx, gy, face, 4, e.x, e.y), q = sp && Math.hypot(sp.x - o.x, sp.y - o.y) < A.range - 1.5 ? sp : MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, gx, gy);
+              SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face }); e.grenCloseT = G.t + GREN.commit * 2; e.commitT = G.t + GREN.commit; e.grenCloses = (e.grenCloses || 0) + 1; continue;
+            }
+          }
         }
         // smoke off an enemy machine gun that has us suppressed
         if (e.def.abilities.includes('smokeGrenade') && e.suppState >= 1 && (e.cooldowns.smokeGrenade || 0) < G.t && me.res.mu >= 30) {
@@ -1542,6 +1555,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { CAPTURE, pointGoals, DODGE, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
+  return { CAPTURE, pointGoals, DODGE, GREN, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;
