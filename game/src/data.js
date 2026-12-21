@@ -457,6 +457,10 @@ const DATA = (() => {
      Here a conversion is fitted anywhere, out of combat and standing still. */
   const HEAL = {
     quiet: 4,
+    /* Every HQ heals slowly (owner's decision 2026-12-21; not CoH3, where only medical sources heal): a squad that
+       retreats gets back on its feet in about two minutes. The medical sources heal four times as fast and can stand
+       near the front (a Medical Station anywhere in your territory, a medical half-track wherever it drives). */
+    hq: { rate: .8, reach: 25, standIn: 'rate and reach' },
     hqUpgrades: {
       medical: { name: 'Medical Station', cost: { mp: 200 }, time: 25, rate: 3.2, reach: 35, about: 'The HQ heals your infantry within 35 m when they are out of combat.' },
     },
