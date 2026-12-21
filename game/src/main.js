@@ -11,7 +11,7 @@ const MAIN = (() => {
 
   /* ---------------- settings (kept in this browser) ---------------- */
   const QUALITY = { high: { shadows: true, corpses: true }, balanced: { shadows: true, corpses: false }, low: { shadows: false, corpses: false } };
-  const set = { ctl: 'auto', quality: 'high', fps: false, speed: 1 };
+  const set = { ctl: 'auto', quality: 'high', fps: false, speed: 1, ai: 'hard' };
   try { Object.assign(set, JSON.parse(localStorage.getItem('tw2-settings') || '{}')); const c = localStorage.getItem('tw2-ctl'); if (c && !localStorage.getItem('tw2-settings')) set.ctl = c; } catch (e) {}
   const save = () => { try { localStorage.setItem('tw2-settings', JSON.stringify(set)); } catch (e) {} };
   function applySettings() {
@@ -76,10 +76,10 @@ const MAIN = (() => {
     side = s || side; mode = m || mode; if (map !== undefined) mapDef = map;
     const mapName = mapDef ? (typeof mapDef === 'string' ? MAPS[mapDef].name : mapDef.name || 'Custom map') : MAPS[MAPS.default].name;
     const spec = mode === 'spectate';
-    show('deploy'); $('#deploy p').textContent = (spec ? 'AI against AI' : (side === 'us' ? 'US Forces' : 'Wehrmacht') + (mode === 'sandbox' ? ' · Sandbox' : '')) + ' · ' + mapName + ', Italy 1944';
+    show('deploy'); $('#deploy p').textContent = (spec ? 'AI against AI' : (side === 'us' ? 'US Forces' : 'Wehrmacht') + (mode === 'sandbox' ? ' · Sandbox' : '') + ' · ' + aiLevel().name + ' AI') + ' · ' + mapName + ', Italy 1944';
     speed = +set.speed || 1;
     setTimeout(() => {   // one frame for the overlay to show
-      G = SIM.create({ seed: 7, playerSide: side, crewLayout: layout, mode, map: mapDef || undefined });
+      G = SIM.create({ seed: 7, playerSide: side, crewLayout: layout, mode, map: mapDef || undefined, difficulty: spec ? 'hard' : set.ai });
       document.body.classList.toggle('spectate', spec);
       window.G = G; acc = 0; fogT = -1;
       const canvas = $('#view');
@@ -95,6 +95,7 @@ const MAIN = (() => {
       else HUD.flash(side === 'us' ? 'US Forces: take the victory points. Order base buildings from the HQ; they build themselves.' : 'Wehrmacht: take the victory points. Order base buildings from the HQ; they build themselves.');
     }, 30);
   }
+  const aiLevel = () => DATA.AI_LEVELS[set.ai] || DATA.AI_LEVELS.hard;
   function toMain() {
     G = null; window.G = null; HUD.ui.paused = false; HUD.ui.noFog = false; HUD.ui.fogSide = 0; speed = +set.speed || 1;
     document.body.classList.remove('spectate');
@@ -190,7 +191,7 @@ const MAIN = (() => {
   function showEnd() {
     const won = G.over.winner === 0, e = $('#end'), W = G.players[G.over.winner];
     e.querySelector('h2').textContent = G.spectate ? (W ? W.F.name + ' win' : 'Draw') : won ? 'Victory' : 'Defeat';
-    e.querySelector('p').textContent = G.over.reason + ' at ' + U.fmtTime(G.t) + '.';
+    e.querySelector('p').textContent = G.over.reason + ' at ' + U.fmtTime(G.t) + (G.spectate ? '.' : ', against the ' + G.players[1].level.name + ' AI.');
     show('end');
   }
 
@@ -228,6 +229,11 @@ const MAIN = (() => {
     // settings
     const bindSel = (id, key, cast) => { const el = $(id); el.value = String(set[key]); el.addEventListener('change', () => { set[key] = cast ? cast(el.value) : el.value; save(); applySettings(); }); };
     bindSel('#ctl', 'ctl'); bindSel('#quality', 'quality'); bindSel('#speed', 'speed', Number);
+    // AI difficulty (skirmish and sandbox), kept for the next match
+    if (!DATA.AI_LEVELS[set.ai]) set.ai = 'hard';
+    $('#ailevel').innerHTML = Object.entries(DATA.AI_LEVELS).map(([k, l]) => `<option value="${k}">${l.name}</option>`).join('');
+    const aiNote = () => { $('#ailevel-note').textContent = aiLevel().note; };
+    bindSel('#ailevel', 'ai'); $('#ailevel').addEventListener('change', aiNote); aiNote();
     $('#showfps').checked = !!set.fps; $('#showfps').addEventListener('change', ev => { set.fps = ev.target.checked; save(); applySettings(); });
     on('#rotok', () => { rotOk = true; applyLayout(); });
     applySettings();
