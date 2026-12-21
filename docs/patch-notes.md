@@ -18,12 +18,12 @@ minutes. After: US 23 / Germany 25 at 20 minutes, 10 / 14 at 35 minutes.
 - **#65** Squads stand looser in a fight.
 - **#62** Vehicles sent to one point don't park on top of each other.
 - **#64** Gun crews retreat by how much danger they're in and whether they'd be wiped out before getting away, not only at a third of their men.
-- **#PATCH1** German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches.
-- **#PATCH1** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
-- **#PATCH1** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.
-- **#PATCH1** AI: at most one mortar at a time (was two). Mortars took about 30% of all kills.
-- **#PATCH1** AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. In 24 matches of 35 minutes, Panzer IVs went from 3 to 15 and Panthers from 1 to 6.
-- **#PATCH1** US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10.
+- **#68** German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches.
+- **#68** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
+- **#68** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.
+- **#68** AI: at most one mortar at a time (was two). Mortars took about 30% of all kills.
+- **#68** AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. In 24 matches of 35 minutes, Panzer IVs went from 3 to 15 and Panthers from 1 to 6.
+- **#68** US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10.
 
 ## 0.4 · 2026-12-20 · CoH3 systems and unit AI
 
