@@ -835,6 +835,12 @@ const AI = (() => {
      point's takers, while the side has ATHOLD.line other fighting squads (else it is the line). Stand-ins. */
   const ATHOLD = { back: 14, coverR: 8, line: 2 };
   const isAtSquad = e => e.type === 'squad' && !e.crew && e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at');
+  /* Scouts (2026-12-21, docs/plan/infantry-ai.md): a light, fast-capturing squad (capture 1.5, sight 45 m) the AI used as
+     a weak rifle squad. Now it goes for the points nobody holds and nobody is fighting over, further afield (a smaller
+     distance cost), and leaves contested points to the line. Its long-range rifles already keep it at 34 m (bestRange).
+     Stand-ins. */
+  const SCOUT = { neutral: 30, contested: 45, dist: .15 };
+  const isScout = e => e.type === 'squad' && !e.crew && (e.def.capture || 1) > 1 && (e.def.sight || 0) >= 40 && !isSniper(e);
   const isSniper = e => e.type === 'squad' && e.maxModels === 1 && e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'sniper');
   function sniper(G, me, e, vis, units) {
     if ((e.commitT || 0) > G.t) return true;
@@ -1455,7 +1461,7 @@ const AI = (() => {
       // pick a goal: high value, near, not already crowded, not through a machine gun's lane; keep the one we are
       // walking to unless another is clearly better (it re-picked every few seconds and walked back and forth)
       let best = null, bs = -1e9, cur = null, curS = -1e9;
-      const capper = canCapture(e), lanes = e.type === 'squad' && !e.crew ? infZones : [], inLane = new Set(lanes.filter(z => inZone(G, z, e.x, e.y)));
+      const scout = isScout(e), capper = canCapture(e), lanes = e.type === 'squad' && !e.crew ? infZones : [], inLane = new Set(lanes.filter(z => inZone(G, z, e.x, e.y)));
       for (const g of goals) {
         if (!capper && g.p.owner !== slot && !g.takerIds.size) continue;
         const d = Math.hypot(g.p.x - e.x, g.p.y - e.y);
@@ -1467,6 +1473,7 @@ const AI = (() => {
         const others = g.takerIds.size - (g.takerIds.has(e.id) ? 1 : 0);
         let s = g.v * 40 - d * CAPTURE.walk - (capper ? Math.max(0, others - g.want + 1) * CAPTURE.crowd : 0) + (e.type === 'vehicle' && g.p.type === 'victory' ? 20 : 0) + (isMg ? (g.p.owner === slot ? 35 : g.p.owner === enemy ? -25 : 0) : 0);
         if (lanes.length && wayDanger(G, lanes, e.x, e.y, g.p.x, g.p.y, inLane)) s -= MOVE.laneCost;
+        if (scout) s += (g.p.owner === -1 ? SCOUT.neutral : 0) - (g.threat ? SCOUT.contested : 0) + d * (CAPTURE.walk - SCOUT.dist);
         if (e.goalP === g.p) { cur = g; curS = s; }
         if (s > bs) { bs = s; best = g; }
       }
@@ -1531,6 +1538,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { CAPTURE, pointGoals, DODGE, SNIPE, ATHOLD, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
+  return { CAPTURE, pointGoals, DODGE, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;
