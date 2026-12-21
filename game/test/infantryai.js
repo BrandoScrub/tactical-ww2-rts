@@ -7,6 +7,8 @@
 //            men than one that stays (12 barrages)
 //   spacing: a Riflemen squad that stops with an enemy in sight stands looser (SIM.STAND.fight): a grenade thrown into
 //            the middle of it kills fewer men than at the old 1.7 m (24 throws)
+//   AT hold: with two rifle squads to hold the line and no enemy vehicle about, an AI Bazooka squad heads for cover
+//            behind its point, not onto it; with no line squads it takes the point itself
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
 // Prints 'infantryai ok' when every check holds.
 const path = require('path'), fs = require('fs');
@@ -94,6 +96,20 @@ let spWide = 0, spTight = 0;
 for (let s = 0; s < 24; s++) { spWide += grenadeMiddle(SIM.STAND.fight, 900 + s); spTight += grenadeMiddle(SIM.STAND.spacing, 900 + s); }
 console.log(`grenade in the middle of a stopped Riflemen squad, 24 throws: men lost ${spWide} at ${SIM.STAND.fight} m apart, ${spTight} at ${SIM.STAND.spacing} m`);
 check(spWide < spTight * .8, 'a squad in a fight stands loose enough that one grenade kills fewer men');
+function atHold(line, seed) {
+  const G = SIM.create({ seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const me = G.players[0], hq = SIM.hqOf(G, 0), broke = () => { me.res.mp = me.res.mu = me.res.fu = 0; };
+  for (let i = 0; i < line; i++) SIM.spawnSquad(G, 'us_riflemen', 0, hq.x + 6 + i * 4, hq.y + 6);
+  const bz = SIM.spawnSquad(G, 'us_bazooka', 0, hq.x + 6, hq.y + 12);
+  for (let i = 0; i < 6 / SIM.DT; i++) { broke(); AI.step(G, 0); SIM.step(G, SIM.DT); }
+  const to = bz.path && bz.path.length ? bz.path[bz.path.length - 1] : bz;
+  return bz.goalP ? Math.hypot(to.x - bz.goalP.x, to.y - bz.goalP.y) : 0;
+}
+let atBack = 0, atAlone = 0;
+for (let s = 0; s < 4; s++) { atBack += atHold(2, 800 + s) / 4; atAlone += atHold(0, 800 + s) / 4; }
+console.log(`AI Bazooka squad, no vehicle about: ends ${atBack.toFixed(1)} m from its point with two rifle squads, ${atAlone.toFixed(1)} m alone`);
+check(atBack > 8 && atAlone < 6, 'an AT squad holds back behind the line, and takes the point when there is no line');
 function sniperHit(frac) {
   const G = SIM.create({ seed: 77, crewLayout: layout });
   G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
