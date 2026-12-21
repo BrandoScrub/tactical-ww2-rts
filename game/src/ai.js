@@ -289,7 +289,15 @@ const AI = (() => {
     // nearly there), so infantry spending doesn't eat it
     let saveFor = null;
     if (!wantTech && vehOpts.length && (vehShort || vehicles < 1 + (G.t > 600 ? 2 : 0) + (owned.has(TOP[me.side]) ? 1 : 0))) {
-      if (!S.saveFor || !vehOpts.includes(S.saveFor)) S.saveFor = vehOpts[Math.floor(G.rng() * vehOpts.length)];
+      if (!S.saveFor || !vehOpts.includes(S.saveFor)) {
+        // with the top building up, the tank saved for comes from it, picked by the plan's weights (patch 1.0: an even
+        // pick from every vehicle the buildings made meant mostly light vehicles: 2 Shermans and 3 Panzer IVs in 24
+        // 35-minute matches)
+        const topB = buildings.find(b => b.defId === TOP[me.side] && b.built >= 1);
+        const late = topB ? PLAN[me.side].late.filter(([u]) => vehOpts.includes(u) && topB.def.produce.includes(u)) : [];
+        if (late.length) { let r = G.rng() * late.reduce((a, [, w]) => a + w, 0); S.saveFor = late[0][0]; for (const [u, w] of late) { r -= w; if (r <= 0) { S.saveFor = u; break; } } }
+        else S.saveFor = vehOpts[Math.floor(G.rng() * vehOpts.length)];
+      }
       saveFor = S.saveFor;
       const c = SIM.unitDef(saveFor).cost, fuShort = (c.fu || 0) - me.res.fu, fuRate = Math.max(1, me.income ? me.income.fu : 6) / 60;
       reserve = { mp: fuShort > 0 && fuShort / fuRate > 30 ? 0 : (c.mp || 0), fu: c.fu || 0 };
