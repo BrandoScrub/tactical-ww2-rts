@@ -612,6 +612,7 @@ const AI = (() => {
     if (e.crew.state !== 'deployed') return false;
     const sh = G.projectiles.find(p => p.kind === 'mortar' && !p.smoke && p.owner !== me.slot && p.t1 - G.t < 1.1 && U.dist2(p.x, p.y, at.x, at.y) < TEAM.shellR ** 2);
     if (!sh) return false;
+    e.shelledT = G.t;
     e.shelled = { x: at.x, y: at.y, until: G.t + TEAM.avoidFor };
     const nav = MAP.navGrids(G.map).inf, face = e.crew.heading;
     let best = null, bs = 1e9;
@@ -627,6 +628,43 @@ const AI = (() => {
     }
     SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face });
     e.safeT = G.t + 4; return true;
+  }
+  /* Gun crews weigh the danger (owner, 2026-12-21): a crew goes back when the fire on it would kill it before it could
+     get out of reach, not only at a third of its men like infantry. Incoming: what every enemy in sight and in its own
+     reach does to this crew each second (a suppressed one counts half, a pinned one a tenth; heavy cover or a building
+     a little over half), plus shells landing near it lately. Escape: packing the gun if it is set up, then walking out
+     of the furthest such enemy's reach at retreat speed. It goes when the men it has left would last under
+     CREW.margin times that, and only once it is actually being hit; not while it is winning the fight it is in (below).
+     Numbers are stand-ins. */
+  const CREW = { margin: 1.4, shellDps: 12, shellFor: 6, hitFor: 4, topShare: .6 };
+  function crewDoomed(G, e, vis) {
+    if (G.t - (e.lastHit || -99) > CREW.hitFor) return false;
+    const al = e.models.filter(m => m.alive); if (al.length >= e.maxModels && G.t - (e.lastHit || -99) > 1) return false;
+    const at = e.crew.state !== 'packed' ? e.crew : e, cov = e.garrison != null ? 'garrison' : COMBAT.squadCover(G, e);
+    const coverMul = cov === 'heavy' || cov === 'garrison' ? .55 : cov === 'light' ? .8 : 1;
+    let dps = 0, out = 0, top = null, topV = 0, topD = 0;
+    for (const o of vis) {
+      const d = Math.hypot(o.x - at.x, o.y - at.y), R = COMBAT.maxRangeOf(o); if (d > R + 2) continue;
+      const v = COMBAT.unitDps(o, e, d) * (o.suppState === 2 ? .1 : o.suppState === 1 ? .5 : 1); if (v <= 0) continue;
+      dps += v; out = Math.max(out, R + 3 - d);
+      if (v > topV) { topV = v; top = o; topD = d; }
+    }
+    if ((e.shelledT || -99) > G.t - CREW.shellFor) { dps += CREW.shellDps; out = Math.max(out, 15); }
+    dps *= coverMul; if (dps <= 0) return false;
+    const w = SIM.weaponOf(e), pack = e.crew.state === 'deployed' ? (w.teardown || 2) : e.crew.state === 'packed' ? 0 : 2;
+    const escape = pack + out / (e.def.speed * 1.25);
+    const pool = al.reduce((a, m) => a + Math.max(0, m.hp), 0), last = pool / dps;
+    if (last >= escape * CREW.margin) return false;
+    // ...unless the gun is winning: most of the fire comes from one enemy that the set-up gun, facing it, kills first
+    // (an AT gun against the tank shelling it, an MG against the squad charging it: suppression counts double)
+    // (an anti-tank gun turns to a vehicle on its own, so for it the arc doesn't matter)
+    const facing = w.arc && (w.kind === 'at' && top && top.type === 'vehicle' || top && Math.abs(U.angNorm(Math.atan2(top.y - at.y, top.x - at.x) - e.crew.heading)) <= w.arc / 2 * Math.PI / 180);
+    if (top && topV >= dps * CREW.topShare && e.crew.state === 'deployed' && facing) {
+      const mine = COMBAT.unitDps(e, top, topD) * (w.kind === 'mg' && top.type === 'squad' && top.suppState < 2 ? 2 : 1);
+      const theirs = top.type === 'vehicle' ? top.hp : top.models.reduce((a, m) => a + (m.alive ? Math.max(0, m.hp) : 0), 0);
+      if (mine > 0 && theirs / mine < last) return false;
+    }
+    return true;
   }
   /* a set-up anti-tank gun turns to an enemy vehicle in sight and reach outside its arc (it only pivoted after 1.5 s
      with nothing at all to shoot, so a tank coming in from the side drove past or killed it: 10% of the time a gun had a
@@ -1171,6 +1209,7 @@ const AI = (() => {
         const al = e.models.filter(m => m.alive).length;
         const solo = e.maxModels === 1 && e.models[0].alive ? e.models[0].hp / e.models[0].maxHp < SNIPE.retreatHp : null;
         if (!e.retreating && (((solo != null ? solo : al <= Math.ceil(e.maxModels / (e.def.builder ? 2 : 3))) || e.def.builder && al < e.maxModels && G.t - e.lastHit < 3) && G.t - e.lastHit < 5 || e.suppState === 2 && G.rng() < .3)) { SIM.issue(G, [e.id], { type: 'retreat' }); continue; }
+        if (!e.retreating && e.crew && !e.def.emplaced && crewDoomed(G, e, visibleEnemies)) { SIM.issue(G, [e.id], { type: 'retreat' }); continue; }
         if (e.retreating) continue;
         // just back from a retreat: wait to refill
         if (al < e.maxModels && SIM.nearReinforcePoint(G, e) && me.res.mp > e.def.reinforce) { if (e.order.type !== 'idle') SIM.issue(G, [e.id], { type: 'stop' }); continue; }
