@@ -179,14 +179,14 @@ def howitzer_105():
     d = (math.cos(e), 0.0, math.sin(e)); n = (-math.sin(e), 0.0, math.cos(e)); T = (0.02, 0.0, 1.20)
     at = lambda a, b=0.0, y=0.0: (T[0] + a * d[0] + b * n[0], y, T[2] + a * d[2] + b * n[2])
     m.add('axle', rod((0, -wy + ww / 2, wr), (0, wy - ww / 2, wr), 0.075), 'axle: carries the piece on its two wheels', small_ok=True)
-    m.add('bottom_carriage', slab(-0.40, 0.26, -0.42, 0.42, 0.40, 0.72, 'steel'), 'bottom carriage on the axle: carries the traverse pivot, the trail hinges and the jack', on='axle')
-    m.add('firing_jack', disc(0, 0, 0.0, 0.40, 0.30), 'firing jack: a round base screwed down under the axle so the tyres do not take the shock', on='bottom_carriage')
-    m.add('top_carriage', slab(-0.30, 0.25, -0.28, 0.28, 0.72, 0.80, 'steel'), 'top carriage: traverses on the bottom carriage', on='bottom_carriage')
+    m.add('bottom_carriage', slab(-0.40, 0.26, -0.42, 0.42, 0.40, 0.72, 'hull'), 'bottom carriage on the axle: carries the traverse pivot, the trail hinges and the jack', on='axle')
+    m.add('firing_jack', disc(0, 0, 0.0, 0.40, 0.30, 'hull'), 'firing jack: a round base screwed down under the axle so the tyres do not take the shock', on='bottom_carriage')
+    m.add('top_carriage', slab(-0.30, 0.25, -0.28, 0.28, 0.72, 0.80, 'hull'), 'top carriage: traverses on the bottom carriage', on='bottom_carriage')
     for sd, s in ((1, 'l'), (-1, 'r')):
         y0, y1 = sorted((sd * 0.16, sd * 0.24))
-        m.add(f'cheek_{s}', slab(-0.22, 0.24, y0, y1, 0.80, 1.30, 'steel'), 'top carriage cheek: one of the two side plates that hold the trunnions', on='top_carriage')
+        m.add(f'cheek_{s}', slab(-0.22, 0.24, y0, y1, 0.80, 1.30, 'hull'), 'top carriage cheek: one of the two side plates that hold the trunnions', on='top_carriage')
     m.add('trunnion', rod((T[0], -0.24, T[2]), (T[0], 0.24, T[2]), 0.06), 'trunnion pin across the cheeks: the tube and cradle pitch on it', on='cheek_l', contact=['cheek_r'], small_ok=True)
-    m.add('cradle', rod(at(-0.35, -0.07), at(1.30, -0.07), 0.13), 'cradle with the recoil cylinders under the tube: the thick lower line of the doubled barrel', on='trunnion')
+    m.add('cradle', rod(at(-0.35, -0.07), at(1.30, -0.07), 0.13, 'hull'), 'cradle with the recoil cylinders under the tube: the thick lower line of the doubled barrel', on='trunnion')
     m.add('breech', rod(at(-0.78, 0.14), at(-0.22, 0.14), 0.15, seg=4), 'breech ring with its sliding block: the square heavy end the loader works at', on='cradle')
     m.add('gun', rod(at(-0.22, 0.14), at(2.09, 0.14), 0.08), 'tube, 2.3 m, raised: the line that says indirect fire', on='breech', contact=['cradle'], small_ok=True)
     for sd, s in ((1, 'l'), (-1, 'r')):
@@ -199,9 +199,9 @@ def howitzer_105():
               'equilibrator spring: balances the muzzle-heavy tube; the pair of struts in front of the breech', on='bottom_carriage', contact=['cradle'], small_ok=True)
         m.add(f'handwheel_{s}', sh.cyl(P(-0.08, sd * 0.24, 1.00), P(-0.08, sd * 0.28, 1.00), 0.13 * M, 'steel', seg=12),
               "laying handwheel (elevation left, traverse right): where the gunner's hands go, the human-scale cue", on=f'cheek_{s}', small_ok=True)
-        m.add(f'trail_{s}', solid([(x, y + sd * dy, z + dz) for (x, y, z) in ((-0.40, sd * 0.32, 0.58), (-3.55, sd * 1.25, 0.10))
-                                   for dy in (-0.07, 0.07) for dz in (-0.08, 0.08)], 'steel'), 'box trail: spreads wide to brace the recoil', on='bottom_carriage')
-        y0, y1 = sorted((sd * 1.12, sd * 1.42))
+        m.add(f'trail_{s}', solid([(x, y + sd * dy, z + dz) for (x, y, z) in ((-0.40, sd * 0.32, 0.58), (-3.55, sd * 1.08, 0.10))
+                                   for dy in (-0.07, 0.07) for dz in (-0.08, 0.08)], 'hull'), 'box trail: spreads wide to brace the recoil', on='bottom_carriage')
+        y0, y1 = sorted((sd * 0.95, sd * 1.25))
         m.add(f'spade_{s}', slab(-3.72, -3.50, y0, y1, 0.0, 0.30, 'steel'), 'spade: digs in against the recoil', on=f'trail_{s}')
     return m
 
