@@ -1,6 +1,18 @@
 /* Generated from docs/patch-notes.md by tools/patch_notes.py: edit that file, not this one. */
 const PATCH_NOTES = [
  {
+  "v": "1.1",
+  "date": "2026-12-21",
+  "title": "Fixes and looks",
+  "about": "",
+  "items": [
+   {
+    "tag": "#78",
+    "text": "Ground effects: craters are dug into the ground and all differ; explosions throw up earth, fire and drifting smoke; territory borders are smooth lines; wrecks are burnt out, some with the turret blown off; wheat stands and gets trampled; telegraph poles have wires. Looks only, nothing plays differently."
+   }
+  ]
+ },
+ {
   "v": "1.0",
   "date": "2026-12-21",
   "title": "Faction balance",

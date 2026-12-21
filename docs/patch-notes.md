@@ -8,6 +8,10 @@ How to add to it: put one line per merged change under the newest version, in me
 `- **#NN** what changed, in plain words`. Start a new `## <version> · <date> · <title>` heading for a new version.
 Balance changes give the AI-vs-AI result they were measured with.
 
+## 1.1 · 2026-12-21 · Fixes and looks
+
+- **#78** Ground effects: craters are dug into the ground and all differ; explosions throw up earth, fire and drifting smoke; territory borders are smooth lines; wrecks are burnt out, some with the turret blown off; wheat stands and gets trampled; telegraph poles have wires. Looks only, nothing plays differently.
+
 ## 1.0 · 2026-12-21 · Faction balance
 
 Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere: 48 matches of 20 minutes (seeds 101,
