@@ -76,6 +76,13 @@ vehicles, or only while the snare is off cooldown as far as the AI could know).
 - Retreating light vehicles earlier (40% health instead of 25%): no fewer losses, fewer kills.
 - Re-planning vehicle positions less often (every 4.5 s, bigger gain needed) to stop the zig-zag: 104 lost. The constant
   re-planning is how they step out of anti-tank reach; it needs to be smarter, not slower (see 4).
+- (Main at 6f4ae91.) Keeping a fighting spot while it stays safe and in sight (`keepGain` 2 or 4): almost never fired, no
+  change. The real cause of the weaving: between two looks by `engage` (every 3 s) it returns nothing, so the command
+  loop's goal picker sends the vehicle back toward its point with an attackMove, then `engage` pulls it out again
+  (16 skirmishes, 222: 77 engage moves, 61 goal-picker attackMoves). Holding the fight between looks when the vehicle
+  scores 6 of 10 or better where it is: 256 skirmishes lost 77 → 67, but 12 full matches lost 85 → 93, orders a minute
+  in matches unchanged, and 48 balance games US 15 → 16 of 48 with vehicles lost per game up 0.4. Dropped. Next try:
+  let the goal picker leave alone a vehicle that has a target in reach, rather than engage claiming it.
 
 ## What CoH3 does that ours doesn't yet
 
@@ -99,7 +106,8 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
    degrees, and pick spots that need no turn.
 4. **Light vehicles zig-zag.** The 222, Panzer II, dozer, Stuart, 221, M8, motorcycle and jeep take 14-18 new spots a
    minute (heavies 6-8). Slowing re-planning down cost more vehicles. Proposal: re-plan on events (new threat seen,
-   target dead, hit from a new side) and keep the current spot otherwise, unless it is now in anti-tank reach.
+   target dead, hit from a new side) and keep the current spot otherwise, unless it is now in anti-tank reach. Found
+   since: much of it is a tug of war between `engage` and the goal picker (see Tried and dropped).
 5. **Light tanks and the dozer drive into infantry** (one try dropped, see above). Dozer 15%, Kettenkrad 15%, Panzer II 12%, Stuart 11%, Sherman
    and Wirbelwind 10% of their life within 12 m of enemy infantry, which now carry snares and satchels. CoH3 AI kites
    infantry at the edge of its range. The 12 m floor in `rangePlan` is only used when choosing spots, not on the way.
