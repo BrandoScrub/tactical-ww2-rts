@@ -57,8 +57,16 @@ Status: ✅ fixed (PR named), 🔜 next, ❓ needs the owner.
   squads already holding somewhere; a squad needs to be sent to the gun directly.
 - 🔜 **Relocations doubled** with dodging (0.6 → 1.5 a set-up minute for MGs) and MG pins fell (7.1 → 5.8 a match). Worth
   tuning: dodge only on the second shell, or only when the shells are walking in (ranging).
-- ❓ **Retreat rule is the infantry one**. CoH3 players retreat a gun team earlier (at 2 of 4 men the gun is nearly
-  lost), or abandon the gun and retreat the crew. Current: at a third of the men left. Keep or change?
+- ✅ **Retreat rule was the infantry one** (PR 3). The owner's rule (2026-12-21): gun crews weigh the danger they're in
+  and how likely they are to be wiped before they can get out. `crewDoomed`: incoming damage a second from every enemy
+  in sight and in its own reach (suppressed half, pinned a tenth; heavy cover or a building ×0.55, light ×0.8; recent
+  shells near it +12) against the time to pack the gun and walk out of the furthest such enemy's reach at retreat speed.
+  It retreats when its men would last under 1.4 × that, once it is being hit, unless it is winning: most of the fire
+  comes from one enemy it faces (an AT gun: any vehicle) that it kills first (an MG's damage counts double against a
+  squad not yet pinned). The third-of-the-men rule stays as well. Stand-in numbers. 16 matches against main: wiped
+  MG 42 39% → 22%, GrW 34 30% → 5%, M2 mortar 46% → 31%, Pak 40 57% → 0%, 57 mm 46% → 14%; MG 42 kills 19.1 → 15.4 a
+  match, mortars about the same; fewer guns bought (fewer replacements). Balance over 36 matches: US 13 wins against
+  15 on main.
 
 ### Machine guns
 - ✅ **Two MGs by one point took the same sandbags** and the second set up in the open beside it (PR 1): a spot another
@@ -112,3 +120,4 @@ Status: ✅ fixed (PR named), 🔜 next, ❓ needs the owner.
   screens, mortars moving up only behind infantry (numbers above). Balance (12 × 20 min, seeds 101+), merged with main
   after PR #45: US 8 / DE 4 against main's US 7 / DE 5 (before #45 it was US 5 / DE 7 against 3 / 9: these runs swing by
   2-3 wins between main versions, so read them as no clear shift).
+- **PR 3**: gun crews retreat by danger (above).
