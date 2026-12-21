@@ -24,9 +24,9 @@ const MAIN = (() => {
   /* ---------------- screens ---------------- */
   function show(name) {
     screen = name;
-    for (const id of ['boot', 'mainmenu', 'skirmish', 'howto', 'settings', 'deploy', 'pausemenu', 'end', 'editor']) $('#' + id).classList.toggle('hide', id !== (name === 'main' ? 'mainmenu' : name));
+    for (const id of ['boot', 'mainmenu', 'skirmish', 'howto', 'settings', 'deploy', 'pausemenu', 'end', 'editor', 'notes']) $('#' + id).classList.toggle('hide', id !== (name === 'main' ? 'mainmenu' : name));
     inMenu = name !== 'game';
-    document.body.classList.toggle('menus', !G || name === 'main' || name === 'skirmish' || name === 'howto' || (name === 'settings' && back !== 'pausemenu'));
+    document.body.classList.toggle('menus', !G || name === 'main' || name === 'skirmish' || name === 'howto' || name === 'notes' || (name === 'settings' && back !== 'pausemenu'));
   }
   function menu(open) { if (!G) return; show(open ? 'pausemenu' : 'game'); }
 
@@ -207,6 +207,13 @@ const MAIN = (() => {
     on('#mm-sandbox', () => skirmish('sandbox'));
     on('#mm-watch', () => start('us', 'spectate', null));
     on('#mm-howto', () => show('howto'));
+    // patch notes (game/src/patchnotes.js, generated from docs/patch-notes.md)
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    if (typeof PATCH_NOTES !== 'undefined' && PATCH_NOTES.length) {
+      $('#mm-ver').textContent = 'version ' + PATCH_NOTES[0].v + ': ' + PATCH_NOTES[0].title.toLowerCase();
+      $('#notes-list').innerHTML = PATCH_NOTES.map(v => `<div class="pn"><h3>${esc(v.v)} &middot; ${esc(v.title)}<small>${esc(v.date)}</small></h3>${v.about ? `<p>${esc(v.about).replace(/`/g, '')}</p>` : ''}<ul>${v.items.map(i => `<li><b>${esc(i.tag)}</b>${esc(i.text)}</li>`).join('')}</ul></div>`).join('');
+    }
+    on('#mm-notes', () => show('notes'));
     on('#mm-settings', () => { back = 'main'; show('settings'); });
     on('#mm-editor', () => { show('editor'); EDITOR.open(); });
     const pickedMap = () => { const v = $('#mapsel').value; return v === 'editor' ? EDITOR.current() : v; };

@@ -6,12 +6,12 @@ const AI = (() => {
   const D = DATA;
   /* unit wishes by phase: [unit, weight]; tech follows TECH below */
   const PLAN = {
-    de: { early: [['de_grenadiers', 3], ['de_hmg', 2.2], ['de_mortar', 1.2], ['de_pioneers', .4], ['de_bike', .2], ['de_kettenkrad', .3]], mid: [['de_grenadiers', 2], ['de_hmg', 1.2], ['de_mortar', 1.2], ['de_schreck', 1.5], ['de_221', 1.2], ['de_222', 1.2], ['de_pz2', 1.2], ['de_marder', 1.2], ['de_flak30', .6], ['de_wirbelwind', 1], ['de_nebel', .7], ['de_panzergrenadiers', 2], ['de_at_gun', 1.2], ['de_stug', 2], ['de_251', 1], ['de_sniper', .5]], late: [['de_pz4', 3], ['de_brummbaer', 1], ['de_wirbelwind', .8], ['de_panther', 2], ['de_tiger', .8], ['de_stoss', 1.5], ['de_stug', 2], ['de_panzergrenadiers', 1.5], ['de_grenadiers', 1.5], ['de_at_gun', 1], ['de_pz2', 1]] },
-    us: { early: [['us_riflemen', 3], ['us_hmg', 2], ['us_mortar', 1.2], ['us_engineers', .4], ['us_jeep', .6], ['us_scouts', .5]], mid: [['us_riflemen', 2], ['us_hmg', 2], ['us_mortar', 1.2], ['us_bazooka', 1.5], ['us_m8', 2], ['us_at_gun', 1.2], ['us_halftrack', 1], ['us_sniper', .5], ['us_chaffee', 1.5], ['us_stuart', 1.2]], late: [['us_sherman', 3], ['us_hellcat', 1.5], ['us_dozer', 1], ['us_m10', 1.2], ['us_pershing', 1.2], ['us_riflemen', 2], ['us_at_gun', 1], ['us_bazooka', 1]] },
+    de: { early: [['de_grenadiers', 3], ['de_hmg', 2.2], ['de_mortar', 1.2], ['de_pioneers', .4], ['de_bike', .2], ['de_kettenkrad', .3]], mid: [['de_grenadiers', 2], ['de_hmg', 1.2], ['de_mortar', 1.2], ['de_schreck', 1.5], ['de_221', 1.2], ['de_222', 1.2], ['de_pz2', 1.2], ['de_marder', 1.2], ['de_flak30', .6], ['de_wirbelwind', 1], ['de_nebel', .7], ['de_panzergrenadiers', 2], ['de_at_gun', 1.2], ['de_stug', 2], ['de_251', 1], ['de_sniper', .5]], late: [['de_pz4', 3], ['de_brummbaer', 1], ['de_wirbelwind', .8], ['de_panther', 1.2], ['de_tiger', .8], ['de_stoss', 1.5], ['de_stug', 2], ['de_panzergrenadiers', 1.5], ['de_grenadiers', 1.5], ['de_at_gun', 1], ['de_pz2', 1]] },
+    us: { early: [['us_riflemen', 3], ['us_hmg', 2], ['us_mortar', 1.2], ['us_engineers', .4], ['us_jeep', 2], ['us_scouts', .5]], mid: [['us_riflemen', 2], ['us_hmg', 2], ['us_mortar', 1.2], ['us_bazooka', 1.5], ['us_m8', 2], ['us_at_gun', 1.2], ['us_halftrack', 1], ['us_sniper', .5], ['us_chaffee', 1.5], ['us_stuart', 1.2]], late: [['us_sherman', 3], ['us_hellcat', 1.5], ['us_dozer', 1], ['us_m10', 1.2], ['us_pershing', 1.2], ['us_riflemen', 2], ['us_at_gun', 1], ['us_bazooka', 1]] },
   };
   /* a house or field work a squad can go into: not a cache, a gun pit or a converted bunker */
   const holdable = h => !h.noGarrison && !h.role;
-  const CAP = { de_brummbaer: 1, de_wirbelwind: 1, de_nebel: 1, de_flak30: 1, de_kettenkrad: 1, us_dozer: 1, de_tiger: 1, us_pershing: 1, de_stoss: 2, us_scouts: 1, de_bike: 1, us_jeep: 1, de_mortar: 2, us_mortar: 2, de_hmg: 2, us_hmg: 2, de_sniper: 1, us_sniper: 1, de_251: 1, us_halftrack: 1 };
+  const CAP = { de_brummbaer: 1, de_wirbelwind: 1, de_nebel: 1, de_flak30: 1, de_kettenkrad: 1, us_dozer: 1, de_tiger: 1, us_pershing: 1, de_stoss: 2, us_scouts: 1, de_bike: 1, us_jeep: 1, de_mortar: 1, us_mortar: 1, de_hmg: 2, us_hmg: 2, de_sniper: 1, us_sniper: 1, de_251: 1, us_halftrack: 1 };
   /* Tech order and when each step is taken: once `army` squads are out or after `t` seconds, and (until `vehUntil` s) once
      `veh` fighting vehicles are out. Like a CoH3 player, the German AI picks one tier-2 Kompanie for the match (either
      unlocks the Panzer Kompanie) and adds the other only late; one vehicle, not two, before the top building. (Before:
@@ -21,8 +21,8 @@ const AI = (() => {
   const TECH = {
     us: () => [
       { b: 'us_barracks', army: 0, t: 0 },
-      { b: 'us_wsc', army: 4, t: 220 },
-      { b: 'us_motorpool', army: 6, t: 330 },
+      { b: 'us_motorpool', army: 4, t: 240 },
+      { b: 'us_wsc', army: 6, t: 360 },
       { b: 'us_depot', army: 8, t: 480, veh: 1, vehUntil: 840 },
     ],
     de: (S, G) => {
@@ -243,7 +243,9 @@ const AI = (() => {
     const vehOpts = PLAN[me.side].mid.concat(PLAN[me.side].late).map(([u]) => u).filter((u, i, a) => a.indexOf(u) === i && isFightingVehicle(SIM.unitDef(u)) && buildings.some(b => b.built >= 1 && b.def.produce.includes(u)));
     const vehShort = vehOpts.length > 0 && !!step && vehicles < (step.veh || 0) && G.t < (step.vehUntil || 0);
     // enemy armour: what is in sight now, remembered for a while
-    const armourNow = G.ents.filter(e => !e.dead && e.owner !== me.slot && e.owner >= 0 && e.type === 'vehicle' && e.def.armor && FOG.visible(G, me.slot, e)).length;
+    // (not ultralight vehicles: a Kettenkrad, motorcycle or jeep seen once set the US AI saving for bazookas and AT guns
+    // instead of machine guns for minutes; patch 1.0)
+    const armourNow = G.ents.filter(e => !e.dead && e.owner !== me.slot && e.owner >= 0 && e.type === 'vehicle' && e.def.armor && e.def.cls !== 'ultralight' && FOG.visible(G, me.slot, e)).length;
     if (armourNow >= (S.armour || 0) || G.t - (S.armourT || 0) > ARMOUR_MEMORY) { S.armour = armourNow; S.armourT = G.t; }
     const enemyV = S.armour || 0;
     // ...and what we have against it. Short of it, an anti-tank unit comes before the next building, before the vehicle
@@ -287,7 +289,15 @@ const AI = (() => {
     // nearly there), so infantry spending doesn't eat it
     let saveFor = null;
     if (!wantTech && vehOpts.length && (vehShort || vehicles < 1 + (G.t > 600 ? 2 : 0) + (owned.has(TOP[me.side]) ? 1 : 0))) {
-      if (!S.saveFor || !vehOpts.includes(S.saveFor)) S.saveFor = vehOpts[Math.floor(G.rng() * vehOpts.length)];
+      if (!S.saveFor || !vehOpts.includes(S.saveFor)) {
+        // with the top building up, the tank saved for comes from it, picked by the plan's weights (patch 1.0: an even
+        // pick from every vehicle the buildings made meant mostly light vehicles: 2 Shermans and 3 Panzer IVs in 24
+        // 35-minute matches)
+        const topB = buildings.find(b => b.defId === TOP[me.side] && b.built >= 1);
+        const late = topB ? PLAN[me.side].late.filter(([u]) => vehOpts.includes(u) && topB.def.produce.includes(u)) : [];
+        if (late.length) { let r = G.rng() * late.reduce((a, [, w]) => a + w, 0); S.saveFor = late[0][0]; for (const [u, w] of late) { r -= w; if (r <= 0) { S.saveFor = u; break; } } }
+        else S.saveFor = vehOpts[Math.floor(G.rng() * vehOpts.length)];
+      }
       saveFor = S.saveFor;
       const c = SIM.unitDef(saveFor).cost, fuShort = (c.fu || 0) - me.res.fu, fuRate = Math.max(1, me.income ? me.income.fu : 6) / 60;
       reserve = { mp: fuShort > 0 && fuShort / fuRate > 30 ? 0 : (c.mp || 0), fu: c.fu || 0 };
