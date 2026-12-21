@@ -9,6 +9,8 @@
 //            the middle of it kills fewer men than at the old 1.7 m (24 throws)
 //   AT hold: with two rifle squads to hold the line and no enemy vehicle about, an AI Bazooka squad heads for cover
 //            behind its point, not onto it; with no line squads it takes the point itself
+//   scouts:  an AI Scout squad heading for a point leaves it for another once an enemy squad is seen on it (SCOUT);
+//            with the scout rule off it walks on into them
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
 // Prints 'infantryai ok' when every check holds.
 const path = require('path'), fs = require('fs');
@@ -110,6 +112,24 @@ let atBack = 0, atAlone = 0;
 for (let s = 0; s < 4; s++) { atBack += atHold(2, 800 + s) / 4; atAlone += atHold(0, 800 + s) / 4; }
 console.log(`AI Bazooka squad, no vehicle about: ends ${atBack.toFixed(1)} m from its point with two rifle squads, ${atAlone.toFixed(1)} m alone`);
 check(atBack > 8 && atAlone < 6, 'an AT squad holds back behind the line, and takes the point when there is no line');
+function scoutGoal(on, seed, foeAt) {
+  const keep = { ...AI.SCOUT }; if (!on) Object.assign(AI.SCOUT, { neutral: 0, contested: 0, dist: 0 });
+  const G = SIM.create({ seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const me = G.players[0], hq = SIM.hqOf(G, 0), sc = SIM.spawnSquad(G, 'us_scouts', 0, hq.x + 6, hq.y + 12);
+  if (foeAt != null) {   // an unarmed enemy squad on the point, seen by an unarmed squad of ours 20 m off
+    const p = G.map.points[foeAt], foe = SIM.spawnSquad(G, 'de_grenadiers', 1, p.x + 3, p.y), eye = SIM.spawnSquad(G, 'us_engineers', 0, p.x - 20, p.y);
+    for (const m of [...foe.models, ...eye.models]) m.weapon = null;
+  }
+  for (let i = 0; i < 20; i++) SIM.step(G, SIM.DT);
+  for (let i = 0; i < 4 / SIM.DT; i++) { me.res.mp = me.res.mu = me.res.fu = 0; AI.step(G, 0); SIM.step(G, SIM.DT); }
+  Object.assign(AI.SCOUT, keep);
+  return sc.goalP ? G.map.points.indexOf(sc.goalP) : -1;
+}
+let scLeft = 0, scStay = 0;
+for (let s = 0; s < 4; s++) { const p0 = scoutGoal(false, 800 + s); if (scoutGoal(true, 800 + s, p0) !== p0) scLeft++; if (scoutGoal(false, 800 + s, p0) === p0) scStay++; }
+console.log(`AI Scouts, enemy seen on their point, 4 games: went elsewhere ${scLeft} times; with the rule off kept on ${scStay} times`);
+check(scLeft >= 3 && scStay >= 3, 'scouts leave a contested point to the line');
 function sniperHit(frac) {
   const G = SIM.create({ seed: 77, crewLayout: layout });
   G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
