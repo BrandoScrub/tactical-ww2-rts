@@ -27,7 +27,6 @@ minutes. Single sets of 24 swing by several games on seed alone, so treat a few 
 - **#72** AI squads walk into grenade range of a good target.
 - **#70** Vehicle AI: tanks don't drive across the front of what they're shooting at.
 - **#73** Infantry AI: cover-hugging paths tried and not shipped (no difference); steadier grenade-range test. Docs and a test only.
-- **#74** Vehicle AI notes: why light vehicles weave between their point and their fight; a first fix was tried and dropped. Docs only.
 - **#68** German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches.
 - **#68** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
 - **#68** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.
@@ -36,6 +35,8 @@ minutes. Single sets of 24 swing by several games on seed alone, so treat a few 
 - **#68** US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10 (before #69 sped up fuel).
 - **#68** US AI builds its jeep early (it captures, like the Kettenkrad): after #69 the Kettenkrad gave Germany 7 points to the US's 4 at minute 2, and Germany won 31 of 48. With it: 22 / 26.
 - **#68** German AI builds Panthers as often as the US AI builds Pershings (both are tanks CoH3 keeps in battlegroups).
+- **#74** Vehicle AI notes: why light vehicles weave between their point and their fight; a first fix was tried and dropped. Docs only.
+- **#75** Vehicle AI notes: idle light vehicles are mostly guarding a point being taken (left as is); backing up instead of pivoting on attack-moves was tried and dropped because it shifted balance. Docs only.
 
 ## 0.4 · 2026-12-20 · CoH3 systems and unit AI
 
