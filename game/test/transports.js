@@ -4,7 +4,7 @@
       for population), a third is refused, team weapons are refused; the half-track drives them and unloads them
       behind it, every man accounted for; a move-then-unload order unloads at the spot.
    2. Passengers are reinforced from the half-track; when it is destroyed half the men inside die.
-   3. Healing: nothing heals at a bare HQ any more; the US Medical Station (ordered from the HQ) heals within its reach
+   3. Healing: a bare HQ heals slowly; the US Medical Station (ordered from the HQ) heals within its reach
       and not beyond, and not while under fire; the German HQ heals once its Medical Station upgrade is done; a
       half-track with the Medical Conversion heals near it while it stands still, and the men riding in it.
    4. The AI: in long matches the US builds a Medical Station and the Germans the HQ upgrade, and both ferry squads. */
@@ -72,20 +72,22 @@ for (const side of ['us', 'de']) {
 
 /* 3. healing */
 {
-  // nothing heals at the bare HQ
+  // the bare HQ heals, slowly
   for (const side of ['us', 'de']) {
     const G = fresh(side), hq = SIM.hqOf(G, 0), inf = side === 'us' ? 'us_riflemen' : 'de_grenadiers';
     const p = MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, hq.x + (side === 'us' ? 14 : -14), hq.y + (side === 'us' ? -12 : 12));
     const sq = SIM.spawnSquad(G, inf, 0, p.x, p.y); hurt(sq, .5); const h0 = hpOf(sq);
     run(G, 10);
-    if (hpOf(sq) > h0 + .01) bad.push(`${side}: the HQ heals without a medical source (${h0.toFixed(0)} -> ${hpOf(sq).toFixed(0)})`);
+    const r0 = (hpOf(sq) - h0) / 10 / alive(sq);
+    if (Math.abs(r0 - D.HEAL.hq.rate) > .1) bad.push(`${side}: the bare HQ heals ${r0.toFixed(2)} a man a second, want ${D.HEAL.hq.rate}`);
+    if (D.HEAL.hq.rate * 3 > D.HEAL.conversions.medical.rate) bad.push(`${side}: the HQ heals nearly as fast as a medical source`);
     if (side === 'de') {
       // the HQ upgrade
       SIM.issue(G, [hq.id], { type: 'upgrade', id: 'medical' });
       if (!hq.upgrading) { bad.push('de: the HQ Medical Station upgrade did not start'); continue; }
       run(G, D.HEAL.hqUpgrades.medical.time + 1);
       if (!hq.upgrades || !hq.upgrades.has('medical')) { bad.push('de: the HQ Medical Station upgrade did not finish'); continue; }
-      const h1 = hpOf(sq); run(G, 5);
+      hurt(sq, .4); const h1 = hpOf(sq); run(G, 5);
       const rate = (hpOf(sq) - h1) / 5 / alive(sq);
       if (Math.abs(rate - D.HEAL.hqUpgrades.medical.rate) > .3) bad.push(`de: upgraded HQ heals ${rate.toFixed(2)} a man a second, want ${D.HEAL.hqUpgrades.medical.rate}`);
     }

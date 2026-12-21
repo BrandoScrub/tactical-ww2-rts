@@ -652,7 +652,8 @@ const SIM = (() => {
   }
 
   /* ---------------- healing (CoH3: infantry heal only near a medical source, out of combat; see DATA.HEAL) ----------------
-     Sources: the US Medical Station, the Wehrmacht HQ once its Medical Station upgrade is done, a half-track with the
+     Sources: every HQ, slowly (DATA.HEAL.hq); the US Medical Station, the Wehrmacht HQ faster once its Medical Station
+     upgrade is done, a half-track with the
      Medical Conversion standing still, and the Medical Bunker. Overlapping sources don't add up: the best one heals. */
   function healSources(G) {
     const out = [];
@@ -660,6 +661,7 @@ const SIM = (() => {
       if (b.dead || b.owner < 0) continue;
       if (b.type === 'building' && b.built >= 1) {
         if (b.def.heal) out.push({ owner: b.owner, x: b.x, y: b.y, R: b.def.heal.reach, rate: b.def.heal.rate });
+        if (b.def.retreat) out.push({ owner: b.owner, x: b.x, y: b.y, R: D.HEAL.hq.reach + Math.max(b.w, b.d) / 2, rate: D.HEAL.hq.rate });
         for (const id of b.upgrades || []) { const U2 = D.HEAL.hqUpgrades[id]; if (U2 && U2.rate) out.push({ owner: b.owner, x: b.x, y: b.y, R: U2.reach, rate: U2.rate }); }
       } else if (b.type === 'vehicle' && b.conversion === 'medical' && b.speed < .6) {
         const C = D.HEAL.conversions.medical; out.push({ owner: b.owner, x: b.x, y: b.y, R: C.reach, rate: C.rate, v: b });
