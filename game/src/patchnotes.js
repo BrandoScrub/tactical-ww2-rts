@@ -51,6 +51,14 @@ const PATCH_NOTES = [
     "text": "Vehicle AI: tanks don't drive across the front of what they're shooting at."
    },
    {
+    "tag": "#73",
+    "text": "Infantry AI: cover-hugging paths tried and not shipped (no difference); steadier grenade-range test. Docs and a test only."
+   },
+   {
+    "tag": "#74",
+    "text": "Vehicle AI notes: why light vehicles weave between their point and their fight; a first fix was tried and dropped. Docs only."
+   },
+   {
     "tag": "#68",
     "text": "German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches."
    },

@@ -27,6 +27,7 @@ minutes. Single sets of 24 swing by several games on seed alone, so treat a few 
 - **#72** AI squads walk into grenade range of a good target.
 - **#70** Vehicle AI: tanks don't drive across the front of what they're shooting at.
 - **#73** Infantry AI: cover-hugging paths tried and not shipped (no difference); steadier grenade-range test. Docs and a test only.
+- **#74** Vehicle AI notes: why light vehicles weave between their point and their fight; a first fix was tried and dropped. Docs only.
 - **#68** German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches.
 - **#68** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
 - **#68** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.
