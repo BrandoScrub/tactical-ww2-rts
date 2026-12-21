@@ -1,6 +1,18 @@
 /* Generated from docs/patch-notes.md by tools/patch_notes.py: edit that file, not this one. */
 const PATCH_NOTES = [
  {
+  "v": "1.1",
+  "date": "2026-12-21",
+  "title": "Quick fixes",
+  "about": "",
+  "items": [
+   {
+    "tag": "#77",
+    "text": "The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet."
+   }
+  ]
+ },
+ {
   "v": "1.0",
   "date": "2026-12-21",
   "title": "Faction balance",

@@ -8,6 +8,10 @@ How to add to it: put one line per merged change under the newest version, in me
 `- **#NN** what changed, in plain words`. Start a new `## <version> · <date> · <title>` heading for a new version.
 Balance changes give the AI-vs-AI result they were measured with.
 
+## 1.1 · 2026-12-21 · Quick fixes
+
+- **#77** The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet.
+
 ## 1.0 · 2026-12-21 · Faction balance
 
 Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere: 48 matches of 20 minutes (seeds 101,
