@@ -120,7 +120,9 @@ const houses = G => G.map.houses.filter(h => !h.pit && !h.dead);
   // twelve matches, not six: each has only one to three machine guns, and one parked by a point with no cover swings the
   // share (single matches run 0% to 88%). With six, any combat change moved it 3 points either way across the bar
   // (2026-12-20, unit classes PR: main 42%, the branch 39%, the same rules over twelve other seeds 55% vs 52%).
-  for (const seed of [5, 23, 7, 31, 61, 77, 101, 102, 103, 104, 105, 106]) {
+  // (patch 1.0, PR #68: 24 matches, as twelve still swung 36-59% when one unrelated number changed. On these 24: main
+  // 69%, the PR 52%; on 24 other seeds (201-224, other sides): the PR 55%, main 48%)
+  for (const seed of [5, 23, 7, 31, 61, 77, 101, 102, 103, 104, 105, 106, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212]) {
     const G = SIM.create({ seed, playerSide: seed === 5 || seed > 30 ? 'us' : 'de', crewLayout: layout });
     while (G.t < 600 && !G.over) {
       AI.step(G, 0); AI.step(G, 1); SIM.step(G, SIM.DT);
