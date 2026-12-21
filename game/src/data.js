@@ -180,9 +180,9 @@ const DATA = (() => {
       weaponStats: { garand: { acc: [.8, .64, .35] } },
       upgrades: [{ id: 'bar', name: 'M1918 BAR', cost: { mu: 60 }, time: 30, swap: { index: 1, sprite: 'lmg', weapon: 'bar' } }],
       abilities: ['fragGrenade', 'breach', 'smokeGrenade', 'stickyBomb'] },
-    us_mortar: { name: 'M2 Mortar Team', side: 'us', cls: 'light', role: 'Team Weapon / Light Artillery', glyph: 'mortar', standIn: 'CoH3 fields the 81 mm M1; our art is the 60 mm M2',
+    us_mortar: { name: 'M2 Mortar Team', side: 'us', cls: 'light', role: 'Team Weapon / Light Artillery', glyph: 'mortar', standIn: 'CoH3 fields the 81 mm M1 (its numbers are used since patch 1.0); our art is the 60 mm M2',
       cost: { mp: 240 }, pop: 7, time: 25, upkeep: 7.2, reinforce: 28, hp: 80, speed: 3.6, sight: 35, targetSize: 1.33,
-      models: ['tube_carrier', 'baseplate_carrier', 'rifleman', 'rifleman'], weapons: ['mortar60', null, 'carbine', 'carbine'],
+      models: ['tube_carrier', 'baseplate_carrier', 'rifleman', 'rifleman'], weapons: ['mortar81', null, 'carbine', 'carbine'],   // patch 1.0: CoH3's 81 mm M1 numbers (the 60 mm stand-in was outranged by the GrW 34)
       crewWeapon: 'mortar', vet: [400, 1200, 2400], abilities: ['barrage', 'smokeBarrage'] },
     us_hmg: { name: 'M1919 Machine Gun Team', side: 'us', cls: 'light', role: 'Team Weapon / Suppression', glyph: 'mg',
       cost: { mp: 240 }, pop: 7, time: 25, upkeep: 7, reinforce: 28, hp: 90, speed: 3.6, sight: 35, targetSize: 1.45,
