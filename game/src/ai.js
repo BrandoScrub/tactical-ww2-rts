@@ -21,8 +21,8 @@ const AI = (() => {
   const TECH = {
     us: () => [
       { b: 'us_barracks', army: 0, t: 0 },
-      { b: 'us_motorpool', army: 4, t: 240 },
-      { b: 'us_wsc', army: 6, t: 360 },
+      { b: 'us_wsc', army: 4, t: 220 },
+      { b: 'us_motorpool', army: 6, t: 330 },
       { b: 'us_depot', army: 8, t: 480, veh: 1, vehUntil: 840 },
     ],
     de: (S, G) => {
