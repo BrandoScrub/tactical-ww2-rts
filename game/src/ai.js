@@ -301,9 +301,10 @@ const AI = (() => {
     if (counter) { const c = SIM.unitDef(counter).cost; reserve = { mp: c.mp || 0, fu: Math.max(c.fu || 0, saveFor ? reserve.fu || 0 : 0) }; }
     // healing: the US orders a Medical Station beside the HQ, the Germans the HQ's Medical Station upgrade, once the
     // first building stands (CoH3 players get one early: nothing else heals). Not yet affordable: units wait for it,
-    // unless tech or an anti-tank unit is being saved for
+    // unless tech or an anti-tank unit is being saved for (until MED.late: on the 260 m map the Germans were always
+    // saving for something and went without healing in half the matches)
     const med = medical(G, me, mine, S, buildings, owned, reserve);
-    if (med && !wantTech && !counter) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
+    if (med && (!wantTech && !counter || G.t > MED.late)) reserve = { mp: Math.max(reserve.mp || 0, med.mp || 0), fu: Math.max(reserve.fu || 0, med.fu || 0) };
     // field works (howitzer, bunker, cache): keep the next one's price for a while when it is due (see worksDue)
     const wk = !wantTech && !counter ? worksDue(G, me, mine, S) : null;
     if (wk) reserve = { mp: Math.max(reserve.mp || 0, wk.mp || 0), fu: Math.max(reserve.fu || 0, wk.fu || 0) };
@@ -358,7 +359,7 @@ const AI = (() => {
       if (up) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
     }
   }
-  const MED = { from: 150, convertMu: 160 };
+  const MED = { from: 150, late: 420, convertMu: 160 };   // late: past this, healing goes ahead of tech and anti-tank saving
   const RIDE_FROM = 300;
   /* returns the cost still being waited for, if any */
   function medical(G, me, mine, S, buildings, owned, reserve) {
@@ -369,7 +370,7 @@ const AI = (() => {
     }
     if (G.t < MED.from || !owned.has(me.F.buildings[0])) return null;
     const hqB = SIM.hqOf(G, me.slot); if (!hqB) return null;
-    const spare = c => me.res.mp - (c.mp || 0) >= (reserve.mp || 0) * .8 && me.res.fu - (c.fu || 0) >= (reserve.fu || 0) * .8;
+    const spare = c => G.t > MED.late || me.res.mp - (c.mp || 0) >= (reserve.mp || 0) * .8 && me.res.fu - (c.fu || 0) >= (reserve.fu || 0) * .8;
     let wait = null;
     for (const id of me.F.support || []) {
       const def = D.BUILDINGS[id];
@@ -644,7 +645,7 @@ const AI = (() => {
      Below FIX.low health (or FIX.crit with an engine or gun critical), a vehicle breaks off, backs away from armour or guns in front of it, then
      drives to the repair spot behind the HQ and waits there; the nearest engineers come and fix it. It returns to the
      fight at FIX.done. An immobilised one stays and fights, and engineers go to it when the ground round it is clear. */
-  const FIX = { low: .25, crit: .4, done: .92, backOff: 14, spotSpace: 6 };
+  const FIX = { low: .25, crit: .4, done: .92, backOff: 14, spotSpace: 6, hide: 21 };
   function repairSpot(G, slot, v) {
     const hq = SIM.hqOf(G, slot); if (!hq) return null;
     const ax = hq.rally.x - hq.x, ay = hq.rally.y - hq.y, L = Math.hypot(ax, ay) || 1;
@@ -674,6 +675,48 @@ const AI = (() => {
     const want = Math.atan2(best.y - e.y, best.x - e.x);
     if (Math.abs(U.angNorm(want - e.heading)) > ANGLE.off) e.faceTo = want;
   }
+  /* Casemates (StuG, Marder, Brummbär: a gun in the hull with a 20-24 degree arc). On the move the AI drove past targets
+     it could have shot: the Brummbär had a target in reach but outside its arc 58% of its time in a fight, the Marder 40%,
+     the StuG 33%. CoH3 players stop a casemate and swing the hull onto the target. Here: moving, with something its gun can
+     hurt in reach and sight but outside the arc, it stops (the hull then turns to aim, see COMBAT vehicleFire) and holds
+     CASEMATE.hold s before the range rules may move it again. Stand-in. */
+  const CASEMATE = { hold: 4, reach: .95 };
+  function casemateHold(G, e, visibleEnemies) {
+    const main = e.weapons.length ? D.W[e.weapons[0].id] : null;
+    if (!main || main.turret || main.kind !== 'cannon' || !main.arc || e.owner < 0 || e.fixing || e.order.type === 'reverse' || (e.crit && (e.crit.engine === 2 || e.crit.gun))) return false;
+    if ((e.caseT || 0) > G.t) return true;
+    if (!(e.path && e.path.length)) return false;
+    let t = null, ts = 0;
+    for (const o of visibleEnemies) {
+      const d = Math.hypot(o.x - e.x, o.y - e.y); if (d > main.rng[2] * CASEMATE.reach) continue;
+      const v = COMBAT.weaponDps(main, o, d); if (v > ts && MAP.los(G.map, e.x, e.y, o.x, o.y)) { ts = v; t = o; }
+    }
+    if (!t || Math.abs(U.angNorm(Math.atan2(t.y - e.y, t.x - e.x) - e.heading)) <= main.arc / 2 * Math.PI / 180) return false;
+    SIM.issue(G, [e.id], { type: 'stop' }); e.caseT = G.t + CASEMATE.hold; e.rangeT = Math.max(e.rangeT || 0, e.caseT);
+    return true;
+  }
+  /* An unarmed vehicle (the Kettenkrad) has nothing to fight with: in skirmishes it spent 66% of its life with something
+     that could hurt it in sight, and 15% within 12 m of enemy infantry, driving to points through the fight. Now, with
+     an armed enemy in sight within its reach + UNARMED.pad m, it drives UNARMED.run m away from the nearest one, toward home,
+     and holds that for UNARMED.hold s, then goes back to taking points. Stand-ins. */
+  const UNARMED = { pad: 10, run: 25, hold: 5 };
+  function unarmedAway(G, e, visibleEnemies) {
+    if (e.weapons.length || e.owner < 0 || e.fixing) return false;
+    if ((e.fleeT || 0) > G.t) return true;
+    let foe = null, fd = 1e9;
+    for (const o of visibleEnemies) {
+      const d = Math.hypot(o.x - e.x, o.y - e.y);
+      if (d < fd && d < COMBAT.maxRangeOf(o) + UNARMED.pad && COMBAT.unitDps(o, e, Math.max(1, d)) > 0) { fd = d; foe = o; }
+    }
+    if (!foe) return false;
+    // away from it and toward home: straight away alone ran it into other enemies
+    const hq = SIM.hqOf(G, e.owner), ax = (e.x - foe.x) / (fd || 1), ay = (e.y - foe.y) / (fd || 1);
+    const hd = hq ? Math.hypot(hq.x - e.x, hq.y - e.y) || 1 : 1, hx = hq ? (hq.x - e.x) / hd : 0, hy = hq ? (hq.y - e.y) / hd : 0;
+    const a = Math.atan2(ay + hy, ax + hx), grid = MAP.navGrids(G.map).veh;
+    const q = MAP.nearestOpen(grid, G.map, U.clamp(e.x + Math.cos(a) * UNARMED.run, 3, G.map.w - 3), U.clamp(e.y + Math.sin(a) * UNARMED.run, 3, G.map.h - 3), MAP.mainRegion(G.map, true));
+    SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y }); e.fleeT = G.t + UNARMED.hold;
+    return true;
+  }
   function vehicleFix(G, me, e, visibleEnemies) {
     const crit = e.crit && (e.crit.engine || e.crit.gun);
     if (!e.fixing && (e.hp < e.maxHp * FIX.low || (crit && e.hp < e.maxHp * FIX.crit))) { e.fixing = true; e.backT = 0; }
@@ -686,9 +729,22 @@ const AI = (() => {
     // armour or anti-tank in front: back off first, front plate toward them
     const threat = visibleEnemies.find(o => U.dist2(o.x, o.y, e.x, e.y) < 45 * 45 && (o.type === 'vehicle' || (SIM.weaponOf(o) && SIM.weaponOf(o).kind === 'at') || (o.models && o.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at'))));
     if (threat && !e.backT) {
-      const away = Math.atan2(e.y - threat.y, e.x - threat.x), bx = e.x + Math.cos(away) * FIX.backOff, by = e.y + Math.sin(away) * FIX.backOff;
-      const q = MAP.nearestOpen(MAP.navGrids(G.map).veh, G.map, bx, by, MAP.mainRegion(G.map, true));
-      e.backT = G.t + 6; SIM.issue(G, [e.id], { type: 'reverse', x: q.x, y: q.y }); return true;
+      const away = Math.atan2(e.y - threat.y, e.x - threat.x), grid = MAP.navGrids(G.map).veh;
+      // reverse to the nearest spot behind it (FIX.hide m at most) that no visible gun or tank can see: behind a house,
+      // a crest, trees. It turns for home out of their sight; with none close, the old 14 m. 736 skirmishes: vehicles that
+      // died on the way to repair 104 -> 94 (of about 430 that broke off), all vehicles lost 192 -> 185
+      let q = null;
+      if (FIX.hide) {
+        const guns = visibleEnemies.filter(o => o.type === 'vehicle' || (SIM.weaponOf(o) && SIM.weaponOf(o).kind === 'at') || (o.models && o.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at')));
+        for (let r = 6; r <= FIX.hide && !q; r += 3) for (const a of [0, .45, -.45, .9, -.9]) {
+          const x = e.x + Math.cos(away + a) * r, y = e.y + Math.sin(away + a) * r;
+          if (!MAP.walkable(grid, G.map, x, y) || !MAP.lineClear(grid, G.map, e.x, e.y, x, y)) continue;
+          if (guns.every(o => !MAP.los(G.map, o.x, o.y, x, y))) { q = { x, y }; break; }
+        }
+      }
+      const hid = !!q;
+      if (!q) q = MAP.nearestOpen(grid, G.map, e.x + Math.cos(away) * FIX.backOff, e.y + Math.sin(away) * FIX.backOff, MAP.mainRegion(G.map, true));
+      e.backT = G.t + (hid ? Math.hypot(q.x - e.x, q.y - e.y) / (e.def.speed * .45) + 1 : 6); SIM.issue(G, [e.id], { type: 'reverse', x: q.x, y: q.y }); return true;
     }
     if (e.order.type === 'reverse' && e.backT > G.t) return true;
     if (e.order.type !== 'move' || Math.hypot(e.order.x - spot.x, e.order.y - spot.y) > 3) SIM.issue(G, [e.id], { type: 'move', x: spot.x, y: spot.y });
@@ -1138,7 +1194,7 @@ const AI = (() => {
         if (e.retreating) continue;
         // just back from a retreat: wait to refill
         if (al < e.maxModels && SIM.nearReinforcePoint(G, e) && me.res.mp > e.def.reinforce) { if (e.order.type !== 'idle') SIM.issue(G, [e.id], { type: 'stop' }); continue; }
-      } else if (e.type === 'vehicle') { const fixing = vehicleFix(G, me, e, visibleEnemies); angleArmour(G, e, visibleEnemies); if (fixing) continue; }
+      } else if (e.type === 'vehicle') { const fixing = vehicleFix(G, me, e, visibleEnemies); angleArmour(G, e, visibleEnemies); if (fixing || casemateHold(G, e, visibleEnemies) || unarmedAway(G, e, visibleEnemies)) continue; }
       if (e.type === 'squad' && !e.crew && e.garrison == null && leaveBarrage(G, me, e)) continue;
       // a builder shot at while working leaves the job for cover (a half-dug position is finished later, see fortify);
       // it used to keep digging in the open and lost about a third of its men that way
