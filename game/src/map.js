@@ -14,7 +14,7 @@ const MAP = (() => {
   const HOUSE_ART = { '9x7': 'farmhouse_stair', '6x6': 'cottage', '8x6': 'farmhouse_long', '9x6': 'farmhouse_tower', '7x6': 'farmhouse_small', '7x7': 'farmhouse_square' };
   const STAIR_ART = new Set(['farmhouse_stair', 'farmhouse_tower', 'farmhouse_long']);
   /* Farmyard and roadside objects (maps.js 'objects': {kind, x, y, rot}; art from models/farmyard.py, 'obj_' + kind).
-     Like CoH3's small map props, each blocks a small footprint and gives light cover on the ground round it (CUSHION m
+     Like CoH3's small map props, each blocks a small footprint and gives light cover on the ground round it (CUSHION m, the reach cover lines have in coverAt,
      out from the footprint), so men can use a cart or a woodpile as they would a crater. hx, hy: half the footprint
      along the object's own x and y, about (cx, cy) in its frame; r: a round footprint instead; block: grid flags;
      cover: false for the telegraph pole, too thin to hide behind. Sizes match the models. Stand-ins: CoH3 has no
@@ -30,7 +30,7 @@ const MAP = (() => {
     trough:   { hx: 1.1, hy: .4, block: BI | BV },
     pole:     { r: .15, block: 0, cover: false },
   };
-  const CUSHION = 1.1;
+  const CUSHION = 1.6;
   /* how far (x, y) lies outside object o's footprint, in metres (negative inside) */
   function objDist(o, x, y) {
     const T = OBJECTS[o.kind], c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), dx = x - o.x, dy = y - o.y;
