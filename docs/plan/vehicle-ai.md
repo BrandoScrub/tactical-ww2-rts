@@ -83,6 +83,12 @@ vehicles, or only while the snare is off cooldown as far as the AI could know).
   scores 6 of 10 or better where it is: 256 skirmishes lost 77 → 67, but 12 full matches lost 85 → 93, orders a minute
   in matches unchanged, and 48 balance games US 15 → 16 of 48 with vehicles lost per game up 0.4. Dropped. Next try:
   let the goal picker leave alone a vehicle that has a target in reach, rather than engage claiming it.
+- (Main at 1f6cfea.) Backing up instead of pivoting for any move or attack-move to a spot behind within 24 m (sim
+  `autoRev`, now 16 m and plain moves only): pivot time for the slow turners fell about a fifth (Marder 17% → 14%, Tiger
+  14% → 11%) and 320 skirmishes lost 54 → 47, but balance moved to the US: 34 → 45 of 72 games (seeds 301, 401, 501),
+  with no clear reason (US vehicle losses went up, not down). With plain moves only (the attack-moves left as they are),
+  balance was even (22 → 22 of 48) but pivoting didn't change: the AI's fight moves are already under 16 m. Dropped;
+  worth another look when the balance thread can re-tune after it.
 
 ## What CoH3 does that ours doesn't yet
 
@@ -122,6 +128,7 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
 8. **Slow turners pivot a lot.** Marder 18%, Brummbär and Tiger 17%, Pershing 14%, StuG 13%, Panzer IV, Panther and
    dozer 10% of moving time is turning on the spot. Paths ignore heading. Proposal: a turning cost in vehicle paths,
    reverse to spots behind (already done for short player moves: `autoRev`), arcs instead of pivots.
+   Backing up on attack-moves tried and dropped (it shifted balance; see Tried and dropped).
 9. **Vehicles shoving each other** (done in the fourth PR). In full matches the Chaffee spent 38% of its life overlapping a friendly vehicle,
    the M8 19%, Stuart 14%, M3 13% (US vehicles queue by the Motor Pool and the half-tracks wait by squads). They are
    pushed apart instead of pathing round each other.
@@ -130,6 +137,9 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
     the fight.
 11. **Idle out of the fight.** Chaffee 28%, M8 21%, Stuart 17%, Kettenkrad 15% of their life in matches idle with no
     enemy within 60 m. (The half-tracks' 39-57% is mostly waiting for squads to carry, which is their job now.)
+    Looked into (6 matches, Chaffee, M8, Stuart, 222, Panzer II): most of that time is parked on a neutral or enemy
+    point (victory and fuel first) while our infantry come to take it, which is guarding the capture, and only a sixth on
+    a point already ours. Left as it is.
 
 Fine as it is: stuck time under 8% for every vehicle (the 3 s rescue nudge was hardly ever needed); road use 30-70% of
 distance; player vehicles don't fall back or angle on their own (as in CoH3).
