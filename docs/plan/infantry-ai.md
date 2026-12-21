@@ -152,12 +152,26 @@ Results, main fe3b8fe → PR 2, 6 scenario matches × 10 min (every squad on the
 standing at points, not walking). `balance.js 16 20`, seeds 101 / 501 / 901, US wins: main 5 / 9 / 10 (24 of 48),
 PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
 
+### PR 4: leaving barrages; closing by cover tried (2026-12-20)
+
+- `AI.leaveBarrage` (`BARRAGE`, stand-ins): an AI squad that isn't walking, with an enemy mortar, rocket or howitzer
+  shell due within 1.1 s and landing within 9 m, moves about 13 m away (to cover away from the shell if there is
+  some) and keeps off that rule for 10 s. CoH3 squads don't do this on their own either, but a CoH3 player always does,
+  so the AI does it in their place. Team weapons keep their own rule (`teamSafety`).
+- `node game/test/infantryai.js`: a 6-shell mortar barrage on a Riflemen squad, 12 times: men lost 44 staying, 2
+  leaving. In matches `infantry.js` counts 0.1–0.4 barrage exits a minute per squad type.
+- Closing cover to cover (item 3 below) was built and tried: 24 Riflemen-vs-Grenadiers duels gave the same kills,
+  losses and firing distance on and off (108 / 12, 18.4 vs 17.9 m), because `engage` already walks Riflemen to their
+  best range by cover spots once they're not under fire. Not shipped.
+- `balance.js 16 20`, seeds 101 / 501 / 901, US wins: main 13 / 7 / 4 (24 of 48), PR 4 9 / 8 / 6 (23 of 48); men lost a
+  game US 64.5 → 63.1, DE 49.8 → 50.4. No shift.
+
 ### Next (PR 2 and later)
 
 1. ~~Danger-aware paths~~: PR 3. Still open: cells beside cover could cost less, so squads hug walls on the way.
-2. ~~Snipers~~ and ~~grenade dodge~~: PR 2. Still open: moving out of a mortar barrage once its first shell lands
-   (team weapons do this since PR #42), and closing to grenade range on a good target.
-3. **Close-range squads close by cover:** Riflemen and Panzergrenadiers advance cover to cover toward their best
+2. ~~Snipers~~ and ~~grenade dodge~~: PR 2; ~~leaving barrages~~: PR 4. Still open: closing to grenade range on a
+   good target.
+3. Tried in PR 4, no measurable gain (see there). Still worth a look with flanking: Riflemen and Panzergrenadiers advance cover to cover toward their best
    range when the target is in the open, or flank a target in heavy cover (lowers "firing into heavy cover").
 4. **Wider men spacing in a fight** (about 3 m), so one grenade can't catch half a squad.
 5. **AT squads** with no vehicle in sight hold back in cover behind the line instead of standing in the open.
