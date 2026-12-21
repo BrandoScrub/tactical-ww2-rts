@@ -139,6 +139,7 @@ const HUD = (() => {
     }
     el.mmc = el.mm.querySelector('canvas');
     el.card = el.bottom.querySelector('.card');
+    cardSlots.length = 0; lastPanelKey = '';   // a second match draws into its own buttons, not the first match's (its card stayed blank)
     for (let i = 0; i < 12; i++) {
       const b = h('button', 'slot', `<img><span class="k">${KEYS[i]}</span><span class="cd"></span><span class="cost"></span>`);
       b.addEventListener('click', () => pressSlot(i));

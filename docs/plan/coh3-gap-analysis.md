@@ -220,7 +220,15 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Tried and dropped: earlier WSC (US 12 / DE 36), US Medical Station after the second building (US 13 / DE 35), fast cappers favouring far neutral points (no change in points held; the territory thread owns point picking now).
     - Still open: (points and fuel were fixed by #69: first fuel vehicle about 8 min); US MGs get 3-6% of US kills against 25-29% for the MG 42 (the US MG comes from its third building now); the US AI still loses more men (65 vs 55 a 20-min match).
 
-39. ✅ **Ground effects** (2026-12-21, from the December game analysis). Looks only: a 20-minute AI match on the same seed runs the same before and after.
+39. ✅ **Quick fixes from the whole-game review** (PR #76, 2026-12-21).
+    - Sharpness: the view is drawn at up to 2 canvas pixels per CSS pixel (Graphics: Balanced 1.5, Low 1), at most 4.2 million pixels, and steps down by itself after about 4 s of slow frames (under 28 a second). Stand-in limits; frame rate on a real phone not measured yet. The camera, mouse and drawing code still work in CSS pixels (`RENDER.resize`).
+    - Match dice: a new random seed each match (`G.seed`); it was always 7, so the German AI always went Luftwaffe first. The map keeps its own seed (`mapSeed`), so the painted ground is reused. `?seed=N` in the address replays a match's dice.
+    - The unit roster wraps beside the victory ticker and never covers it, PC and phone.
+    - A second match in one page load had a blank command card (it drew into the first match's buttons): fixed.
+    - `game/test/view.py` (in ship.py) checks all four on PC and phone sizes.
+    - Still open from that review: no sound, the AI never attacks a base and banks munitions, one difficulty, a bare end screen (craters, borders, explosions and wrecks: 40).
+
+40. ✅ **Ground effects** (2026-12-21, from the December game analysis). Looks only: a 20-minute AI match on the same seed runs the same before and after.
     - All drawn in code by `game/src/fxart.js` (sprites painted once at load, lit from the upper left like the unit art), placed by `render.js`. No artkit change was needed.
     - Craters: 14 height-mapped ones (ragged bowl, raised lip, thrown earth, some double hits) in place of the flat ringed oval; newer ones throw earth over older ones. Blast soot is rayed.
     - Explosions: star flash, ragged fire, jets of earth, ground dust and a leaning smoke column in place of the white and grey balls. Vehicles burn blacker, houses go down in dust. Smoke grenades use the same billows.

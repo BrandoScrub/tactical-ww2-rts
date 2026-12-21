@@ -4,7 +4,7 @@ Erase removes it, Undo brings it back, a sketch stroke and a note go on the note
 Play > Watch AI starts a match on the edited map. Prints 'editor ok' when every step holds; screenshots in /tmp/shots."""
 import asyncio, os, sys
 from playwright.async_api import async_playwright
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html?seed=7'
 SHOTS = '/tmp/shots'
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 

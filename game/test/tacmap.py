@@ -5,7 +5,7 @@ closes the map; M and Esc close it. Phone: the map button opens it, tap a squad 
 switch beside the card, the close button. Prints 'tacmap ok' when every step holds."""
 import asyncio, os, sys
 from playwright.async_api import async_playwright
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html?seed=7'
 SHOTS = '/tmp/shots'
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 

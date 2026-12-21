@@ -1,7 +1,7 @@
 """Open the game in headless Chrome, start a match, play a little, save screenshots and report console errors."""
 import sys, time, asyncio
 from playwright.async_api import async_playwright
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html?seed=7'
 OUT = sys.argv[2] if len(sys.argv) > 2 else '/tmp/shots'
 SIDE = sys.argv[3] if len(sys.argv) > 3 else 'us'
 import os; os.makedirs(OUT, exist_ok=True)

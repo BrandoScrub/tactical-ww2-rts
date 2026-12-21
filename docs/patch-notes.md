@@ -10,6 +10,7 @@ Balance changes give the AI-vs-AI result they were measured with.
 
 ## 1.1 · 2026-12-21 · Fixes and looks
 
+- **#76** The battlefield is drawn at the screen's own sharpness (it was blurry on phones); every match rolls its own dice, so the AI no longer opens the same way each time; unit icons no longer cover the enemy score; the command buttons work in a second match without reloading the page.
 - **#78** Ground effects: craters are dug into the ground and all differ; explosions throw up earth, fire and drifting smoke; territory borders are smooth lines; wrecks are burnt out, some with the turret blown off; wheat stands and gets trampled; telegraph poles have wires. Looks only, nothing plays differently.
 
 ## 1.0 · 2026-12-21 · Faction balance
