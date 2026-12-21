@@ -43,6 +43,14 @@ const PATCH_NOTES = [
     "text": "AI takes territory like a player: capturers spread one to a point, fuel and munitions before VPs early, quiet held points left, lost points won back, enemy points that cut others off preferred. Fuel a minute went from about 14 (US) and 20 (Germany) to about 25 each; the first fuel vehicle now comes at about 8 minutes instead of 13 to 15."
    },
    {
+    "tag": "#72",
+    "text": "AI squads walk into grenade range of a good target."
+   },
+   {
+    "tag": "#70",
+    "text": "Vehicle AI: tanks don't drive across the front of what they're shooting at."
+   },
+   {
     "tag": "#68",
     "text": "German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches."
    },
