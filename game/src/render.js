@@ -531,6 +531,7 @@ const RENDER = (() => {
     R.under = [];                                         // squads and vehicles shown this frame (trees over them fade)
     for (const e of G.ents) if (!e.dead && (e.type === 'squad' || e.type === 'vehicle') && FOG.shown(G, e)) R.under.push(e);
     for (const t of G.map.trees) if (vis(t.x, t.y, 160)) list.push({ d: t.x + t.y, f: () => drawTree(c, t, k) });
+    for (const o of G.map.objects || []) if (vis(o.x, o.y, 160)) list.push({ d: o.x + o.y, f: () => drawObject(c, o, k) });
     const shadows = [];
     for (const h of G.map.houses) {
       if (h.pit) { if (!h.dead && vis(h.x, h.y, 120) && FOG.shownAt(G, h.x, h.y, h.owner)) { list.push({ d: h.x + h.y - 2.2, f: () => drawPit(G, c, h, k, false) }); list.push({ d: h.x + h.y + 1.6, f: () => drawPit(G, c, h, k, true) }); } continue; }
@@ -644,6 +645,15 @@ const RENDER = (() => {
     const sp = treeSprite(t.kind, t.seed), s = .55 * k * t.s;
     c.fillStyle = 'rgba(20,24,10,.28)'; c.beginPath(); c.ellipse(sx + 10 * s, sy + 3 * s, (t.kind === 'olive' ? 50 : 16) * s, (t.kind === 'olive' ? 22 : 8) * s, 0, 0, U.TAU); c.fill();
     c.drawImage(sp.c, sx - sp.ax * s, sy - sp.ay * s, sp.c.width * s, sp.c.height * s);
+  }
+  /* a farmyard or roadside object (map.js OBJECTS; art models/farmyard.py as 'obj_' + kind): a soft shadow the size of
+     its footprint, then the sprite turned to its heading; without the art, a plain brown mound */
+  function drawObject(c, o, k) {
+    const [sx, sy] = toScreen(o.x, o.y), T = MAP.OBJECTS[o.kind], rr = MAP.objRadius(o), tall = o.kind === 'pole' || o.kind === 'haystack' || o.kind === 'shrine';
+    c.fillStyle = 'rgba(20,24,10,.24)'; c.beginPath(); c.ellipse(sx + (tall ? 8 : 4) * k, sy + 2 * k, (rr * 22 + 6) * k, (rr * 11 + 3) * k, 0, 0, U.TAU); c.fill();
+    if (drawProp(c, 'obj_' + o.kind, sx, sy, k, o.rot)) return;
+    if (!T || !T.block) return;
+    c.fillStyle = '#7a6040'; c.beginPath(); c.ellipse(sx, sy - 8 * k, rr * 20 * k, rr * 10 * k + 6 * k, 0, 0, U.TAU); c.fill();
   }
   function box(c, x0, y0, x1, y1, z0, z1, top, left, right) {
     const P = (x, y, z) => toScreen(x, y, z);

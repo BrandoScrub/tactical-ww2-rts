@@ -28,6 +28,7 @@ const EDITOR = (() => {
     { id: 'tree', label: 'Tree', list: 'trees', hint: 'Tap to plant a single tree.' },
     { id: 'hill', label: 'Hill', list: 'hills', hint: 'Tap to raise a hill; set its size and height below.' },
     { id: 'point', label: 'Point', list: 'points', hint: 'Tap to place a capture point; pick its kind below.' },
+    { id: 'object', label: 'Object', list: 'objects', hint: 'Tap to place a farmyard or roadside object (cart, hay, well, shrine...): light cover round it; most stop vehicles.' },
     { id: 'crater', label: 'Crater', list: 'craters', hint: 'Tap to place a shell crater (light cover).' },
     { id: 'base', label: 'Base', list: 'bases', hint: 'Tap to move a base. Base 1 is the left one.' },
     { id: 'note', label: 'Note', list: 'notes', hint: 'Tap to pin a text note (not in the game: for showing what you want).' },
@@ -44,6 +45,7 @@ const EDITOR = (() => {
     hills: [['r', 'Size m', [6, 8, 10, 13, 16, 20, 25, 30]], ['h', 'Height m', [1, 2, 3, 4, 5, 6, 8]]],
     points: [['type', 'Kind', ['standard', 'munitions', 'fuel', 'victory']]],
     craters: [['r', 'Size m', [1.5, 2, 2.5, 3]]],
+    objects: [['kind', 'Object', ['haystack', 'haybales', 'cart', 'well', 'woodpile', 'casks', 'shrine', 'trough', 'pole']], ['rot', 'Facing', 'heading']],
     bases: [['slot', 'Base', [0, 1]]],
     notes: [['text', 'Text', 'text'], ['color', 'Colour', NOTE_COL]],
   };
@@ -52,12 +54,12 @@ const EDITOR = (() => {
   let def = null, cv = null, g = null, cam = { u: 0, v: 0, k: 3 }, tool = 'select', sel = null, draft = null, dirty = true, open_ = false;
   let mirror = false, grid = true, undo = [], redo = [], img = null, imgOpt = { alpha: .5, mode: 'map', turn: 0 }, check = null, shown = false;
   const opt = { road: { kind: 'road' }, track: { kind: 'track' }, field: { kind: 'wheat', rot: 0 }, house: { w: 9, d: 7 }, tree: { kind: 'olive' },
-    treeline: { kind: 'cypress', gap: 5 }, hill: { r: 13, h: 4 }, point: { type: 'standard' }, crater: { r: 2 }, base: { slot: 0 }, note: { color: NOTE_COL[0], text: 'Note' }, sketch: { color: NOTE_COL[0] } };
+    treeline: { kind: 'cypress', gap: 5 }, hill: { r: 13, h: 4 }, point: { type: 'standard' }, crater: { r: 2 }, object: { kind: 'cart', rot: 0 }, base: { slot: 0 }, note: { color: NOTE_COL[0], text: 'Note' }, sketch: { color: NOTE_COL[0] } };
 
   /* ---------------- the map data ---------------- */
   function blank() {
     return { id: 'custom', name: 'My map', w: 260, h: 260, swell: .35, bases: [{ x: 39, y: 221 }, { x: 221, y: 39 }], points: [], roads: [], fields: [], houses: [],
-      walls: [], hedges: [], sandbags: [], trees: [], treelines: [], hills: [], craters: [], notes: [] };
+      walls: [], hedges: [], sandbags: [], trees: [], treelines: [], hills: [], craters: [], objects: [], notes: [] };
   }
   function tidy(d) {
     const b = blank();
@@ -148,6 +150,14 @@ const EDITOR = (() => {
     // trees
     const treeDot = (t, x, y) => { g.fillStyle = t === 'cypress' ? '#1f3d1c' : '#4c6630'; g.beginPath(); g.arc(x, y, (t === 'cypress' ? 1.2 : 2) * k, 0, 7); g.fill(); };
     for (const t of def.trees) { const [x, y] = toS(t.x, t.y); treeDot(t.kind, x, y); }
+    // farmyard objects: their footprint (map.js OBJECTS), turned to their heading
+    for (const o of def.objects) {
+      const T = MAP.OBJECTS[o.kind]; if (!T) continue;
+      g.fillStyle = o.kind === 'haystack' || o.kind === 'haybales' ? '#d9bf6a' : o.kind === 'pole' ? '#3a2e22' : ['well', 'trough', 'shrine'].includes(o.kind) ? '#cfcac0' : '#8a6440';
+      if (T.r) { const [x, y] = toS(o.x, o.y); g.beginPath(); g.arc(x, y, Math.max(1.5, T.r * k), 0, 7); g.fill(); continue; }
+      const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const u = a * T.hx + (T.cx || 0), v = b * T.hy + (T.cy || 0); return [o.x + u * c - v * s, o.y + u * s + v * c]; });
+      path(P, true); g.fill(); g.strokeStyle = 'rgba(30,20,10,.6)'; g.lineWidth = 1; g.stroke();
+    }
     for (const tl of def.treelines) {
       const P = tl.pts, gap = tl.gap || 5;
       for (let i = 0; i < P.length - 1; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / gap)); for (let j = i ? 1 : 0; j <= n; j++) { const [x, y] = toS(ax + (bx - ax) * j / n, ay + (by - ay) * j / n); treeDot(tl.kind, x, y); } }
@@ -213,6 +223,7 @@ const EDITOR = (() => {
     const order = [['notes', n => n.pts ? segNear(n.pts) : Math.hypot(wx - n.x, wy - n.y) < tol + 4], ['bases', b => Math.hypot(wx - b.x, wy - b.y) < 6 + tol],
       ['points', p => Math.hypot(wx - p.x, wy - p.y) < 4 + tol], ['houses', h => Math.abs(wx - h.x) < h.w / 2 + tol * .4 && Math.abs(wy - h.y) < h.d / 2 + tol * .4],
       ['trees', t => Math.hypot(wx - t.x, wy - t.y) < 2 + tol * .5], ['craters', c => Math.hypot(wx - c.x, wy - c.y) < c.r + tol * .5],
+      ['objects', o => Math.hypot(wx - o.x, wy - o.y) < 1.5 + tol * .5],
       ['walls', l => segNear(l)], ['hedges', l => segNear(l)], ['sandbags', l => segNear(l)], ['treelines', l => segNear(l.pts)], ['roads', r => segNear(r.pts)],
       ['hills', h => Math.abs(Math.hypot(wx - h.x, wy - h.y) - h.r) < tol || Math.hypot(wx - h.x, wy - h.y) < tol], ['fields', f => MAP.inPoly(f.pts, wx, wy)]];
     for (const [list, f] of order) for (let i = def[list].length - 1; i >= 0; i--) if (f(def[list][i])) return { list, i };
@@ -233,6 +244,7 @@ const EDITOR = (() => {
     if (mirror && list !== 'notes' && list !== 'bases') {
       const c = clone(it);
       if (c.pts) c.pts = c.pts.map(p => turned(...p)); else if (Array.isArray(c)) c.forEach((p, i) => { c[i] = turned(...p); }); else [c.x, c.y] = turned(c.x, c.y);
+      if (list === 'objects') c.rot = ((c.rot || 0) + Math.PI) % U.TAU;
       def[list].push(c);
     }
     sel = { list, i: def[list].length - (mirror && list !== 'notes' && list !== 'bases' ? 2 : 1) };
@@ -247,6 +259,7 @@ const EDITOR = (() => {
       case 'hill': addItem('hills', { x, y, r: o.r, h: o.h }); break;
       case 'point': addItem('points', { type: o.type, x, y }); break;
       case 'crater': addItem('craters', { x, y, r: o.r }); break;
+      case 'object': addItem('objects', { kind: o.kind, x, y, rot: o.rot || 0 }); break;
       case 'note': addItem('notes', { x, y, text: o.text || 'Note', color: o.color }); break;
       case 'base': {
         const s = +o.slot; def.bases[s] = { x, y };
@@ -359,7 +372,7 @@ const EDITOR = (() => {
     $('#ed-hint').textContent = draft ? (draft.poly ? `${draft.pts.length} corners. Tap more, then Done.` : `${draft.pts.length} points. Tap more, then Done.`) : T.hint;
     if (draft) { btn('Done', finishDraft, 'go'); btn('Back one', () => { draft.pts.pop(); if (!draft.pts.length) draft = null; dirty = true; panel(); }); btn('Cancel', () => { draft = null; dirty = true; panel(); }); }
     let it = null, list = T.list, o = opt[tool];
-    if (sel) { it = def[sel.list][sel.i]; list = sel.list; o = it; span(({ roads: 'Road', fields: 'Field', houses: 'House', walls: 'Wall', hedges: 'Hedge', sandbags: 'Sandbags', treelines: 'Tree row', trees: 'Tree', hills: 'Hill', points: 'Point', craters: 'Crater', bases: 'Base', notes: 'Note' })[list] + ':'); }
+    if (sel) { it = def[sel.list][sel.i]; list = sel.list; o = it; span(({ roads: 'Road', fields: 'Field', houses: 'House', walls: 'Wall', hedges: 'Hedge', sandbags: 'Sandbags', treelines: 'Tree row', trees: 'Tree', hills: 'Hill', points: 'Point', craters: 'Crater', objects: 'Object', bases: 'Base', notes: 'Note' })[list] + ':'); }
     if (!it && !o) return;
     const set = (k, v) => { if (it) { change(); it[k] = v; changed(); } else { o[k] = v; panel(); } };
     for (const [k, name, kind] of PROPS[list] || []) {
@@ -373,6 +386,9 @@ const EDITOR = (() => {
         span(name); add(s);
       } else if (kind === 'turn') {
         btn('Turn', () => { if (it) change(); if (o.w === o.d) o.turn = o.turn ? 0 : 1; else [o.w, o.d] = [o.d, o.w]; if (it) changed(); else panel(); });
+      } else if (kind === 'heading') {
+        span(name); const s = document.createElement('input'); s.type = 'range'; s.min = 0; s.max = 345; s.step = 15; s.value = Math.round(((o.rot || 0) * 180 / Math.PI % 360 + 360) % 360);
+        s.onchange = () => set('rot', +s.value * Math.PI / 180); add(s);
       } else if (kind === 'angle') {
         span(name); const s = document.createElement('input'); s.type = 'range'; s.min = 0; s.max = 180; s.step = 15; s.value = Math.round((o.rot || 0) * 180 / Math.PI);
         s.onchange = () => set('rot', +s.value * Math.PI / 180); add(s);
@@ -403,7 +419,7 @@ const EDITOR = (() => {
       for (const p of r.problems) { const mm = /\((\d+), (\d+)\)/.exec(p); if (mm) check.marks.push([+mm[1], +mm[2]]); }
       html += `<b>${r.problems.length ? r.problems.length + ' problem' + (r.problems.length > 1 ? 's' : '') : 'Playable'}</b>`;
       if (r.problems.length) html += '<ul>' + r.problems.map(p => `<li class="bad">${esc(p)}</li>`).join('') + '</ul>';
-      html += `<div class="dim">${m.houses.length} houses, ${m.points.length} points, ${m.trees.length} trees</div>`;
+      html += `<div class="dim">${m.houses.length} houses, ${m.points.length} points, ${m.trees.length} trees, ${m.objects.length} objects</div>`;
       if (r.sides.length) {
         const n = (S, t) => S.nearest[t] == null ? '-' : Math.round(S.nearest[t]) + ' m';
         html += '<table><tr><th>Walk from</th><th>Base 1</th><th>Base 2</th></tr>' + ['standard', 'munitions', 'fuel', 'victory'].map(t => `<tr><td>nearest ${t}</td><td>${n(r.sides[0], t)}</td><td>${n(r.sides[1], t)}</td></tr>`).join('')
