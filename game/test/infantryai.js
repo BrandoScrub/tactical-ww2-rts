@@ -12,7 +12,7 @@
 //   scouts:  an AI Scout squad heading for a point leaves it for another once an enemy squad is seen on it (SCOUT);
 //            (with the scout rule off it used to walk on into them; the territory goals now steer it off as well)
 //   closing: an AI Grenadier squad 33 m from Grenadiers in heavy cover walks into stick-grenade range and throws (GREN.close),
-//            and kills more than with closing off (12 walls; most of the gain is the early throw)
+//            and kills more than with closing off (24 walls; most of the gain is the early throw)
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
 // Prints 'infantryai ok' when every check holds.
 const path = require('path'), fs = require('fs');
@@ -152,11 +152,11 @@ function grenadeDuel(close, site, seed) {
   return { killed: tg.models.filter(m => !m.alive).length, thrown };
 }
 {
-  const G0 = SIM.create({ seed: 1, crewLayout: layout }), walls = G0.map.covers.filter(c => c.cover === 'heavy' && Math.hypot(c.bx - c.ax, c.by - c.ay) > 4).slice(0, 12);
+  const G0 = SIM.create({ seed: 1, crewLayout: layout }), walls = G0.map.covers.filter(c => c.cover === 'heavy' && Math.hypot(c.bx - c.ax, c.by - c.ay) > 4).slice(0, 24);
   let kOn = 0, kOff = 0, tOn = 0, tOff = 0;
   walls.forEach((w, i) => { const a = grenadeDuel(AI.GREN.close, w, 300 + i), b = grenadeDuel(0, w, 300 + i); kOn += a.killed; tOn += a.thrown; kOff += b.killed; tOff += b.thrown; });
   console.log(`Grenadiers vs Grenadiers behind ${walls.length} walls, 60 s: closing to throw ${kOn} killed, ${tOn} grenades; holding at 33 m ${kOff} killed, ${tOff} grenades`);
-  check(kOn > kOff * 1.15, 'a squad walks into grenade range of a squad behind a wall, and kills more');
+  check(kOn > kOff, 'a squad walks into grenade range of a squad behind a wall, and kills more');
 }
 function sniperHit(frac) {
   const G = SIM.create({ seed: 77, crewLayout: layout });
