@@ -211,7 +211,8 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
   to cover there if there is some, and holds that for 6 s; it throws on arrival. Not into a set-up MG lane, and only
   when its fire at that range is at least 0.8 of the target's back.
 - `node game/test/infantryai.js`: Grenadiers 33 m from Grenadiers behind 12 walls, 60 s: 53 killed closing, 40
-  holding. Scratch duels at 24 walls: Grenadiers vs Grenadiers killed 90 / lost 21 (closing) against 74 / 33;
+  holding. After the territory goals (#69) landed: 24 walls, 80 against 72 (the test now checks only that closing kills
+  more; the 12-wall margin had shrunk to 48 / 40). Scratch duels at 24 walls: Grenadiers vs Grenadiers killed 90 / lost 21 (closing) against 74 / 33;
   Grenadiers vs Riflemen 45 / 45 against 20 / 23 (a bloodier, even trade); Riflemen vs Grenadiers unchanged (they
   close anyway, best range 9 m).
 - `infantry.js` 8 × 18 min, seed 101: grenades a minute, Grenadiers 0.25 → 0.30; firing into heavy cover, Riflemen
@@ -221,7 +222,11 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
 
 ### Next (PR 2 and later)
 
-1. ~~Danger-aware paths~~: PR 3. Still open: cells beside cover could cost less, so squads hug walls on the way.
+1. ~~Danger-aware paths~~: PR 3. Cover-hugging tried 2026-12-21, not shipped: `threatLayer` charged ground behind
+   cover from each enemy 0.3 (heavy) / 0.6 (light) of the cost. Over 40 paths past a seen Grenadier squad, metres
+   walked exposed inside its reach were 176 with it and 177 without: the danger cost already sends paths round the
+   enemy's reach, so there is little exposed ground left for cover to shorten. Matches (8 × 18 min) showed no change
+   beyond the noise.
 2. ~~Snipers~~ and ~~grenade dodge~~: PR 2; ~~leaving barrages~~: PR 4; ~~closing to grenade range~~: PR 8.
 3. Tried in PR 4, no measurable gain (see there). Still worth a look with flanking: Riflemen and Panzergrenadiers advance cover to cover toward their best
    range when the target is in the open, or flank a target in heavy cover (lowers "firing into heavy cover").
@@ -233,6 +238,8 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
    duels at the Valle's 49 covers with a rise within 30 m, Riflemen (best range 9 m) never took the rise, and
    Grenadiers (34 m) fired from it 2 % of the time: kills 35 vs 33, losses 12 vs 11. In matches "firing from high
    ground" stayed at 0–6 %. The Valle's rises are too few and too far from the cover to matter.
+
+What is left on this list: flanking a target in heavy cover (item 3) and Scouts spotting for mortars (item 6).
 
 Open question for the owner: should **player** squads get any of this (cover on arrival already matches CoH3)? CoH3
 leaves it to the player, so for now it is AI-only, plus the player's attack-move through `AI.assist`.
