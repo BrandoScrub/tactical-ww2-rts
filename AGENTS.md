@@ -23,6 +23,8 @@ source). Read the ones that touch your task before working, and update them in t
   analysis.
 - `vehicle-ai.md`: how each vehicle moves and fights under the AI, measured, and what is left to fix
   (`game/test/vehicles_study.js`).
+- `territory-ai.md`: how the AI picks which points to take and hold, measured against how CoH3 players spread over
+  the map (`game/test/territory.js`).
 
 **Where things go**
 
