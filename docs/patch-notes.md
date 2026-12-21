@@ -11,7 +11,8 @@ Balance changes give the AI-vs-AI result they were measured with.
 ## 1.0 · 2026-12-21 · Faction balance
 
 Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere, 48 matches of 20 minutes over four sets
-of seeds, and 24 matches of 35 minutes. Before 1.0: US 14 / Germany 34 at 20 minutes (with #61 and #63).
+of seeds, and 24 matches of 35 minutes. Before 1.0 (with #61 to #65): US 14 / Germany 34 at 20 minutes, 9 / 15 at 35
+minutes. After: US 23 / Germany 25 at 20 minutes, 10 / 14 at 35 minutes.
 
 - **#63** Both HQs slowly heal infantry within 25 m of their walls when out of combat (0.8 health a second; medical sources stay four times faster).
 - **#65** Squads stand looser in a fight.
@@ -21,7 +22,8 @@ of seeds, and 24 matches of 35 minutes. Before 1.0: US 14 / Germany 34 at 20 min
 - **#PATCH1** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
 - **#PATCH1** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.
 - **#PATCH1** AI: at most one mortar at a time (was two). Mortars took about 30% of all kills.
-- **#PATCH1** AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. German Panzer IVs went from 3 to 9 in 24 long matches, Panthers from 1 to 3.
+- **#PATCH1** AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. In 24 matches of 35 minutes, Panzer IVs went from 3 to 15 and Panthers from 1 to 6.
+- **#PATCH1** US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10.
 
 ## 0.4 · 2026-12-20 · CoH3 systems and unit AI
 

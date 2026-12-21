@@ -201,11 +201,18 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Point income values unchanged here: CoH3 3.0 values (standard +8 mp, munitions ~+13, fuel ~+5, VPs nothing) sized for this mix gave US 1 / DE 15 (US fuel income fell to its base +6), so they go in with the economy work.
     - Stand-ins sized to the old map and not rescaled: howitzer range 150 m (CoH3's US gun auto-fires to 110 m), AI distances (builders stay within 75 m of the HQ, mines by points within 110 m).
 
+37. ✅ **Patch 1.0: faction balance** (2026-12-21). Every change and its numbers are in `docs/patch-notes.md` (also main menu > Patch notes in the game).
+    - Measured with `node game/test/balance.js`, 48 matches × 20 min over seeds 101/1101/2101/3101 and 24 × 35 min. Main with #61-#65: US 14 / DE 34 (20 min), US 9 / DE 15 (35 min). Patch 1.0: US 23 / DE 25 (20 min), US 10 / DE 14 (35 min).
+    - Data: German motorcycle from the Infanterie Kompanie at 200 mp (stand-in unit; from the HQ at 160 it killed a US Scout squad a match by minute 8). US mortar uses CoH3's 81 mm M1 numbers (`mortar81`, as the GrW 34); the model is still the 60 mm M2.
+    - AI: ultralight vehicles don't count as armour for anti-tank saving; at most one mortar; once the top building stands it saves for that building's tanks by plan weight (24 × 35 min, with the Motor Pool change: Shermans 2 → 8, M10 4 → 10, Panzer IV 3 → 15, Panther 1 → 6); the US builds its Motor Pool before the Weapon Support Center.
+    - Tried and dropped: earlier WSC (US 12 / DE 36), US Medical Station after the second building (US 13 / DE 35), fast cappers favouring far neutral points (no change in points held; the territory thread owns point picking now).
+    - Still open: both AIs leave about 9 of 19 points neutral at minute 10, so fuel stays short and first fuel vehicles come at 13-15 min; US MGs get 3-6% of US kills against 25-29% for the MG 42 (the US MG comes from its third building now); the US AI still loses more men (65 vs 55 a 20-min match).
+
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
 - **Still missing from the CoH3 core rosters:** only the Jäger squad's own look (it needs data, not a model; the Panzerschreck squad stands in). See 31.
 - **AI takes about half the points** on the 260 m map (US 3.4, DE 6.0 of 19 held on average, 36). CoH3 players hold most of them.
-- **Mortars take a large share of kills in AI vs AI** (~30% for the US after PR #37; was about half before). Mostly the AI building many mortars; worth watching in playtest.
+- **Mortars take a large share of kills in AI vs AI** (~30% for the US after PR #37; was about half before; patch 1.0 caps the AI at one mortar: US 22-26%, DE 12-14%). Mostly the AI building many mortars; worth watching in playtest.
 - **US MGs still underperform** in AI games (2–7 kills a match against 14–15 for German MGs after PR #37). The US AI builds about 1 against the German 2.5: its MG comes from the second building. 2026-12-20: the US mid-game MG weight went 1.2 → 2 (about 0.5 → 1.1 a match in `teamai.js` runs); see `unit-ai-team-weapons.md`.
 - **Panzerschreck vs Bazooka:** the Panzerschreck squad does about 2.4× the Bazooka squad's damage to vehicles (CoH3 numbers, bazooka damage 60 vs 160). Not changed.
 - **German first fuel vehicle about 3 minutes earlier** than the US (about 9 vs 12 min, see 35). It follows map control: the US AI holds fewer points (about 4.5 vs 5.4 of 13) and gets about 15 fuel a minute against 18. Teching the US AI earlier made it worse. It belongs with faction balance, and with US MGs underperforming.
@@ -213,7 +220,7 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
 - **Unit class rules** (14c, 14d): done 2026-12-20. Still open: class-based rules for transports, and battlegroup abilities that only hit some classes. Snipers as elite was my call.
 - **Half-track towing, the Medics upgrade, Assault Carrier and other conversions** (33) aren't in.
 - **Fuel income** (checked, see 35): matches CoH3 3.0 per side. Medium tanks still seldom come within 20 minutes for the US AI (it reaches the Tank Depot in few matches), and heavy tanks and howitzers stay rare.
-- **Faction balance**: PR #37 measured 8 / 8 over 16 matches; on other seeds (16×22 min, PR #38) it's US 4 / DE 12 with or without PR #38. The gap is still there. Recheck with `node game/test/balance.js` after balance changes. Main on 2026-12-20, 48×20 min: US 23 / DE 25; after 35 (German AI fields StuGs and tanks): US 16 / DE 32. Next: the US AI's answer to armour and its route to the Tank Depot.
+- **Faction balance** (see 37 for patch 1.0: US 23 / DE 25 at 20 min, 10 / 14 at 35 min): PR #37 measured 8 / 8 over 16 matches; on other seeds (16×22 min, PR #38) it's US 4 / DE 12 with or without PR #38. The gap is still there. Recheck with `node game/test/balance.js` after balance changes. Main on 2026-12-20, 48×20 min: US 23 / DE 25; after 35 (German AI fields StuGs and tanks): US 16 / DE 32. Next: the US AI's answer to armour and its route to the Tank Depot.
 - **HMG team in a position shows no unit icon** (seen in a screenshot on 2026-11-22; the rifle squad's shows). Not looked into yet.
 - **Watch AI still shows the US unit roster** (top right) and US resource panel; minor, not yet hidden.
 - **Player vehicles don't fall back on their own** (only the AI's do; the player gets an alert), matching CoH3. Say if they should.

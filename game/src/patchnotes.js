@@ -4,7 +4,7 @@ const PATCH_NOTES = [
   "v": "1.0",
   "date": "2026-12-21",
   "title": "Faction balance",
-  "about": "Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere, 48 matches of 20 minutes over four sets of seeds, and 24 matches of 35 minutes. Before 1.0: US 14 / Germany 34 at 20 minutes (with #61 and #63).",
+  "about": "Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere, 48 matches of 20 minutes over four sets of seeds, and 24 matches of 35 minutes. Before 1.0 (with #61 to #65): US 14 / Germany 34 at 20 minutes, 9 / 15 at 35 minutes. After: US 23 / Germany 25 at 20 minutes, 10 / 14 at 35 minutes.",
   "items": [
    {
     "tag": "#63",
@@ -40,7 +40,11 @@ const PATCH_NOTES = [
    },
    {
     "tag": "#PATCH1",
-    "text": "AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. German Panzer IVs went from 3 to 9 in 24 long matches, Panthers from 1 to 3."
+    "text": "AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. In 24 matches of 35 minutes, Panzer IVs went from 3 to 15 and Panthers from 1 to 6."
+   },
+   {
+    "tag": "#PATCH1",
+    "text": "US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10."
    }
   ]
  },
