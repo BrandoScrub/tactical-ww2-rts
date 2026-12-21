@@ -166,6 +166,17 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
 - `balance.js 16 20`, seeds 101 / 501 / 901, US wins: main 13 / 7 / 4 (24 of 48), PR 4 9 / 8 / 6 (23 of 48); men lost a
   game US 64.5 → 63.1, DE 49.8 → 50.4. No shift.
 
+### PR 5: looser squads in a fight (2026-12-21)
+
+- `SIM.STAND.fight` (stand-in, 2.6 m): a squad that stops with an enemy in sight within 42 m stands with its men 2.6 m
+  apart across the line instead of 1.7 m. At 1.7 m a 4 m grenade in the middle of a five-man line reached every man.
+  It is the squad's standing plan, so player squads (and the move preview dots) get it too; CoH3 squads also stand
+  looser in a fight than on the march. The cover pairing is unchanged (a man still takes cover within 2.8 m of his place).
+- `node game/test/infantryai.js`: a grenade thrown into the middle of a stopped Riflemen squad, 24 throws: men lost
+  37 → 26 (2.2 m: 29, 3 m: 20).
+- `balance.js 16 20`, seeds 101 / 501 / 901 on the 260 m Valle, US wins: main 4 / 3 / 3 (10 of 48), PR 5 8 / 4 / 6
+  (18 of 48); men lost a game US 67.8 → 68.6, DE 41.5 → 45.2. US Riflemen fight closer, so they gain most.
+
 ### Next (PR 2 and later)
 
 1. ~~Danger-aware paths~~: PR 3. Still open: cells beside cover could cost less, so squads hug walls on the way.
@@ -173,7 +184,7 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
    good target.
 3. Tried in PR 4, no measurable gain (see there). Still worth a look with flanking: Riflemen and Panzergrenadiers advance cover to cover toward their best
    range when the target is in the open, or flank a target in heavy cover (lowers "firing into heavy cover").
-4. **Wider men spacing in a fight** (about 3 m), so one grenade can't catch half a squad.
+4. ~~Wider men spacing in a fight~~: PR 5.
 5. **AT squads** with no vehicle in sight hold back in cover behind the line instead of standing in the open.
 6. **Scouts:** run ahead of the army to points and spot (sight 45 m), keep out of fights.
 7. **High ground:** a small bonus for spots 2.5 m+ higher than the target in `engage`.
