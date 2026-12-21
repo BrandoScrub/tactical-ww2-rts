@@ -203,6 +203,13 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Point income values unchanged here: CoH3 3.0 values (standard +8 mp, munitions ~+13, fuel ~+5, VPs nothing) sized for this mix gave US 1 / DE 15 (US fuel income fell to its base +6), so they go in with the economy work.
     - Stand-ins sized to the old map and not rescaled: howitzer range 150 m (CoH3's US gun auto-fires to 110 m), AI distances (builders stay within 75 m of the HQ, mines by points within 110 m).
 
+37. ✅ **Farmyard and roadside objects: a lived-in map** (2026-12-21). CoH3's Italian maps scatter carts, hay, barrels and shrines round every farm; ours had houses, walls, hedges and trees only.
+    - Nine objects with briefs and references in `models/farmyard.py`, painted by `tools/build_props.py` (`obj_*` in `art/props/`): pagliaio haystack, hay bales, carretto farm cart, stone well, woodpile, wine casks, roadside shrine (edicola), stone trough, telegraph pole. Shown painted straight away, no grey blockout review. Previews `docs/previews/farmyard_close.png`, `farmyard_in_game.png`.
+    - Map data: `objects: [{kind, x, y, rot}]` in a map definition; `map.js` `OBJECTS` gives each a footprint. All but the pole block movement at their footprint (the haystack also blocks sight) and give light ground cover within 1.6 m (the reach of a wall's cover), like a crater. Stand-ins: CoH3 publishes no numbers for map props. The editor has an Object tool (kind, facing; mirror turns the copy round).
+    - Valle del Tevere: 77 objects. Each farmhouse has a yard of three 2.5-7 m off its walls, a shrine where each farm track leaves the road, poles every 24 m along the white roads (26 objects in one half and 28 in the other, besides the 23 poles). MAP.check fails any object on a road or its verge, in a house or its stair, on a cover line, on another object, in a point's circle or a base, and no tree grows on one. Walks to points unchanged.
+    - AI MG set-up time in cover (orders.js, 12 matches) on top of PR #65: main 60%, with the objects 39% at a 1.1 m cover band, 49% at 1.6 m (the bar is 40%; single matches swing widely).
+    - Not yet: tanks crush them and shells knock them down (they are indestructible today); they don't show on the minimap.
+
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
 - **Still missing from the CoH3 core rosters:** only the Jäger squad's own look (it needs data, not a model; the Panzerschreck squad stands in). See 31.
