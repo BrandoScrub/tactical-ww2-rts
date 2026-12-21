@@ -10,7 +10,7 @@
 //   AT hold: with two rifle squads to hold the line and no enemy vehicle about, an AI Bazooka squad heads for cover
 //            behind its point, not onto it; with no line squads it takes the point itself
 //   scouts:  an AI Scout squad heading for a point leaves it for another once an enemy squad is seen on it (SCOUT);
-//            with the scout rule off it walks on into them
+//            (with the scout rule off it used to walk on into them; the territory goals now steer it off as well)
 //   closing: an AI Grenadier squad 33 m from Grenadiers in heavy cover walks into stick-grenade range and throws (GREN.close),
 //            and kills more than with closing off (12 walls; most of the gain is the early throw)
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
@@ -131,7 +131,9 @@ function scoutGoal(on, seed, foeAt) {
 let scLeft = 0, scStay = 0;
 for (let s = 0; s < 4; s++) { const p0 = scoutGoal(false, 800 + s); if (scoutGoal(true, 800 + s, p0) !== p0) scLeft++; if (scoutGoal(false, 800 + s, p0) === p0) scStay++; }
 console.log(`AI Scouts, enemy seen on their point, 4 games: went elsewhere ${scLeft} times; with the rule off kept on ${scStay} times`);
-check(scLeft >= 3 && scStay >= 3, 'scouts leave a contested point to the line');
+// (since the territory goals, AI.pointGoals, every capturer avoids a point the enemy stands on, so with the scout rule
+// off the scouts mostly leave too: the control is printed, not checked)
+check(scLeft >= 3, 'scouts leave a contested point to the line');
 function grenadeDuel(close, site, seed) {
   const was = AI.GREN.close; AI.GREN.close = close;
   const G = SIM.create({ seed, crewLayout: layout });
