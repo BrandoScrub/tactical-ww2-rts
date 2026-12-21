@@ -9,7 +9,7 @@
   :root { --plate: #1d1f1e; --plate2: #262826; --edge: #4b4a42; --line: #0b0c0b; --text: #e9e3d2; --dim: #a9a291; --gold: #e6b450; --us: #4aa3ff; --de: #ff5a4a; --mp: #e3c27a; --mu: #e57a54; --fu: #8fca5a; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: var(--text); font: 14px/1.35 Inter, 'Segoe UI', system-ui, sans-serif; user-select: none; }
-  #view { position: fixed; inset: 0; display: block; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #hud { position: fixed; inset: 0; pointer-events: none; }
   #hud > * { pointer-events: auto; }
   .plate { background: linear-gradient(#2a2c2a, #1a1b1a); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--edge), 0 2px 8px #0008; }
@@ -33,9 +33,9 @@
   .al.captured i, .al.built i, .al.ready i, .al.vet i, .al.upgrade i { background: #9ad65a; } .al.captured, .al.built, .al.ready, .al.vet, .al.upgrade { border-color: #9ad65a; }
   .al.error { border-color: #e3c048; } .al.error i { background: #e3c048; }
 
-  /* roster, top right (board 07, items 4 and 5) */
-  .roster { position: absolute; top: 8px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 48vw; }
-  .r-units, .r-structs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+  /* roster, top right (board 07, items 4 and 5): it wraps in the room beside the victory ticker (728 px wide), never over the score */
+  .roster { position: absolute; top: 8px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: max(130px, calc((100vw / var(--s, 1) - 728px) / 2 - 18px)); }
+  .r-units, .r-structs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; } .r-units { row-gap: 9px; }
   .ru, .rs { position: relative; width: 38px; height: 44px; background: #182027; border: 1px solid #000; box-shadow: inset 0 3px 0 var(--us); cursor: pointer; display: grid; place-items: center; }
   .rs { height: 30px; width: 34px; background: #24221d; box-shadow: inset 0 2px 0 #8a7a5a; }
   .ru img, .rs img { width: 24px; height: 24px; } .ru.sel, .rs.sel { background: #e9e9e9; } .ru.sel img, .rs.sel img { filter: invert(1); }

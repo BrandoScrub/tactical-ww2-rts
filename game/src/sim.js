@@ -6,9 +6,11 @@ const SIM = (() => {
   const D = DATA;
 
   function create(opts) {
-    const map = MAP.create(opts.seed || 7, opts.map);   // opts.map: a map definition or a name in MAPS (default MAPS.default)
+    // opts.map: a map definition or a name in MAPS (default MAPS.default). opts.mapSeed: the map's small variations (tree
+    // jitter, house paint) apart from the match's dice, so a new match can reuse the painted ground
+    const map = MAP.create(opts.mapSeed || opts.seed || 7, opts.map);
     const G = {
-      t: 0, mode: opts.mode || 'skirmish', spectate: opts.mode === 'spectate', map, ents: [], byId: new Map(), nextId: 1, projectiles: [], fx: [], events: [], over: null, mines: [],
+      t: 0, seed: opts.seed || 7, mode: opts.mode || 'skirmish', spectate: opts.mode === 'spectate', map, ents: [], byId: new Map(), nextId: 1, projectiles: [], fx: [], events: [], over: null, mines: [],
       players: [], layout: opts.crewLayout || null, rng: U.rng((opts.seed || 7) * 31 + 5),
     };
     // opts.difficulty: a key of DATA.AI_LEVELS for every AI player, or [slot 0's, slot 1's] (tests); left out, 'hard'
