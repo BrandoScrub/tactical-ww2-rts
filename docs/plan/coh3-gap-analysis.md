@@ -220,6 +220,14 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Tried and dropped: earlier WSC (US 12 / DE 36), US Medical Station after the second building (US 13 / DE 35), fast cappers favouring far neutral points (no change in points held; the territory thread owns point picking now).
     - Still open: (points and fuel were fixed by #69: first fuel vehicle about 8 min); US MGs get 3-6% of US kills against 25-29% for the MG 42 (the US MG comes from its third building now); the US AI still loses more men (65 vs 55 a 20-min match).
 
+39. ✅ **Quick fixes from the whole-game review** (PR #76, 2026-12-21).
+    - Sharpness: the view is drawn at up to 2 canvas pixels per CSS pixel (Graphics: Balanced 1.5, Low 1), at most 4.2 million pixels, and steps down by itself after about 4 s of slow frames (under 28 a second). Stand-in limits; frame rate on a real phone not measured yet. The camera, mouse and drawing code still work in CSS pixels (`RENDER.resize`).
+    - Match dice: a new random seed each match (`G.seed`); it was always 7, so the German AI always went Luftwaffe first. The map keeps its own seed (`mapSeed`), so the painted ground is reused. `?seed=N` in the address replays a match's dice.
+    - The unit roster wraps beside the victory ticker and never covers it, PC and phone.
+    - A second match in one page load had a blank command card (it drew into the first match's buttons): fixed.
+    - `game/test/view.py` (in ship.py) checks all four on PC and phone sizes.
+    - Still open from that review: no sound, the AI never attacks a base and banks munitions, one difficulty, craters/borders/explosions/wrecks art, a bare end screen.
+
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
 - **Still missing from the CoH3 core rosters:** only the Jäger squad's own look (it needs data, not a model; the Panzerschreck squad stands in). See 31.
