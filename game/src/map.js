@@ -13,6 +13,33 @@ const MAP = (() => {
   // turned so its ridge runs along y; a square one uses it when the definition says turn.
   const HOUSE_ART = { '9x7': 'farmhouse_stair', '6x6': 'cottage', '8x6': 'farmhouse_long', '9x6': 'farmhouse_tower', '7x6': 'farmhouse_small', '7x7': 'farmhouse_square' };
   const STAIR_ART = new Set(['farmhouse_stair', 'farmhouse_tower', 'farmhouse_long']);
+  /* Farmyard and roadside objects (maps.js 'objects': {kind, x, y, rot}; art from models/farmyard.py, 'obj_' + kind).
+     Like CoH3's small map props, each blocks a small footprint and gives light cover on the ground round it (CUSHION m, the reach cover lines have in coverAt,
+     out from the footprint), so men can use a cart or a woodpile as they would a crater. hx, hy: half the footprint
+     along the object's own x and y, about (cx, cy) in its frame; r: a round footprint instead; block: grid flags;
+     cover: false for the telegraph pole, too thin to hide behind. Sizes match the models. Stand-ins: CoH3 has no
+     published numbers for map props. */
+  const OBJECTS = {
+    haystack: { r: 1.7, block: BI | BV | BL },
+    haybales: { hx: 1.28, hy: .53, block: BI | BV },
+    cart:     { hx: 1.45, hy: .88, cx: .45, block: BI | BV },
+    well:     { r: .7, block: BI | BV },
+    woodpile: { hx: 1.1, hy: .5, block: BI | BV },
+    casks:    { hx: 1.0, hy: .8, cy: .2, block: BI | BV },
+    shrine:   { r: .55, block: BI | BV },
+    trough:   { hx: 1.1, hy: .4, block: BI | BV },
+    pole:     { r: .15, block: 0, cover: false },
+  };
+  const CUSHION = 1.6;
+  /* how far (x, y) lies outside object o's footprint, in metres (negative inside) */
+  function objDist(o, x, y) {
+    const T = OBJECTS[o.kind], c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), dx = x - o.x, dy = y - o.y;
+    const u = dx * c + dy * s - (T.cx || 0), v = -dx * s + dy * c - (T.cy || 0);
+    if (T.r) return Math.hypot(u, v) - T.r;
+    const ex = Math.abs(u) - T.hx, ey = Math.abs(v) - T.hy;
+    return ex > 0 || ey > 0 ? Math.hypot(Math.max(ex, 0), Math.max(ey, 0)) : Math.max(ex, ey);
+  }
+  const objRadius = o => { const T = OBJECTS[o.kind]; return T.r || Math.hypot(T.hx + Math.abs(T.cx || 0), T.hy + Math.abs(T.cy || 0)); };
   /* polygon helpers (fields) */
   function inPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
   function polyEdgeDist(P, x, y) { let d = 1e18; for (let i = 0, j = P.length - 1; i < P.length; j = i++) d = Math.min(d, U.segDist2(x, y, P[j][0], P[j][1], P[i][0], P[i][1])); return Math.sqrt(d); }
@@ -25,7 +52,7 @@ const MAP = (() => {
     const R = U.rng(seed || 7);
     const m = {
       w: W, h: H, block: new Uint8Array(W * H), area: new Uint8Array(W * H), road: new Uint8Array(W * H),
-      covers: [], coverBuckets: new Map(), houses: [], trees: [], craters: [], fields: [], roads: [], points: [], sectors: [],
+      covers: [], coverBuckets: new Map(), houses: [], trees: [], objects: [], craters: [], fields: [], roads: [], points: [], sectors: [],
       sectorGrid: null, bases: [], navDirty: true, version: 0, seed: seed || 7, id: def.id || 'custom', name: def.name || 'Custom map',
     };
     const idx = (x, y) => y * W + x;
@@ -169,9 +196,22 @@ const MAP = (() => {
       }
     }
 
+    /* ---- farmyard and roadside objects (OBJECTS above): footprint cells blocked, light cover round them ---- */
+    m.objects = (def.objects || []).filter(o => OBJECTS[o.kind]).map((o, id) => ({ id, kind: o.kind, x: +o.x, y: +o.y, rot: +o.rot || 0 }));
+    for (const o of m.objects) {
+      const T = OBJECTS[o.kind], R0 = objRadius(o) + CUSHION + 1;
+      for (let y = Math.floor(o.y - R0); y <= Math.ceil(o.y + R0); y++) for (let x = Math.floor(o.x - R0); x <= Math.ceil(o.x + R0); x++) {
+        if (!inside(x, y)) continue;
+        const d = objDist(o, x + .5, y + .5);
+        if (d < .25) m.block[idx(x, y)] |= T.block;                    // a cell whose centre is on (or just off) the footprint
+        if (T.cover !== false && d < CUSHION && m.area[idx(x, y)] === 0) m.area[idx(x, y)] = 1;
+      }
+    }
+
     /* ---- trees: olive groves planted in rows in olive fields, cypress lines, single trees; light cover, stop vehicles.
-       None grows out of a wall, hedge or sandbag line. ---- */
-    const tree = (kind, x, y) => { if (clear(x, y) && !coversIn(m, x, y, kind === 'olive' ? 1.8 : 1.2).length) m.trees.push({ x, y, kind, s: R.range(.85, 1.2), seed: R.int(0, 1e6) }); };
+       None grows out of a wall, hedge or sandbag line, or on a farmyard object. ---- */
+    const nearObject = (x, y, r) => m.objects.some(o => objDist(o, x, y) < r);
+    const tree = (kind, x, y) => { if (clear(x, y) && !coversIn(m, x, y, kind === 'olive' ? 1.8 : 1.2).length && !nearObject(x, y, kind === 'olive' ? 2.2 : 1.2)) m.trees.push({ x, y, kind, s: R.range(.85, 1.2), seed: R.int(0, 1e6) }); };
     for (const f of m.fields) if (f.kind === 'olive') {
       const c = Math.cos(f.rot), s = Math.sin(f.rot);
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -576,6 +616,27 @@ const MAP = (() => {
       if (roadAt(c.x, c.y) === 2) problems.push(`crater at ${at(c.x, c.y)} is in a road`);
       if (houseAt(m, c.x, c.y, c.r)) problems.push(`crater at ${at(c.x, c.y)} is in a house`);
     }
+    // farmyard objects: not on a road or its verge, in a house, on a cover line, on each other, in a point's circle or a base
+    for (const o of m.objects) {
+      const R0 = objRadius(o) + 1.5; let road = false;
+      for (let y = Math.floor(o.y - R0); y <= o.y + R0 && !road; y += .5) for (let x = Math.floor(o.x - R0); x <= o.x + R0; x += .5) if (objDist(o, x, y) < .5 && roadAt(x, y)) { road = true; break; }
+      if (road) problems.push(`${o.kind} at ${at(o.x, o.y)} is on a road (keep objects off the verge)`);
+      for (const h of m.houses) if (!h.dead && Math.abs(o.x - h.x) < h.w / 2 + objRadius(o) && Math.abs(o.y - h.y) < h.d / 2 + objRadius(o)) {
+        // the house's footprint (and its stair) must stay clear of the object's footprint
+        let hit = false;
+        for (let y = h.y - h.d / 2; y <= h.y + h.d / 2 && !hit; y += .5) for (let x = h.x - h.w / 2; x <= h.x + h.w / 2; x += .5) if (objDist(o, x, y) < .4) { hit = true; break; }
+        if (!hit && h.stair) { const b = h.stair; for (let y = b[2]; y <= b[3] && !hit; y += .4) for (let x = b[0]; x <= b[1]; x += .4) if (objDist(o, x, y) < .4) { hit = true; break; } }
+        if (hit) problems.push(`${o.kind} at ${at(o.x, o.y)} runs into the house at ${at(h.x, h.y)}`);
+      }
+      for (const c of coversIn(m, o.x, o.y, objRadius(o) + .8)) {
+        const n = Math.max(2, Math.ceil(Math.hypot(c.bx - c.ax, c.by - c.ay) * 3));
+        for (let i = 0; i <= n; i++) if (objDist(o, c.ax + (c.bx - c.ax) * i / n, c.ay + (c.by - c.ay) * i / n) < .5) { problems.push(`${o.kind} at ${at(o.x, o.y)} lies on a ${c.kind} at ${at(c.ax, c.ay)}`); break; }
+      }
+      for (const q of m.objects) if (q.id > o.id && U.dist2(o.x, o.y, q.x, q.y) < (objRadius(o) + objRadius(q) + .6) ** 2) problems.push(`${o.kind} at ${at(o.x, o.y)} and ${q.kind} at ${at(q.x, q.y)} overlap`);
+      for (const p of m.points) if (U.dist2(o.x, o.y, p.x, p.y) < (p.radius + objRadius(o) + 1) ** 2) problems.push(`${o.kind} at ${at(o.x, o.y)} is inside a point's circle`);
+      for (const b of m.bases) if (U.dist2(o.x, o.y, b.x, b.y) < 30 * 30) problems.push(`${o.kind} at ${at(o.x, o.y)} is inside a base (keep 30 m from the HQ)`);
+      if (o.x < 4 || o.y < 4 || o.x > m.w - 4 || o.y > m.h - 4) problems.push(`${o.kind} at ${at(o.x, o.y)} is at the map edge`);
+    }
     for (const c of m.covers) if (c.alive && (c.kind === 'wall' || c.kind === 'hedge')) for (const b of m.bases) if (U.segDist2(b.x, b.y, c.ax, c.ay, c.bx, c.by) < 30 * 30) { problems.push(`a ${c.kind} at ${at(c.ax, c.ay)} is inside a base (keep 30 m from the HQ)`); break; }
     for (const p of m.points) for (const q of m.points) if (q.id > p.id && U.dist2(p.x, p.y, q.x, q.y) < (p.radius + q.radius + 4) ** 2) problems.push(`points at ${at(p.x, p.y)} and ${at(q.x, q.y)} are too close`);
     // reach and distances from each HQ, on foot and by vehicle
@@ -604,6 +665,6 @@ const MAP = (() => {
     return { problems: [...new Set(problems)], warn: [...new Set(warn)], sides };
   }
 
-  return { check, distField, HOUSE_ART, ROAD_HALF, inPoly, polyEdgeDist, PIECE_M, WORN, pieceAt, pieceFrac, coversIn, hurtPiece, breakCover, hAt, terrainClear, smokeBlocks, inSmoke, houseAt, collapseHouse, create, coverAt, coversNear, los, sectorAt, findPath, navGrids, walkable, lineClear, clearRun, pathOpen, nearestOpen, mainRegion, removeCover, stampCover, stampCrater, BI, BV, BL };
+  return { check, distField, OBJECTS, objDist, objRadius, HOUSE_ART, ROAD_HALF, inPoly, polyEdgeDist, PIECE_M, WORN, pieceAt, pieceFrac, coversIn, hurtPiece, breakCover, hAt, terrainClear, smokeBlocks, inSmoke, houseAt, collapseHouse, create, coverAt, coversNear, los, sectorAt, findPath, navGrids, walkable, lineClear, clearRun, pathOpen, nearestOpen, mainRegion, removeCover, stampCover, stampCrater, BI, BV, BL };
 })();
 if (typeof module !== 'undefined') module.exports = MAP;

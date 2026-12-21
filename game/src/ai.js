@@ -829,6 +829,12 @@ const AI = (() => {
      back / coverR: watch a point from cover this far behind it (toward home);
      retreatHp: a one-man squad retreats below this share of its health. */
   const SNIPE = { hold: 50, moveOn: 14, commit: 8, back: 26, coverR: 10, retreatHp: .5 };
+  /* AT squads (Bazooka, Panzerschreck; 2026-12-21, docs/plan/infantry-ai.md): with no enemy vehicle in sight they took
+     points like riflemen and stood in the open; a CoH3 player keeps them in cover behind the line, ready for the
+     vehicle. ATHOLD.back m behind the point toward home, in cover within ATHOLD.coverR m, and not counted as one of the
+     point's takers, while the side has ATHOLD.line other fighting squads (else it is the line). Stand-ins. */
+  const ATHOLD = { back: 14, coverR: 8, line: 2 };
+  const isAtSquad = e => e.type === 'squad' && !e.crew && e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at');
   const isSniper = e => e.type === 'squad' && e.maxModels === 1 && e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'sniper');
   function sniper(G, me, e, vis, units) {
     if ((e.commitT || 0) > G.t) return true;
@@ -1248,7 +1254,9 @@ const AI = (() => {
     // tank can't (CoH3). Those go only to points we hold or points our own capturers are taking, as escort, and don't
     // count as the point's taker (a jeep counted as one kept squads away while it sat on a point it could never take).
     const canCapture = e => e.type === 'squad' || !!e.def.capture;
-    const goals = pointGoals(G, slot, visibleEnemies, units.filter(e => canCapture(e) && !e.retreating && !isSniper(e) && !e.def.emplaced));
+    // AT squads hang back only while the line has squads of its own to take the points (ATHOLD.line)
+    const lineSquads = units.filter(u => u.type === 'squad' && !u.crew && !u.retreating && !u.def.builder && !isSniper(u) && !isAtSquad(u)).length;
+    const goals = pointGoals(G, slot, visibleEnemies, units.filter(e => canCapture(e) && !e.retreating && !isSniper(e) && !e.def.emplaced && !(isAtSquad(e) && lineSquads >= ATHOLD.line)));
     answerCall(G, me, S, units);
     const infZones = dangerZones(G, { type: 'squad' }, visibleEnemies);   // set-up enemy machine guns' lanes
     // a squad walking a path that now runs through a lane it isn't in (the gun set up after the path was found): find
@@ -1466,16 +1474,20 @@ const AI = (() => {
       if (cur && cur !== best && curS > bs - MOVE.goalStick && !(cur.p.owner === slot && !cur.threat)) best = cur;
       if (!best) continue;
       // still walking to the same point: let it get there (a fresh order only moved the spot a few metres, or back)
-      if (best === cur && e.path && e.path.length && !e.crew) { if (capper) best.takerIds.add(e.id); continue; }
+      const holdBack = isSniper(e) || isAtSquad(e) && lineSquads >= ATHOLD.line;   // AT squads hold back behind the line: not a taker
+      if (best === cur && e.path && e.path.length && !e.crew) { if (capper && !holdBack) best.takerIds.add(e.id); continue; }
       e.goalP = best.p;
-      if (capper && !isSniper(e)) { for (const g of goals) g.takerIds.delete(e.id); best.takerIds.add(e.id); }
+      for (const g of goals) g.takerIds.delete(e.id);
+      if (capper && !holdBack) best.takerIds.add(e.id);
       const p = best.p;
       // team weapons sit a little back from the point, facing the enemy
       const toward = enemyHq ? Math.atan2(enemyHq.y - p.y, enemyHq.x - p.x) : 0;
       // a sniper watches the point from cover well behind it, and doesn't walk onto it
-      if (isSniper(e)) {
-        const bx = U.clamp(p.x - Math.cos(toward) * SNIPE.back, 3, G.map.w - 3), by = U.clamp(p.y - Math.sin(toward) * SNIPE.back, 3, G.map.h - 3);
-        const sp = coverSpot(G, bx, by, toward, SNIPE.coverR, bx, by), q = sp || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, bx, by);
+      // so does an AT squad, closer (ATHOLD), until a vehicle shows up (then the anti-tank rule above sends it in)
+      if (holdBack) {
+        const back = isSniper(e) ? SNIPE.back : ATHOLD.back, cr = isSniper(e) ? SNIPE.coverR : ATHOLD.coverR;
+        const bx = U.clamp(p.x - Math.cos(toward) * back, 3, G.map.w - 3), by = U.clamp(p.y - Math.sin(toward) * back, 3, G.map.h - 3);
+        const sp = coverSpot(G, bx, by, toward, cr, bx, by), q = sp || MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, bx, by);
         if (U.dist2(q.x, q.y, e.x, e.y) > 6 * 6) SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face: toward });
         continue;
       }
@@ -1519,6 +1531,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { CAPTURE, pointGoals, DODGE, SNIPE, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
+  return { CAPTURE, pointGoals, DODGE, SNIPE, ATHOLD, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;

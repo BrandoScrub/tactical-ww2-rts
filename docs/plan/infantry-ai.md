@@ -177,6 +177,19 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
 - `balance.js 16 20`, seeds 101 / 501 / 901 on the 260 m Valle, US wins: main 4 / 3 / 3 (10 of 48), PR 5 8 / 4 / 6
   (18 of 48); men lost a game US 67.8 → 68.6, DE 41.5 → 45.2. US Riflemen fight closer, so they gain most.
 
+### PR 6: AT squads hold back (2026-12-21)
+
+- `ATHOLD` (stand-ins): with no enemy vehicle in sight an AI Bazooka or Panzerschreck squad goes to cover 14 m behind
+  its point toward home (within 8 m), like the snipers' overwatch, and isn't counted as one of the point's takers. Only
+  while the side has 2+ other fighting squads; otherwise it takes points like a rifle squad (the first try had no
+  such limit and the US AI, which builds many Bazookas, lost a few more games). A vehicle in sight within 60 m still
+  sends it in (the anti-tank rule runs first).
+- `infantry.js` SCEN=1, 6 × 12 min, Bazooka / Panzerschreck: under fire 16 → 12 % / 7 → 4 %, men lost a minute
+  2.08 → 1.43 / 0.33 → 0.28, capturing 7 → 2 % / 17 → 2 %, xp a minute 83 → 54 / 35 → 28 (fewer fights with
+  infantry).
+- `balance.js 16 20`, seeds 101 / 501 / 901 / 1301 / 1701, US wins: main 7 / 4 / 2 / 6 / 2 (21 of 80), PR 6
+  4 / 3 / 5 / 6 / 1 (19 of 80); men lost a game US 65.3 → 67.7, DE 43.2 → 42.1. Within the seed noise.
+
 ### Next (PR 2 and later)
 
 1. ~~Danger-aware paths~~: PR 3. Still open: cells beside cover could cost less, so squads hug walls on the way.
@@ -185,7 +198,7 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
 3. Tried in PR 4, no measurable gain (see there). Still worth a look with flanking: Riflemen and Panzergrenadiers advance cover to cover toward their best
    range when the target is in the open, or flank a target in heavy cover (lowers "firing into heavy cover").
 4. ~~Wider men spacing in a fight~~: PR 5.
-5. **AT squads** with no vehicle in sight hold back in cover behind the line instead of standing in the open.
+5. ~~AT squads hold back~~: PR 6.
 6. **Scouts:** run ahead of the army to points and spot (sight 45 m), keep out of fights.
 7. **High ground:** a small bonus for spots 2.5 m+ higher than the target in `engage`.
 
