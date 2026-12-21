@@ -1,0 +1,90 @@
+# Patch notes
+
+Every change to the game, newest version first, in the order it was merged. Numbers like #63 are the pull requests on
+GitHub. The game's main menu shows the same notes (Patch notes); `python3 tools/patch_notes.py` copies this file into
+`game/src/patchnotes.js`, and `tools/ship.py` fails if the two differ.
+
+How to add to it: put one line per merged change under the newest version, in merge order, as
+`- **#NN** what changed, in plain words`. Start a new `## <version> · <date> · <title>` heading for a new version.
+Balance changes give the AI-vs-AI result they were measured with.
+
+## 1.0 · 2026-12-21 · Faction balance
+
+Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere, 48 matches of 20 minutes over four sets
+of seeds, and 24 matches of 35 minutes. Before 1.0: US 14 / Germany 34 at 20 minutes (with #61 and #63).
+
+- **#63** Both HQs slowly heal infantry within 25 m of their walls when out of combat (0.8 health a second; medical sources stay four times faster).
+- **#65** Squads stand looser in a fight.
+- **#62** Vehicles sent to one point don't park on top of each other.
+- **#64** Gun crews retreat by how much danger they're in and whether they'd be wiped out before getting away, not only at a third of their men.
+- **#PATCH1** German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches.
+- **#PATCH1** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
+- **#PATCH1** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.
+- **#PATCH1** AI: at most one mortar at a time (was two). Mortars took about 30% of all kills.
+- **#PATCH1** AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. German Panzer IVs went from 3 to 9 in 24 long matches, Panthers from 1 to 3.
+
+## 0.4 · 2026-12-20 · CoH3 systems and unit AI
+
+- **#41** Planning docs moved into the repo (docs/plan) and project rules into CLAUDE.md.
+- **#43** Mines, minesweepers, snares and satchel charges.
+- **#47** Map objects and built defences no longer stack or sit on roads.
+- **#44** Hold fire switch and the tactical map (M or Tab).
+- **#48** Half-track transports, the US Medical Station and CoH3 healing; free healing at the HQ removed.
+- **#49** Men under fire go prone and crawl; team-weapon crews animate.
+- **#51** Ammunition beside set-up team weapons.
+- **#42** Team weapon AI: dodges shells, gets away from tanks, AT guns turn to flanking tanks, Flak 30 takes cover.
+- **#45** Infantry AI: commits to spots, takes cover first under fire, spreads out, avoids MG lanes and tanks.
+- **#46** CoH3 unit classes and weapon target types.
+- **#53** AI builds its bunker, caches and howitzer.
+- **#54** Economy checked against CoH3 3.0; AI fuel use and vehicle build times.
+- **#55** Infantry AI: snipers hold still and relocate; AI squads dodge grenades.
+- **#56** Vehicle AI: tanks angle their front plate to the threat.
+- **#57** Infantry AI: paths go round ground the enemy can shoot.
+- **#52** Valle del Tevere at CoH3 1v1 scale: 260 m and 19 points.
+- **#58** Vehicle AI: hurt vehicles back into cover before turning for home.
+- **#59** Vehicle AI: casemates turn onto targets; the Kettenkrad keeps out of fights.
+- **#61** Infantry AI: squads leave mortar and artillery barrages.
+
+## 0.3 · 2026-11-22 to 2026-11-25 · Units finished, maps, new units
+
+- **#28** Units finished: markings, stowage, crew, German camouflage, infantry webbing and role marks.
+- **#29** AI answers armour with anti-tank units and vehicles; half-dug positions can be finished.
+- **#31** MGs pin, mortars range in, defences break apart piece by piece, bigger blasts.
+- **#32** Squads leave a fighting position when no enemy is near (MGs still hold one by a point).
+- **#33** Aircraft and parachute models for later air call-ins.
+- **#34** Aircraft propellers drawn as blurred discs.
+- **#35** New Valle del Tevere layout; maps are data; map editor in the main menu.
+- **#37** Units fight from their best range by a safe way; the jeep can capture; weapon profile pass.
+- **#38** Resource caches, bunkers, howitzer emplacements, heavy tanks and new units (Scouts, Stuart, Pershing, Stoßtruppen, Panther, Tiger).
+- **#39** Grey blockouts for the nine units with no art.
+- **#40** Nine new units in the game with their own art (Hellcat, dozer Sherman, Kettenkrad, 221, Marder III, Wirbelwind, Brummbär, Flak 30, Nebelwerfer).
+
+## 0.2 · 2026-11-20 · Look, AI and rules
+
+- **#9** Main menu modes: Sandbox (10,000 of everything) and Watch AI.
+- **#8** Any point can be captured; cut-off points pay no income and say so.
+- **#10** AI builds vehicles, mixes its army and uses MGs and mortars.
+- **#11** Vehicles no longer get trapped in narrow gaps.
+- **#12** 24 new and redone painted ground tiles; olive groves and craters use them.
+- **#13** Farmhouse art in the game: six variants, damaged and ruined.
+- **#16** Base building blockouts (review stage).
+- **#14** Painted materials on houses, cover, crates, buildings and units.
+- **#17** Field defences and terrain art; fighting positions; AI uses cover.
+- **#18** Published game ships the farmhouse and prop art.
+- **#20** One check before merging (tools/ship.py), then merge and publish.
+- **#21** Watch AI: fog switch and a foldable speed bar.
+- **#23** Standing permission to push, merge after ship.py passes, and publish.
+- **#24** Base buildings in the game, with construction and damaged stages.
+- **#25** Queued orders, point-capture clicks, health in unit icons, smarter MGs and mortars, vehicle repair.
+- **#26** Unit classes, weapon types and squad-owned weapons.
+- **#27** Readable retreat and suppression, building pictures in the HUD, land past the map edge.
+
+## 0.1 · 2026-11-18 to 2026-11-19 · First playable
+
+- **start** 70 American and German units, the pinned art engine and build tools; review sheets and model exports.
+- **#1** Annotated Company of Heroes 3 HUD reference.
+- **#2** HQ command card and Pioneer build boards.
+- **#3** First playable browser build: skirmish against the AI; touch controls and a phone layout.
+- **#4** Building placement fixes and a sweep of gameplay bugs.
+- **#6** Controls, command response and pathing; smooth movement, main menu, squad fire lines, painted ground, retreat can't be called off.
+- **#7** Farmhouse blockout; garrisons, breach and destructible houses; abandoned team weapons and vehicles can be recrewed; vehicle criticals; smoke; vaulting; terrain height; AI builder fixes.

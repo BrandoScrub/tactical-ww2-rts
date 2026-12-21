@@ -128,6 +128,7 @@ def main(args):
     steps = [
         lambda: run('art engine untouched', [sys.executable, 'tools/update_artkit.py', '--verify']),
         lambda: run('vehicles and crew weapons hold together', [sys.executable, 'tools/check.py'], ok='TOTAL 0'),
+        lambda: run('patch notes in the game match docs/patch-notes.md', [sys.executable, 'tools/patch_notes.py', '--check'], ok='patch notes match'),
         lambda: run('every map house has art', ['node', 'game/test/houses.js'], ok='no problems'),
         lambda: run('maps playable and balanced', ['node', 'game/test/maps.js'], ok='maps ok'),
         lambda: run('orders, repairs, mortar and MG choices', ['node', 'game/test/orders.js'], ok='orders ok'),

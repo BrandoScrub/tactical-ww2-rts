@@ -142,6 +142,9 @@
   .tbar button { width: 46px; height: 48px; border: 1px solid #000; background: linear-gradient(#3a3b37, #222320); box-shadow: inset 0 0 0 1px #555; font-size: 18px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
   .tbar button small { font: 600 10px Inter, system-ui; color: var(--dim); } .tbar button.on { box-shadow: inset 0 0 0 2px var(--gold); background: linear-gradient(#5a4a2a, #3a2f1a); }
   .box { max-height: 92vh; overflow: auto; }
+  /* patch notes */
+  .pn { margin: 0 0 16px; } .pn h3 { margin: 0 0 2px; font: 700 17px Inter; color: var(--gold); } .pn h3 small { color: var(--dim); font-weight: 600; font-size: 12px; margin-left: 6px; }
+  .pn p { margin: 0 0 6px; color: var(--dim); font-size: 12.5px; } .pn ul { margin: 0; padding-left: 18px; font-size: 13px; } .pn li { margin: 2px 0; } .pn li b { color: var(--dim); font-weight: 600; margin-right: 4px; }
   body.mobile .controls .desk { display: none; } .controls .touch { display: none; } body.mobile .controls .touch { display: contents; }
   #rotate { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: #0c0c0bf2; text-align: center; padding: 24px; }
   body.mobile.portrait #rotate { display: grid; } #rotate .ph { font-size: 54px; display: inline-block; transform: rotate(90deg); margin-bottom: 10px; }
@@ -164,8 +167,9 @@
   #bootbar i { display: block; height: 100%; width: 0; background: linear-gradient(#e6b450, #a87a2a); transition: width .15s; }
   #bootstatus { color: var(--dim); font-size: 13px; margin-top: 10px; min-height: 18px; }
   #mainmenu { background: linear-gradient(90deg, #0b0b09f2 0%, #0b0b09d9 30%, #0b0b0940 60%, #0b0b0900 80%); place-items: center start; }
-  .mmpanel { display: flex; flex-direction: column; gap: 6px; padding: 0 0 0 max(6vw, 28px); width: min(460px, 92vw); }
+  .mmpanel { display: flex; flex-direction: column; gap: 6px; padding: 0 0 0 max(6vw, 28px); width: min(460px, 92vw); max-height: 100vh; overflow-y: auto; box-sizing: border-box; padding-top: 12px; padding-bottom: 12px; }
   .mmpanel .era { margin-bottom: 30px; }
+  @media (max-height: 480px) { .mmpanel .mmi small { display: none; } body .mmpanel .mmi { padding: 5px 14px; } body .mmpanel .mmi b { font-size: 19px; } body .mmpanel .era { margin-bottom: 8px; } body .mmpanel { gap: 0; } }
   .mmi { display: grid; text-align: left; gap: 2px; padding: 12px 16px; background: transparent; border: 0; border-left: 3px solid transparent; color: var(--text); cursor: pointer; font: inherit; }
   .mmi b { font: 800 24px/1.1 Inter, system-ui; } .mmi small { color: var(--dim); font-size: 13px; }
   .mmi:hover:not(:disabled), .mmi:focus-visible { border-left-color: var(--gold); background: linear-gradient(90deg, #e6b45022, transparent); outline: none; }
@@ -238,6 +242,7 @@
     <button class="mmi" id="mm-editor" data-needs-ready disabled><b>Map editor</b><small>draw maps and sketch ideas; export them or play on them</small></button>
     <button class="mmi" id="mm-howto"><b>How to play</b><small>controls for mouse and keyboard, or touch</small></button>
     <button class="mmi" id="mm-settings"><b>Settings</b><small>controls, graphics, frame counter</small></button>
+    <button class="mmi" id="mm-notes"><b>Patch notes</b><small id="mm-ver">every change, newest first</small></button>
   </nav>
 </div>
 
@@ -278,6 +283,15 @@
       <b>H</b><span>height view: the ground coloured by elevation (also the &#9650; button by the minimap)</span>
       <b>Arrows, screen edge, middle drag, wheel</b><span>camera; Home jumps to your HQ</span></span>
     </div>
+    <button class="bigbtn ghost" data-back="main">Back</button>
+  </div>
+</div>
+
+<div id="notes" class="screen hide">
+  <div class="box">
+    <h2>Patch notes</h2>
+    <div class="sub">Every change to the game, newest first. #numbers are the pull requests on GitHub.</div>
+    <div id="notes-list"></div>
     <button class="bigbtn ghost" data-back="main">Back</button>
   </div>
 </div>
@@ -329,6 +343,7 @@
 <script src="src/render.js"></script>
 <script src="src/hud.js"></script>
 <script src="src/editor.js"></script>
+<script src="src/patchnotes.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>
