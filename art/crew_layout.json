@@ -98,19 +98,19 @@
    "crew": [
     {
      "unit": "us_at_gunner",
-     "x": 13.1,
+     "x": 27.8,
      "y": 32.0,
      "heading": 0
     },
     {
      "unit": "us_at_loader",
-     "x": -11.9,
+     "x": 2.8,
      "y": -34.0,
      "heading": 45
     },
     {
      "unit": "us_at_commander",
-     "x": -56.9,
+     "x": -42.2,
      "y": 55.0,
      "heading": 0
     }

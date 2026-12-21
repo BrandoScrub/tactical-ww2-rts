@@ -20,7 +20,7 @@ from artkit.sprite import picture
 from artkit.export import keyed, KEY_TILES
 from artkit.core.materials import Materials
 from models.kit import M
-from models import defences as D, terrain as T, fieldworks as F
+from models import defences as D, terrain as T, fieldworks as F, farmyard as Y
 
 OUT = os.path.join(ROOT, 'art')
 SCALE = 0.4
@@ -54,6 +54,16 @@ PROPS = {
     'cypress_1':     (lambda: T.cypress(h=8.5), 1, 360, 0),
     'outcrop_0':     (lambda: T.outcrop(4.0, seed=6), 1, 360, 0),
     'outcrop_1':     (lambda: T.outcrop(3.2, seed=13), 1, 360, 0),
+    # farmyard and roadside objects (models/farmyard.py; maps.js 'objects', map.js OBJECTS)
+    'obj_haystack':  (lambda: Y.haystack(), 1, 360, 0),
+    'obj_haybales':  (lambda: Y.haybales(), 8, 360, 0),
+    'obj_cart':      (lambda: Y.cart(), 16, 360, 0),
+    'obj_well':      (lambda: Y.well(), 8, 360, 0),
+    'obj_woodpile':  (lambda: Y.woodpile(), 8, 360, 0),
+    'obj_casks':     (lambda: Y.casks(), 8, 360, 0),
+    'obj_shrine':    (lambda: Y.shrine(), 8, 360, 0),
+    'obj_trough':    (lambda: Y.trough(), 8, 180, 0),
+    'obj_pole':      (lambda: Y.pole(), 8, 180, 0),
 }
 
 
@@ -77,6 +87,17 @@ def materials(style):
     t['concrete'] = grade('stone_dressed', .25, 1.05)                            # poured concrete: the dressed stone tile greyed, as the base buildings do
     t['turf'] = grade('ground_dry_grass', .8, .9)                                # the earthed-over bunker roof
     t['drum_us'] = t['us_hull']; t['drum_de'] = t['de_hull']                    # fuel drums and cans in each army's paint
+    # farmyard objects (models/farmyard.py)
+    t['hay'] = grade('field_wheat', .8, 1.15)                                    # hay: the wheat tile, paler
+    t['terracotta'] = t['roof_tile']
+    t['iron'] = grade('steel', .3, .55)
+    t['water'] = Image.new('RGB', (8, 8), (46, 58, 60))
+    t['niche'] = Image.new('RGB', (8, 8), (70, 56, 44))
+    t['logs'] = grade('timber', .9, .95, (1.05, 1.0, .9))
+    t['cask'] = grade('wood', 1.0, .8, (1.08, .95, .85))                         # oak staves, darkened by wine and weather
+    t['stucco'] = t['wall_stucco']
+    t['creosote'] = grade('timber', .5, .55)
+    t['insulator'] = Image.new('RGB', (8, 8), (205, 222, 214))
     m.cache.clear()
     return m
 

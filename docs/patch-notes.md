@@ -18,6 +18,10 @@ minutes. After: US 23 / Germany 25 at 20 minutes, 10 / 14 at 35 minutes.
 - **#65** Squads stand looser in a fight.
 - **#62** Vehicles sent to one point don't park on top of each other.
 - **#64** Gun crews retreat by how much danger they're in and whether they'd be wiped out before getting away, not only at a third of their men.
+- **#66** AI anti-tank squads hold back in cover behind the line when no vehicle is in sight.
+- **#60** Farmyard and roadside objects: haystacks, carts, wells, casks, shrines, telegraph poles and more round every farm.
+- **#71** AI Scouts take the free points and leave contested ones to the line.
+- **#67** New US M2A1 105 mm howitzer model.
 - **#68** German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches.
 - **#68** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
 - **#68** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.

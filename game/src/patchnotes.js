@@ -23,6 +23,22 @@ const PATCH_NOTES = [
     "text": "Gun crews retreat by how much danger they're in and whether they'd be wiped out before getting away, not only at a third of their men."
    },
    {
+    "tag": "#66",
+    "text": "AI anti-tank squads hold back in cover behind the line when no vehicle is in sight."
+   },
+   {
+    "tag": "#60",
+    "text": "Farmyard and roadside objects: haystacks, carts, wells, casks, shrines, telegraph poles and more round every farm."
+   },
+   {
+    "tag": "#71",
+    "text": "AI Scouts take the free points and leave contested ones to the line."
+   },
+   {
+    "tag": "#67",
+    "text": "New US M2A1 105 mm howitzer model."
+   },
+   {
     "tag": "#68",
     "text": "German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches."
    },
