@@ -4,7 +4,7 @@ const PATCH_NOTES = [
   "v": "1.0",
   "date": "2026-12-21",
   "title": "Faction balance",
-  "about": "Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere, 48 matches of 20 minutes over four sets of seeds, and 24 matches of 35 minutes. Before 1.0 (with #61 to #65): US 14 / Germany 34 at 20 minutes, 9 / 15 at 35 minutes. After: US 23 / Germany 25 at 20 minutes, 10 / 14 at 35 minutes.",
+  "about": "Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere: 48 matches of 20 minutes (seeds 101, 1101, 2101, 3101) and 48 of 35 minutes (those and 5101 to 8101). Before 1.0, with #61 to #65: US 14 / Germany 34 at 20 minutes. With all of 1.0, including the territory AI (#69): US 22 / Germany 26 at 20 minutes, US 20 / Germany 28 at 35 minutes. Single sets of 24 swing by several games on seed alone, so treat a few games either way as even.",
   "items": [
    {
     "tag": "#63",
@@ -39,6 +39,10 @@ const PATCH_NOTES = [
     "text": "New US M2A1 105 mm howitzer model."
    },
    {
+    "tag": "#69",
+    "text": "AI takes territory like a player: capturers spread one to a point, fuel and munitions before VPs early, quiet held points left, lost points won back, enemy points that cut others off preferred. Fuel a minute went from about 14 (US) and 20 (Germany) to about 25 each; the first fuel vehicle now comes at about 8 minutes instead of 13 to 15."
+   },
+   {
     "tag": "#68",
     "text": "German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches."
    },
@@ -60,7 +64,15 @@ const PATCH_NOTES = [
    },
    {
     "tag": "#68",
-    "text": "US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10."
+    "text": "US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10 (before #69 sped up fuel)."
+   },
+   {
+    "tag": "#68",
+    "text": "US AI builds its jeep early (it captures, like the Kettenkrad): after #69 the Kettenkrad gave Germany 7 points to the US's 4 at minute 2, and Germany won 31 of 48. With it: 22 / 26."
+   },
+   {
+    "tag": "#68",
+    "text": "German AI builds Panthers as often as the US AI builds Pershings (both are tanks CoH3 keeps in battlegroups)."
    }
   ]
  },

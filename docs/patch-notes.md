@@ -10,9 +10,10 @@ Balance changes give the AI-vs-AI result they were measured with.
 
 ## 1.0 · 2026-12-21 · Faction balance
 
-Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere, 48 matches of 20 minutes over four sets
-of seeds, and 24 matches of 35 minutes. Before 1.0 (with #61 to #65): US 14 / Germany 34 at 20 minutes, 9 / 15 at 35
-minutes. After: US 23 / Germany 25 at 20 minutes, 10 / 14 at 35 minutes.
+Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere: 48 matches of 20 minutes (seeds 101,
+1101, 2101, 3101) and 48 of 35 minutes (those and 5101 to 8101). Before 1.0, with #61 to #65: US 14 / Germany 34 at 20
+minutes. With all of 1.0, including the territory AI (#69): US 22 / Germany 26 at 20 minutes, US 20 / Germany 28 at 35
+minutes. Single sets of 24 swing by several games on seed alone, so treat a few games either way as even.
 
 - **#63** Both HQs slowly heal infantry within 25 m of their walls when out of combat (0.8 health a second; medical sources stay four times faster).
 - **#65** Squads stand looser in a fight.
@@ -22,12 +23,15 @@ minutes. After: US 23 / Germany 25 at 20 minutes, 10 / 14 at 35 minutes.
 - **#60** Farmyard and roadside objects: haystacks, carts, wells, casks, shrines, telegraph poles and more round every farm.
 - **#71** AI Scouts take the free points and leave contested ones to the line.
 - **#67** New US M2A1 105 mm howitzer model.
+- **#69** AI takes territory like a player: capturers spread one to a point, fuel and munitions before VPs early, quiet held points left, lost points won back, enemy points that cut others off preferred. Fuel a minute went from about 14 (US) and 20 (Germany) to about 25 each; the first fuel vehicle now comes at about 8 minutes instead of 13 to 15.
 - **#68** German motorcycle moved from the HQ to the Infanterie Kompanie and up from 160 to 200 manpower, like the US jeep from the Barracks. From the HQ it was out in the first minute and killed a whole US Scout squad by minute 8 in most matches.
 - **#68** US mortar uses the CoH3 81 mm M1's numbers (100 damage, 90 m reach), the same as the German GrW 34. It had a 60 mm stand-in that the German mortar outranged. The model is still the 60 mm M2.
 - **#68** AI: a Kettenkrad, motorcycle or jeep no longer counts as armour. Seeing one set the US AI saving for bazookas and AT guns instead of machine guns and riflemen.
 - **#68** AI: at most one mortar at a time (was two). Mortars took about 30% of all kills.
 - **#68** AI: once its top building (Tank Depot, Panzer Kompanie) stands, it saves for that building's tanks, picked by its build plan, instead of any vehicle at random. In 24 matches of 35 minutes, Panzer IVs went from 3 to 15 and Panthers from 1 to 6.
-- **#68** US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10.
+- **#68** US AI builds its Motor Pool before the Weapon Support Center, so it reaches the Tank Depot: in 24 matches of 35 minutes, Shermans went from 2 to 8 and M10s from 4 to 10 (before #69 sped up fuel).
+- **#68** US AI builds its jeep early (it captures, like the Kettenkrad): after #69 the Kettenkrad gave Germany 7 points to the US's 4 at minute 2, and Germany won 31 of 48. With it: 22 / 26.
+- **#68** German AI builds Panthers as often as the US AI builds Pershings (both are tanks CoH3 keeps in battlegroups).
 
 ## 0.4 · 2026-12-20 · CoH3 systems and unit AI
 
