@@ -653,5 +653,122 @@
   ],
   "headings": 1,
   "span": 360
+ },
+ "obj_haystack": {
+  "src": "props/obj_haystack.png",
+  "frame": [
+   110,
+   138
+  ],
+  "anchor": [
+   55,
+   113
+  ],
+  "headings": 1,
+  "span": 360
+ },
+ "obj_haybales": {
+  "src": "props/obj_haybales.png",
+  "frame": [
+   86,
+   56
+  ],
+  "anchor": [
+   43,
+   33
+  ],
+  "headings": 8,
+  "span": 360
+ },
+ "obj_cart": {
+  "src": "props/obj_cart.png",
+  "frame": [
+   128,
+   83
+  ],
+  "anchor": [
+   64,
+   51
+  ],
+  "headings": 16,
+  "span": 360
+ },
+ "obj_well": {
+  "src": "props/obj_well.png",
+  "frame": [
+   48,
+   70
+  ],
+  "anchor": [
+   24,
+   57
+  ],
+  "headings": 8,
+  "span": 360
+ },
+ "obj_woodpile": {
+  "src": "props/obj_woodpile.png",
+  "frame": [
+   73,
+   64
+  ],
+  "anchor": [
+   37,
+   45
+  ],
+  "headings": 8,
+  "span": 360
+ },
+ "obj_casks": {
+  "src": "props/obj_casks.png",
+  "frame": [
+   80,
+   61
+  ],
+  "anchor": [
+   40,
+   40
+  ],
+  "headings": 8,
+  "span": 360
+ },
+ "obj_shrine": {
+  "src": "props/obj_shrine.png",
+  "frame": [
+   53,
+   79
+  ],
+  "anchor": [
+   26,
+   65
+  ],
+  "headings": 8,
+  "span": 360
+ },
+ "obj_trough": {
+  "src": "props/obj_trough.png",
+  "frame": [
+   78,
+   51
+  ],
+  "anchor": [
+   39,
+   34
+  ],
+  "headings": 8,
+  "span": 180
+ },
+ "obj_pole": {
+  "src": "props/obj_pole.png",
+  "frame": [
+   52,
+   158
+  ],
+  "anchor": [
+   26,
+   154
+  ],
+  "headings": 8,
+  "span": 180
  }
 }
