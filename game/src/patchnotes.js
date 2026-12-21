@@ -3,12 +3,16 @@ const PATCH_NOTES = [
  {
   "v": "1.1",
   "date": "2026-12-21",
-  "title": "Quick fixes",
+  "title": "Quick fixes and AI difficulty",
   "about": "",
   "items": [
    {
     "tag": "#76",
     "text": "The battlefield is drawn at the screen's own sharpness (it was blurry on phones); every match rolls its own dice, so the AI no longer opens the same way each time; unit icons no longer cover the enemy score; the command buttons work in a second match without reloading the page."
+   },
+   {
+    "tag": "#79",
+    "text": "AI difficulty: Easy, Standard, Hard and Expert, picked before a skirmish and remembered. Easy gets half the income and Standard 80%, and both react slower; Hard is the AI as it was; Expert gets 40% more manpower and fuel, 20% more munitions and slightly tougher men. In 24 AI matches each against Hard: Easy won 0, Standard 2, Expert 24."
    }
   ]
  },
