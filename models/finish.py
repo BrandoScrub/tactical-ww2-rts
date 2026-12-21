@@ -428,8 +428,14 @@ def at_gun_ammo(fn):
     return f
 
 
-def howitzer_ammo(m):
-    _shell_crates(m, 'spade_r', w=0.62, d=0.38, h=0.26)
+def m2a1(m):
+    """No ammunition crates here: the howitzer always stands in its gun pit, which has the ready rounds."""
+    m.add('sight', slab(-0.14, 0.06, 0.24, 0.34, 1.30, 1.40, 'steel'), "panoramic sight on the left cheek: the gunner lays the piece with it", on='cheek_l', small_ok=True)
+    m.add('sight_head', rod((-0.04, 0.29, 1.40), (-0.04, 0.29, 1.52), 0.035), 'sight head standing above the cheek', on='sight', small_ok=True)
+    for sd, s in SIDES:
+        x = -3.05; yc = sd * (0.32 + (1.08 - 0.32) * (x + 0.40) / (-3.55 + 0.40)); zc = 0.58 + (0.10 - 0.58) * (x + 0.40) / (-3.55 + 0.40)
+        m.add(f'trail_handle_{s}', rod((x - 0.12, yc, zc + 0.08), (x + 0.12, yc, zc + 0.08), 0.03), 'lifting handle on the trail: crew lift and swing the trails by hand',
+              on=f'trail_{s}', small_ok=True)
 
 
 def tripod_mg_ammo(m, german=False):
@@ -462,7 +468,7 @@ FINISH = {'us_scout': jeep, 'us_armoured_car': greyhound, 'us_light_tank': stuar
           'us_fast_tank_destroyer': hellcat, 'us_dozer_tank': dozer_sherman, 'de_tracked_scout': kettenkrad, 'de_scout_car': sdkfz221,
           'de_tank_destroyer': marder3, 'de_anti_aircraft_tank': wirbelwind, 'de_assault_tank': brummbaer, 'de_anti_aircraft_gun': flak30,
           'de_anti_aircraft_gun_limbered': flak30, 'de_rocket_launcher': nebelwerfer, 'de_rocket_launcher_limbered': nebelwerfer,
-          'us_howitzer': howitzer_ammo, 'de_howitzer': howitzer_ammo, 'us_tripod_mg': tripod_mg_ammo, 'de_tripod_mg': lambda m: tripod_mg_ammo(m, True),
+          'us_howitzer': m2a1, 'us_tripod_mg': tripod_mg_ammo, 'de_tripod_mg': lambda m: tripod_mg_ammo(m, True),
           'us_mortar': mortar_ammo, 'de_mortar': lambda m: mortar_ammo(m, True)}
 # German armour and guns in the three-colour scheme; soft-skins (truck, motorcycle) stay plain dark yellow
 CAMO = {'de_armoured_car', 'de_light_tank', 'de_medium_tank', 'de_anti_tank_gun', 'de_anti_tank_gun_limbered', 'de_heavy_tank', 'de_half_track',
