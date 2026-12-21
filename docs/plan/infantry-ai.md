@@ -190,6 +190,20 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
 - `balance.js 16 20`, seeds 101 / 501 / 901 / 1301 / 1701, US wins: main 7 / 4 / 2 / 6 / 2 (21 of 80), PR 6
   4 / 3 / 5 / 6 / 1 (19 of 80); men lost a game US 65.3 → 67.7, DE 43.2 → 42.1. Within the seed noise.
 
+### PR 7: Scouts take the free points (2026-12-21)
+
+- `SCOUT` (stand-ins): the AI's Scout squad (capture 1.5, sight 45 m, long-range rifles) was used as a weak rifle squad.
+  In the goal picker it now gets +30 for a point nobody holds, −45 for a point with a seen enemy within 30 m, and a
+  smaller distance cost (.2 a metre instead of .35), so it runs to the free points further out and leaves contested
+  ones to the line. Its rifles already keep it at 34 m in a fight (`bestRange`). Not done: spotting for mortars, and
+  CoH3's other Scout abilities.
+- `node game/test/infantryai.js`: an enemy squad seen on the point the Scouts were heading for sends them to another
+  point in 4 of 4 games (with the rule off, 4 of 4 kept going).
+- `infantry.js` 8 × 18 min, seed 101, Scouts: capturing 18 → 21 % of the time, retreats a minute 0.52 → 0.35, under
+  fire 14 → 12 %, men lost a minute 1.05 → 1.04.
+- `balance.js 16 20`, seeds 101 / 501 / 901, US wins: main 5 / 3 / 7 (15 of 48), PR 7 6 / 4 / 8 (18 of 48); men lost a
+  game US 64.2 → 64.1, DE 37.2 → 40.5.
+
 ### Next (PR 2 and later)
 
 1. ~~Danger-aware paths~~: PR 3. Still open: cells beside cover could cost less, so squads hug walls on the way.
@@ -199,7 +213,7 @@ PR 3 13 / 7 / 5 (25 of 48); men lost a game US 70.0 → 62.8, DE 50.0 → 52.4.
    range when the target is in the open, or flank a target in heavy cover (lowers "firing into heavy cover").
 4. ~~Wider men spacing in a fight~~: PR 5.
 5. ~~AT squads hold back~~: PR 6.
-6. **Scouts:** run ahead of the army to points and spot (sight 45 m), keep out of fights.
+6. ~~Scouts~~: PR 7 (free points first). Still open: spotting for mortars.
 7. **High ground:** a small bonus for spots 2.5 m+ higher than the target in `engage`.
 
 Open question for the owner: should **player** squads get any of this (cover on arrival already matches CoH3)? CoH3
