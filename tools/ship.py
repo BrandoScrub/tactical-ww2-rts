@@ -141,7 +141,7 @@ def main(args):
         lambda: run('Hellcat, dozer, Kettenkrad, 221, Marder, Wirbelwind, Brummbär, Flak 30, Nebelwerfer', ['node', 'game/test/newunits.js'], ok='newunits ok'),
         lambda: run('mines, sweepers, snares, satchels', ['node', 'game/test/mines.js'], ok='mines ok'),
         lambda: run('half-track transports, Medical Station and other healing, AI use', ['node', 'game/test/transports.js'], ok='transports ok'),
-        lambda: run('infantry AI: dodges, spacing, MG-lane paths, AT squads, scouts, snipers', ['node', 'game/test/infantryai.js'], ok='infantryai ok'),
+        lambda: run('infantry AI: dodges, spacing, grenades, MG-lane paths, AT squads, scouts, snipers', ['node', 'game/test/infantryai.js'], ok='infantryai ok'),
         lambda: run('AI tanks turn their front plate to the threat', ['node', 'game/test/vehicles.js'], ok='vehicles ok'),
         lambda: run('AI spreads out and takes territory', ['node', 'game/test/territory.js', '--check'], ok='territory ok'),
     ]

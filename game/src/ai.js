@@ -916,7 +916,11 @@ const AI = (() => {
      squads only (CoH3 leaves it to the player). Stand-ins. */
   const DODGE = { react: .4, pad: 1.5, run: 8, chance: .75 };
   /* where a grenade catches most of a squad's men: the man with the most mates within r (and how many that is) */
-  const GREN = { clump: 3 };
+  /* close: a squad with a grenade ready and a good target (in heavy cover, a team weapon, or bunched) up to `close` m
+     beyond throwing range walks in to range - 3, to cover on the way if there is some, and keeps that for `commit` s; it
+     throws on arrival (the rule above). Not at a set-up MG whose arc covers the way in. (2026-12-21, docs/plan/infantry-ai.md,
+     stand-ins) */
+  const GREN = { clump: 3, close: 12, commit: 6, trade: .8 };
   function bunch(sq, r) {
     let best = null, bn = 0;
     const al = sq.models.filter(m => m.alive);
@@ -941,7 +945,8 @@ const AI = (() => {
       }
     }
   }
-  /* backUp: a medium or heavy tank steps back to a spot behind it closer than this in reverse, when its target is in front (stand-in) */
+  /* backUp: a medium or heavy tank steps to a spot closer than this in reverse when driving there nose first would show the target its rear
+     (the spot more than backOff rad from the target's bearing, COMBAT's rear arc) (stand-ins) */
   /* Leaving barrages (2026-12-20, docs/plan/infantry-ai.md). Stand-ins:
      BARRAGE: an enemy shell (mortar, rocket, howitzer) about to land within `r` m of a squad that isn't walking: it
        moves `move` m away, to cover if there is some, and keeps off for `hold` s. Reacts to the shell landing (as a
@@ -962,7 +967,7 @@ const AI = (() => {
     e.barrageT = e.commitT = G.t + BARRAGE.hold; e.barrageDodges = (e.barrageDodges || 0) + 1;
     return true;
   }
-  const RANGE = { backUp: 25, every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
+  const RANGE = { backUp: 25, backOff: 2.18, front: .96, sideCost: .12, every: 3, minGain: 1.2, lanePad: 10 * Math.PI / 180, laneExtra: 3, travel: .05, angles: [0, .4, -.4, .8, -.8, 1.3, -1.3], callFor: 12 };
   /* where this unit must not walk into: machine-gun lanes for infantry, anti-tank reach for vehicles */
   function dangerZones(G, e, visibleEnemies) {
     const out = [];
@@ -1052,7 +1057,7 @@ const AI = (() => {
     const cover = (x, y) => e.type !== 'squad' ? 0 : (CV[MAP.coverAt(G.map, x, y, t.x, t.y)] || 0);
     const d0 = Math.hypot(e.x - t.x, e.y - t.y);
     const here = plan.score(d0) + (e.type === 'squad' ? (CV[COMBAT.squadCover(G, e)] || 0) : 0) - (already.size ? 4 : 0);
-    const away = Math.atan2(e.y - t.y, e.x - t.x);
+    const away = Math.atan2(e.y - t.y, e.x - t.x), armoured = veh && ANGLE.cls.includes(e.def.cls);
     let best = null, bs = here, blocked = 0, closer = 0;
     const tries = [];
     for (const r of [plan.d, plan.d - 4, plan.d + 4]) if (r >= 3 && r <= plan.maxR) for (const a of RANGE.angles) tries.push([r, away + a]);
@@ -1078,7 +1083,9 @@ const AI = (() => {
       }
       if (d < d0 - 3) { closer++; if (inside || way) blocked++; }
       if (inside || way) continue;   // never into a lane or across one on purpose
-      const sc = plan.score(d) + cover(x, y) - (via ? Math.hypot(via.x - e.x, via.y - e.y) + Math.hypot(x - via.x, y - via.y) : trav) * travelCost - (crowded(others, x, y) ? MOVE.spreadCost : 0);
+      // a medium or heavy tank driving across the target's front shows it a side: such a spot costs more the further the drive
+      const side = !armoured ? 0 : (() => { const o = Math.abs(U.angNorm(Math.atan2(y - e.y, x - e.x) - Math.atan2(t.y - e.y, t.x - e.x))); return o > RANGE.front && o < RANGE.backOff ? trav * RANGE.sideCost : 0; })();
+      const sc = plan.score(d) + cover(x, y) - side - (via ? Math.hypot(via.x - e.x, via.y - e.y) + Math.hypot(x - via.x, y - via.y) : trav) * travelCost - (crowded(others, x, y) ? MOVE.spreadCost : 0);
       if (sc > bs + RANGE.minGain) { bs = sc; best = { x, y, via }; }
     }
     // every way closer is covered by a gun: hold, and ask for smoke, shells or a vehicle on it
@@ -1089,8 +1096,9 @@ const AI = (() => {
     if (!best) return false;
     if (best.via) { SIM.issue(G, [e.id], { type: 'move', x: best.via.x, y: best.via.y }); SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) }, true); e.rangeT = G.t + RANGE.every * 3; }
     // a step back from a target in front: reverse, front plate still to it (CoH3), instead of turning tail
-    else if (veh && ANGLE.cls.includes(e.def.cls) && Math.hypot(best.x - e.x, best.y - e.y) < RANGE.backUp && Math.abs(U.angNorm(Math.atan2(best.y - e.y, best.x - e.x) - e.heading)) > 2 &&
-             Math.abs(U.angNorm(Math.atan2(t.y - e.y, t.x - e.x) - e.heading)) < 1 && MAP.lineClear(grid, G.map, e.x, e.y, best.x, best.y))
+    // goes by where the target is, not where the hull points now, so a tank caught side-on still backs off nose first
+    else if (veh && ANGLE.cls.includes(e.def.cls) && Math.hypot(best.x - e.x, best.y - e.y) < RANGE.backUp &&
+             Math.abs(U.angNorm(Math.atan2(best.y - e.y, best.x - e.x) - Math.atan2(t.y - e.y, t.x - e.x))) > RANGE.backOff && MAP.lineClear(grid, G.map, e.x, e.y, best.x, best.y))
       SIM.issue(G, [e.id], { type: 'reverse', x: best.x, y: best.y });
     else SIM.issue(G, [e.id], { type: 'move', x: best.x, y: best.y, face: Math.atan2(t.y - best.y, t.x - best.x) });
     if (resume) SIM.issue(G, [e.id], resume, true);
@@ -1376,6 +1384,15 @@ const AI = (() => {
           const A = D.ABILITIES[ab];
           const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump));
           if (tgt && G.rng() < .5) { const b = bunch(tgt, A.aoe || 4); SIM.issue(G, [e.id], { type: 'ability', id: ab, x: b.x, y: b.y }); continue; }
+          if (!tgt && !e.crew && (e.grenCloseT || 0) < G.t && e.suppState < 1) {
+            const far = visibleEnemies.filter(o => o.type === 'squad' && !o.retreating && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon && !COMBAT.isMg(o) || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump))
+              .map(o => ({ o, d: Math.hypot(o.x - e.x, o.y - e.y) })).filter(t => t.d >= A.range - 2 && t.d < A.range + GREN.close && COMBAT.unitDps(e, t.o, A.range - 3) >= COMBAT.unitDps(t.o, e, A.range - 3) * GREN.trade).sort((a, b) => a.d - b.d)[0];
+            if (far && !infZones.some(z => inZone(G, z, far.o.x + (e.x - far.o.x) * (A.range - 3) / far.d, far.o.y + (e.y - far.o.y) * (A.range - 3) / far.d))) {
+              const o = far.o, k = (A.range - 3) / far.d, gx = o.x + (e.x - o.x) * k, gy = o.y + (e.y - o.y) * k, face = Math.atan2(o.y - gy, o.x - gx);
+              const sp = coverSpot(G, gx, gy, face, 4, e.x, e.y), q = sp && Math.hypot(sp.x - o.x, sp.y - o.y) < A.range - 1.5 ? sp : MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, gx, gy);
+              SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face }); e.grenCloseT = G.t + GREN.commit * 2; e.commitT = G.t + GREN.commit; e.grenCloses = (e.grenCloses || 0) + 1; continue;
+            }
+          }
         }
         // smoke off an enemy machine gun that has us suppressed
         if (e.def.abilities.includes('smokeGrenade') && e.suppState >= 1 && (e.cooldowns.smokeGrenade || 0) < G.t && me.res.mu >= 30) {
@@ -1548,6 +1565,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { CAPTURE, pointGoals, DODGE, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
+  return { CAPTURE, pointGoals, DODGE, GREN, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;

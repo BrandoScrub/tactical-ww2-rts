@@ -11,6 +11,8 @@
 //            behind its point, not onto it; with no line squads it takes the point itself
 //   scouts:  an AI Scout squad heading for a point leaves it for another once an enemy squad is seen on it (SCOUT);
 //            (with the scout rule off it used to walk on into them; the territory goals now steer it off as well)
+//   closing: an AI Grenadier squad 33 m from Grenadiers in heavy cover walks into stick-grenade range and throws (GREN.close),
+//            and kills more than with closing off (12 walls; most of the gain is the early throw)
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
 // Prints 'infantryai ok' when every check holds.
 const path = require('path'), fs = require('fs');
@@ -132,6 +134,30 @@ console.log(`AI Scouts, enemy seen on their point, 4 games: went elsewhere ${scL
 // (since the territory goals, AI.pointGoals, every capturer avoids a point the enemy stands on, so with the scout rule
 // off the scouts mostly leave too: the control is printed, not checked)
 check(scLeft >= 3, 'scouts leave a contested point to the line');
+function grenadeDuel(close, site, seed) {
+  const was = AI.GREN.close; AI.GREN.close = close;
+  const G = SIM.create({ seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const c = site, L = Math.hypot(c.bx - c.ax, c.by - c.ay), nx = -(c.by - c.ay) / L, ny = (c.bx - c.ax) / L, cx = (c.ax + c.bx) / 2, cy = (c.ay + c.by) / 2, nav = MAP.navGrids(G.map).inf;
+  const tq = MAP.nearestOpen(nav, G.map, cx - nx, cy - ny), tg = SIM.spawnSquad(G, 'de_grenadiers', 1, tq.x, tq.y);
+  const aq = MAP.nearestOpen(nav, G.map, U.clamp(cx + nx * 33, 5, G.map.w - 5), U.clamp(cy + ny * 33, 5, G.map.h - 5)), sq = SIM.spawnSquad(G, 'de_grenadiers', 0, aq.x, aq.y);
+  SIM.issue(G, [tg.id], { type: 'move', x: tq.x, y: tq.y, face: Math.atan2(aq.y - tq.y, aq.x - tq.x) });
+  G.ai = { 1: { t: 1e9 } };   // the target holds its wall
+  let thrown = 0;
+  for (let i = 0; i < 60 / SIM.DT; i++) {
+    const me = G.players[0]; me.res.mp = me.res.fu = 0; me.res.mu = 200;
+    const cd = sq.cooldowns.stickGrenade || 0; AI.step(G, 0); SIM.step(G, SIM.DT); if ((sq.cooldowns.stickGrenade || 0) !== cd) thrown++;
+  }
+  AI.GREN.close = was;
+  return { killed: tg.models.filter(m => !m.alive).length, thrown };
+}
+{
+  const G0 = SIM.create({ seed: 1, crewLayout: layout }), walls = G0.map.covers.filter(c => c.cover === 'heavy' && Math.hypot(c.bx - c.ax, c.by - c.ay) > 4).slice(0, 12);
+  let kOn = 0, kOff = 0, tOn = 0, tOff = 0;
+  walls.forEach((w, i) => { const a = grenadeDuel(AI.GREN.close, w, 300 + i), b = grenadeDuel(0, w, 300 + i); kOn += a.killed; tOn += a.thrown; kOff += b.killed; tOff += b.thrown; });
+  console.log(`Grenadiers vs Grenadiers behind ${walls.length} walls, 60 s: closing to throw ${kOn} killed, ${tOn} grenades; holding at 33 m ${kOff} killed, ${tOff} grenades`);
+  check(kOn > kOff * 1.15, 'a squad walks into grenade range of a squad behind a wall, and kills more');
+}
 function sniperHit(frac) {
   const G = SIM.create({ seed: 77, crewLayout: layout });
   G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
