@@ -1191,7 +1191,9 @@ const SIM = (() => {
      ground gives a spread line there, clicking by a wall puts the men along the wall, and nobody runs off to cover
      several metres away. Used both when the squad arrives and for the move preview dots, so the preview is the truth.
      face: the angle the squad will face. Returns one {x, y, cover} per living man, in model order. */
-  const STAND = { spacing: 1.7, stagger: .9, reach: 2.8, radius: 5.2, coverStep: 1.25, behind: .85, light: .9 };
+  /* fight: the gap between men when an enemy is in sight within 42 m (2026-12-21, docs/plan/infantry-ai.md, stand-in):
+     at 1.7 m a 4 m grenade in the middle of a five-man line reached every man; CoH3 squads stand looser in a fight. */
+  const STAND = { spacing: 1.7, fight: 2.6, stagger: .9, reach: 2.8, radius: 5.2, coverStep: 1.25, behind: .85, light: .9 };
   function threatDir(G, sq, x, y) {
     let best = null, bd = 42 * 42;
     for (const e of G.ents) {
@@ -1202,12 +1204,12 @@ const SIM = (() => {
   }
   function standPlan(G, sq, ax, ay, face) {
     const alive = sq.models.filter(m => m.alive), n = alive.length, nav = MAP.navGrids(G.map).inf, S = STAND;
-    const fx = Math.cos(face), fy = Math.sin(face), rx = -fy, ry = fx;
+    const fx = Math.cos(face), fy = Math.sin(face), rx = -fy, ry = fx, gap = threatDir(G, sq, ax, ay) != null ? S.fight : S.spacing;
     // the line: men side by side across the facing, every other one half a step back, the leader (man 0) centre-back
     const order = [];
     for (let i = 0; i < n; i++) order.push(i === 0 ? 0 : i % 2 ? (i + 1) / 2 : -i / 2);
     const slots = alive.map((m, k) => {
-      const lat = order[k] * S.spacing + (m.jx || 0) * .5, fwd = (k === 0 ? -S.stagger : (k % 2 ? 0 : -S.stagger * .6)) + (m.jy || 0) * .4;
+      const lat = order[k] * gap + (m.jx || 0) * .5, fwd = (k === 0 ? -S.stagger : (k % 2 ? 0 : -S.stagger * .6)) + (m.jy || 0) * .4;
       return { x: ax + rx * lat + fx * fwd, y: ay + ry * lat + fy * fwd };
     });
     // cover spots: along finished cover near the anchor, on the side away from the threat, only where the cover runs
@@ -1662,7 +1664,7 @@ const SIM = (() => {
     popRecount(G);
   }
 
-  return { DT, busy, canBoard, boardBlock, conversionBlock, buildingUpgradeBlock, healSources, healRateAt, unloadAll, canMine, mineAt, hasSweeper, cachePoint, liveCache, manEmplacement, abandonVehicle, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, lineSections, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
+  return { DT, busy, canBoard, boardBlock, conversionBlock, buildingUpgradeBlock, healSources, healRateAt, unloadAll, canMine, mineAt, hasSweeper, cachePoint, liveCache, manEmplacement, abandonVehicle, STAND, standPlan, threatDir, damageHouse, houseOf, GARRISON, DROPS, onModelDeath, canPickUp, create, step, issue, unfinishedPit, spawnSquad, spawnVehicle, placeBuilding, canPlace, lineSections, sealsBase, buildReqMissing, canPit, prodBlock, canAfford, pay, unitDef, hqOf,
     vetBonus, addXp, event, kill, crewSlot, crewReady, weaponOf, isPinned, updateTerritory, connected, nearReinforcePoint, popRecount, setPath, enemyOf, setup, teardown };
 })();
 if (typeof module !== 'undefined') module.exports = SIM;

@@ -5,6 +5,8 @@
 //            the lane that the shortest path does (12 guns, random spots and facings)
 //   barrage: a Riflemen squad shelled by a mortar barrage leaves after the first shell (AI.leaveBarrage) and loses fewer
 //            men than one that stays (12 barrages)
+//   spacing: a Riflemen squad that stops with an enemy in sight stands looser (SIM.STAND.fight): a grenade thrown into
+//            the middle of it kills fewer men than at the old 1.7 m (24 throws)
 //   sniper:  an AI sniper hit once (still over half health) keeps shooting instead of retreating; below half it retreats
 // Prints 'infantryai ok' when every check holds.
 const path = require('path'), fs = require('fs');
@@ -73,6 +75,25 @@ let shLeave = 0, shStay = 0;
 for (let s = 0; s < 12; s++) { shLeave += shelled(true, 700 + s); shStay += shelled(false, 700 + s); }
 console.log(`mortar barrage on a Riflemen squad, 12 times: men lost leaving ${shLeave}, staying ${shStay}`);
 check(shLeave < shStay * .5, 'a squad that leaves the barrage loses under half as many men');
+function grenadeMiddle(gap, seed) {
+  const was = SIM.STAND.fight; SIM.STAND.fight = gap;
+  const G = SIM.create({ seed, crewLayout: layout });
+  G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
+  const nav = MAP.navGrids(G.map).inf, q = MAP.nearestOpen(nav, G.map, G.map.w * (.3 + G.rng() * .4), G.map.h * (.3 + G.rng() * .4));
+  const sq = SIM.spawnSquad(G, 'us_riflemen', 0, q.x, q.y), th = SIM.spawnSquad(G, 'de_grenadiers', 1, q.x + 30, q.y);
+  for (const m of [...sq.models, ...th.models]) m.weapon = null;
+  SIM.issue(G, [sq.id], { type: 'move', x: q.x - 6, y: q.y + 3 });
+  for (let i = 0; i < 200; i++) SIM.step(G, SIM.DT);
+  const al = sq.models.filter(m => m.alive), cx = al.reduce((a, m) => a + m.x, 0) / al.length, cy = al.reduce((a, m) => a + m.y, 0) / al.length;
+  COMBAT.throwGrenade(G, th, th.models[1], cx, cy, DATA.ABILITIES.stickGrenade);
+  for (let i = 0; i < 80; i++) SIM.step(G, SIM.DT);
+  SIM.STAND.fight = was;
+  return al.length - sq.models.filter(m => m.alive).length;
+}
+let spWide = 0, spTight = 0;
+for (let s = 0; s < 24; s++) { spWide += grenadeMiddle(SIM.STAND.fight, 900 + s); spTight += grenadeMiddle(SIM.STAND.spacing, 900 + s); }
+console.log(`grenade in the middle of a stopped Riflemen squad, 24 throws: men lost ${spWide} at ${SIM.STAND.fight} m apart, ${spTight} at ${SIM.STAND.spacing} m`);
+check(spWide < spTight * .8, 'a squad in a fight stands loose enough that one grenade kills fewer men');
 function sniperHit(frac) {
   const G = SIM.create({ seed: 77, crewLayout: layout });
   G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
