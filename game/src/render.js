@@ -525,7 +525,7 @@ const RENDER = (() => {
       list.push({ d: h.x + h.y + (h.w + h.d) * .25, f: () => drawHouse(c, h, k) });
       if (houseArt(h)) { const [nx, ny] = toScreen(h.x + h.w / 2, h.y + h.d / 2); shadows.push(() => ArtKit.drawShadow(c, R.lib, h.art, houseState(h), nx, ny, k)); }
     }
-    for (const cv of G.map.covers) if (cv.alive && vis((cv.ax + cv.bx) / 2, (cv.ay + cv.by) / 2, 100)) { if (!coverPieces(G, c, cv, k, list)) list.push({ d: (cv.ax + cv.bx + cv.ay + cv.by) / 2, f: () => drawCover(c, cv, k) }); }
+    for (const cv of G.map.covers) if (cv.alive && vis((cv.ax + cv.bx) / 2, (cv.ay + cv.by) / 2, 100)) { shadows.push(() => coverShadow(c, cv, k)); if (!coverPieces(G, c, cv, k, list)) list.push({ d: (cv.ax + cv.bx + cv.ay + cv.by) / 2, f: () => drawCover(c, cv, k) }); }
     for (const w of G.wrecks || []) if (vis(w.x, w.y, 200)) list.push({ d: w.x + w.y, f: () => drawWreck(G, c, w, k) });
     for (const d of G.drops || []) if (vis(d.x, d.y, 120) && FOG.shownAt(G, d.x, d.y)) list.push({ d: d.x + d.y, f: () => drawDrop(G, c, d, k, ui) });
     for (const q of G.mines || []) if (q.alive && vis(q.x, q.y, 60) && (FOG.view.all || q.owner === FOG.view.slot || q.seen[FOG.view.slot])) list.push({ d: q.x + q.y - .8, f: () => drawMine(G, c, q, k) });
@@ -603,7 +603,10 @@ const RENDER = (() => {
       c.strokeStyle = '#d8d8d8'; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(sx, sy); c.lineTo(tx, ty); c.stroke();
       const flagH = p.owner >= 0 ? 5.4 : p.cap > 0 ? 1 + 4.4 * p.cap : 0;
       if (flagH > 0) { const fcol = p.owner >= 0 ? TEAM[p.owner] : TEAM[p.capSide]; const [fx, fy] = toScreen(p.x, p.y, flagH); c.fillStyle = fcol; c.fillRect(fx, fy, 16 * k, 10 * k); }
-      if (p.type === 'munitions' || p.type === 'fuel') {
+      if ((p.type === 'munitions' || p.type === 'fuel') && hasProp('stores_' + p.type)) {
+        c.fillStyle = 'rgba(20,24,10,.26)'; c.beginPath(); c.ellipse(sx + 5 * k, sy + 8 * k, 27 * k, 13 * k, 0, 0, U.TAU); c.fill();
+        drawProp(c, 'stores_' + p.type, sx, sy, k, 0);
+      } else if (p.type === 'munitions' || p.type === 'fuel') {
         c.drawImage(R.sprites.crate, sx - 22 * k, sy - 14 * k, 24 * k, 22 * k); c.drawImage(R.sprites.crate, sx - 6 * k, sy - 6 * k, 24 * k, 22 * k);
         if (p.type === 'fuel') { c.fillStyle = '#3d5a2c'; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(sx + (12 + i * 9) * k, sy - 4 * k, 4 * k, 7 * k, 0, 0, U.TAU); c.fill(); } }
       }
@@ -911,6 +914,14 @@ const RENDER = (() => {
     if (cv.kind === 'wire') { const side = cv.owner >= 0 && G.players[cv.owner] ? G.players[cv.owner].side : 'us'; return 'wire_' + side; }
     return { sandbags: 'sandbags', wall: 'wall', hedge: 'hedge', tanktrap: 'tanktrap_0' }[cv.kind] || null;
   }
+  /* the shadow a line of cover throws on the ground, to the lower right like every other: without it the line floats */
+  const COVER_SHADE = { sandbags: [20, 7, 5], wall: [24, 9, 6], hedge: [40, 14, 9], tanktrap: [18, 6, 4] };   // width, offset right, offset down
+  function coverShadow(c, cv, k) {
+    const S = COVER_SHADE[cv.kind]; if (!S) return;
+    const [ax, ay] = toScreen(cv.ax, cv.ay), [bx, by] = toScreen(cv.bx, cv.by), dx = S[1] * k, dy = S[2] * k;
+    c.strokeStyle = `rgba(20,24,10,${cv.built < 1 ? .12 : .26})`; c.lineWidth = S[0] * k; c.lineCap = 'butt';
+    c.beginPath(); c.moveTo(ax + dx, ay + dy); c.lineTo(bx + dx, by + dy); c.stroke();
+  }
   function coverPieces(G, c, cv, k, list) {
     const key = coverKey(G, cv); if (!key || !hasProp(key)) return false;
     const L = Math.hypot(cv.bx - cv.ax, cv.by - cv.ay), ang = Math.atan2(cv.by - cv.ay, cv.bx - cv.ax);
@@ -932,7 +943,7 @@ const RENDER = (() => {
       const t = (i + .5) / n, x = cv.ax + (cv.bx - cv.ax) * t, y = cv.ay + (cv.by - cv.ay) * t;
       const end = n === 1 ? 'solo' : i === 0 ? 'first' : i === n - 1 ? 'last' : null;
       const e2 = end === 'first' && flip ? 'last' : end === 'last' && flip ? 'first' : end;
-      const kk = cv.kind === 'hedge' && (i + cv.id) % 2 ? 'hedge_b' : key;
+      const kk = (i * 5 + cv.id) % 3 === 1 && hasProp(key + '_b') ? key + '_b' : key;   // a second version of the piece here and there
       const hpf = cv.php ? (perPiece ? cv.php[i] : cv.php[Math.min(cv.php.length - 1, Math.floor(t * cv.php.length))]) / cv.maxHp : 1;
       list.push({ d: x + y, f: () => { const [sx, sy] = toScreen(x, y); if (alpha < 1) c.globalAlpha = alpha; drawWornProp(c, kk, sx, sy, k, ang, e2, hpf, cv.id * 13 + i, cv.kind); c.globalAlpha = 1; } });
     }

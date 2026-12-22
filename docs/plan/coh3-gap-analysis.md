@@ -247,6 +247,12 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Wheat stands (kept clear of cover, points, roads and houses; men, vehicles and craters flatten it; no cover or speed effect). Not drawn on the plain 2D fallback. Telegraph poles carry wires.
     - Frame cost: WebGL batches fell from 64 to 9 a frame at play zoom, because soot and blasts no longer use gradients. Without WebGL (rare) a frame costs about half as much again as before, measured with the wheat on; the wheat is now off there.
     - Still open: open-topped wrecks (jeep) still show their crew as burnt figures, because the men are part of the sprite.
+41. ✅ **Prop art pass** (2026-12-22, owner: sandbags and other assets "look a little off"). Looks only. Before and after: `docs/previews/prop_art_pass.jpg`.
+    - One sandbag for everything (`models/defences.py`: `bag_run`, `bag_ring`): plump, uneven, three shades. It is drawn wider and taller than life (0.5 x 0.34 x 0.2 m against 0.5 x 0.25 x 0.13) because true bags read as planks at play zoom. The base buildings used a smooth extruded roll from artkit, which looked like logs.
+    - Walls and hedge banks had no end faces: `build_props.py` gave them to a neighbour that was cut away. Fixed in `piece_of`. Props also use a camera without ground plates now, so their feet have a whole outline, not a dashed one.
+    - Remodelled: dry-stone wall (irregular coping, proud stones), hedge, olive and cypress foliage, knife-rest and concertina wire, stone nest, fuel drums, crates, cart wheels (spoked), haystack, hay bales, woodpile, shrine, bunker turf.
+    - `render.js`: lines of cover throw a ground shadow; sandbags and walls mix in a second version of the piece (`sandbags_b`, `wall_b`); munitions and fuel points show real crates and drums. 2 to 3 more draw calls a frame.
+    - Found in artkit, not fixed: `shapes.extrude` faces its two end caps inward, so they take the wrong light. It belongs in a Game-Engine-System-Design PR; the props no longer use it.
 
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.

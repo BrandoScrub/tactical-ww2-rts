@@ -43,6 +43,7 @@ def materials(style):
         return Image.fromarray(a.clip(0, 255).astype(np.uint8))
     t['concrete'] = grade('stone_dressed', .25, .92, (1.0, 1.0, 1.02))   # poured concrete: the dressed stone's grain, cold grey
     t['earth'] = t['ground_dirt']
+    t['sandbag_pale'] = grade('sandbag', .85, 1.14); t['sandbag_dark'] = grade('sandbag', .95, .86)   # as the field defences' (build_props.py)
     m.cache.clear()
     return m
 

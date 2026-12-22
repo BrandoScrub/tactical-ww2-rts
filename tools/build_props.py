@@ -12,6 +12,7 @@ anchor: where the piece's origin (its centre on the ground) falls in each frame,
 i * span / headings degrees about z. Line pieces are the same seen from either side, so they turn through 180.
 Every model's check() must be empty."""
 import json, os, sys
+from concurrent.futures import ProcessPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 import numpy as np
 from PIL import Image, ImageEnhance
@@ -19,19 +20,23 @@ from artkit.style import Style
 from artkit.sprite import picture
 from artkit.export import keyed, KEY_TILES
 from artkit.core.materials import Materials
+from artkit.core.space import Camera
 from models.kit import M
 from models import defences as D, terrain as T, fieldworks as F, farmyard as Y
 
 OUT = os.path.join(ROOT, 'art')
 SCALE = 0.4
+CAMERA = Camera.from_pack({'view': 'iso', 'plates': False})      # things standing on grass, not floor plates: their feet are outlined too
 
 # key: (make, headings, span, len)
 PROPS = {
     # line pieces: make(length) builds a run three pieces long, centred; the middle piece is cut out of its picture
     'sandbags':      (lambda L: D.sandbag_wall(L, module=True), 16, 180, 1.0),
+    'sandbags_b':    (lambda L: D.sandbag_wall(L, module=True, seed=5), 16, 180, 1.0),
     'wire_us':       (lambda L: D.wire_concertina(L, module=True), 16, 180, 2.0),
     'wire_de':       (lambda L: D.wire_knife_rest(L, module=True, bay=4 / 3), 16, 180, 4 / 3),
     'wall':          (lambda L: T.stone_wall(L, module=True), 16, 180, 1.0),
+    'wall_b':        (lambda L: T.stone_wall(L, seed=6, module=True), 16, 180, 1.0),
     'hedge':         (lambda L: T.hedgerow(L, seed=2, module=True), 16, 180, 1.0),
     'hedge_b':       (lambda L: T.hedgerow(L, seed=9, module=True), 16, 180, 1.0),
     'tanktrap_0':    (lambda: D.tank_trap(seed=3), 1, 360, 0),
@@ -46,12 +51,15 @@ PROPS = {
     'bunker_de':     (F.concrete_bunker, 8, 360, 'split'),
     'gunpit_us':     (lambda: F.gun_pit('us'), 8, 360, 'split'),
     'gunpit_de':     (lambda: F.gun_pit('de'), 8, 360, 'split'),
+    # what lies at a munitions or fuel point's flag (render.js drawPoints)
+    'stores_munitions': (lambda: F.point_stores('munitions'), 1, 360, 0),
+    'stores_fuel':   (lambda: F.point_stores('fuel'), 1, 360, 0),
     'olive_0':       (lambda: T.olive(seed=3), 1, 360, 0),
     'olive_1':       (lambda: T.olive(seed=11), 1, 360, 0),
     'olive_2':       (lambda: T.olive(seed=17), 1, 360, 0),
     'olive_3':       (lambda: T.olive(seed=23), 1, 360, 0),
     'cypress_0':     (lambda: T.cypress(h=10.0), 1, 360, 0),
-    'cypress_1':     (lambda: T.cypress(h=8.5), 1, 360, 0),
+    'cypress_1':     (lambda: T.cypress(seed=8, h=8.5), 1, 360, 0),
     'outcrop_0':     (lambda: T.outcrop(4.0, seed=6), 1, 360, 0),
     'outcrop_1':     (lambda: T.outcrop(3.2, seed=13), 1, 360, 0),
     # farmyard and roadside objects (models/farmyard.py; maps.js 'objects', map.js OBJECTS)
@@ -77,18 +85,30 @@ def materials(style):
         a = np.asarray(im).astype(np.float32) * np.array(mul, np.float32)
         return Image.fromarray(a.clip(0, 255).astype(np.uint8))
     t['earth'] = t['ground_dirt']
+    t['sandbag_pale'] = grade('sandbag', .85, 1.14); t['sandbag_dark'] = grade('sandbag', .95, .86)   # bags bleached by the sun, bags still damp
+    t['pit_floor'] = grade('ground_dirt', .8, .42)                               # a dug floor in its parapet's shadow
+    t['wall_body'] = grade('field_wall', .9, 1.22); t['wall_stone_pale'] = grade('stone_rough', .85, 1.3)   # dry field stone in the sun
+    t['coping'] = grade('stone_rough', .7, 1.62, (1.03, 1.0, .94))                # wall tops, bleached by the sun
+    t['bank'] = grade('ground_dry_grass', .8, .72)                               # a hedge's bank, grown over
+    t['hedge_light'] = grade('hedge_foliage', .95, 1.28); t['hedge_dark'] = grade('hedge_foliage', .9, .74)
     t['bark'] = grade('timber', .7, .85)
     t['wire'] = grade('steel', .4, .45)
     t['field_stone'] = t['stone_rough']
     t['foliage_olive'] = grade('hedge_foliage', .45, 1.25, (1.0, 1.02, .98))     # olive leaves: grey-green, silvery
+    t['olive_light'] = grade('hedge_foliage', .4, 1.5, (1.0, 1.02, .98)); t['olive_dark'] = grade('hedge_foliage', .5, 1.02, (1.0, 1.02, .98))
     t['foliage_dark'] = grade('hedge_foliage', .7, .62, (.9, 1.0, .95))          # cypress: dense, dark, cooler
     t['limestone'] = grade('stone_rough', .35, 1.55)
     t['opening'] = Image.new('RGB', (8, 8), (44, 40, 34))
     t['concrete'] = grade('stone_dressed', .25, 1.05)                            # poured concrete: the dressed stone tile greyed, as the base buildings do
     t['turf'] = grade('ground_dry_grass', .8, .9)                                # the earthed-over bunker roof
-    t['drum_us'] = t['us_hull']; t['drum_de'] = t['de_hull']                    # fuel drums and cans in each army's paint
+    t['drum_us'] = t['us_hull']; t['drum_de'] = grade('de_hull', .8, .8)
+    t['drum_us_lid'] = grade('us_hull', .9, .72); t['drum_de_lid'] = grade('de_hull', .7, .6)
+    t['crate'] = grade('planks', 1.0, .86, (1.0, .97, .88)); t['crate_lid'] = grade('planks', 1.0, 1.05, (1.0, .97, .88))   # raw deal, not varnish                   # fuel drums and cans in each army's paint
     # farmyard objects (models/farmyard.py)
     t['hay'] = grade('field_wheat', .8, 1.15)                                    # hay: the wheat tile, paler
+    t['hay_dark'] = grade('field_wheat', .8, .72)
+    t['whitewash'] = grade('wall_stucco', .3, 1.35); t['saint'] = Image.new('RGB', (8, 8), (62, 92, 140)); t['halo'] = Image.new('RGB', (8, 8), (214, 176, 84))
+    t['shaft'] = Image.new('RGB', (8, 8), (26, 26, 26)); t['log_end'] = grade('wood', .55, 1.75)
     t['terracotta'] = t['roof_tile']
     t['iron'] = grade('steel', .3, .55)
     t['water'] = Image.new('RGB', (8, 8), (46, 58, 60))
@@ -120,7 +140,7 @@ def piece_of(g, ln):
             r = find(v)
             if r != r0: par[r] = r0
     comp = np.array([find(t[0]) for t in inv])
-    x = g.P.mean(1)[:, 0] / M; out = np.zeros(n, int)
+    x = g.P.mean(1)[:, 0] / M - g.FN[:, 0] * .01; out = np.zeros(n, int)       # an end face belongs to the piece behind it, or the wall's end is cut away and it looks hollow
     which = lambda c: np.where(c < -ln / 2 - 1e-6, -1, np.where(c < ln / 2 - 1e-6, 0, 1))
     for c in np.unique(comp):
         sel = comp == c; xs = g.P[sel][..., 0] / M
@@ -130,8 +150,8 @@ def piece_of(g, ln):
 
 def keyed_cut(gr, sel, style, mats):
     """(picture, origin, mask): mask = the pixels showing the triangles in sel, with their outline ink."""
-    img, meta = picture(gr, style, scale=SCALE, mats=mats)
-    kim, kmeta = picture(keyed(gr, sel), style, scale=SCALE, ink_emit=True, mats=KEYS)
+    img, meta = picture(gr, style, scale=SCALE, camera=CAMERA, mats=mats)
+    kim, kmeta = picture(keyed(gr, sel), style, scale=SCALE, camera=CAMERA, ink_emit=True, mats=KEYS)
     assert kmeta['origin'] == meta['origin'] and kim.size == img.size
     k = np.asarray(kim).astype(int)
     plate = (k[..., 0] > 150) & (k[..., 1] < 100) & (k[..., 2] > 150)
@@ -159,8 +179,8 @@ def cut_middle(g, ln, deg, style, mats, piece=None):
     piece = piece_of(g, ln) if piece is None else piece
     mid = piece == 0
     gr = g.rz(deg)
-    img, meta = picture(gr, style, scale=SCALE, mats=mats)
-    kim, kmeta = picture(keyed(gr, mid), style, scale=SCALE, ink_emit=True, mats=KEYS)
+    img, meta = picture(gr, style, scale=SCALE, camera=CAMERA, mats=mats)
+    kim, kmeta = picture(keyed(gr, mid), style, scale=SCALE, camera=CAMERA, ink_emit=True, mats=KEYS)
     assert kmeta['origin'] == meta['origin'] and kim.size == img.size
     k = np.asarray(kim).astype(int)
     plate = (k[..., 0] > 150) & (k[..., 1] < 100) & (k[..., 2] > 150)
@@ -197,7 +217,7 @@ def render(key, make, headings, span, style, mats, ln=0):
         return rec
     frames = []
     for i in range(headings):
-        img, meta = picture(g.rz(i * span / headings), style, scale=SCALE, mats=mats)
+        img, meta = picture(g.rz(i * span / headings), style, scale=SCALE, camera=CAMERA, mats=mats)
         frames.append((np.asarray(img), meta['origin']))
     return strip(key, frames, headings, span)
 
@@ -219,16 +239,20 @@ def strip(key, frames, headings, span):
             'headings': headings, 'span': span}
 
 
+def one(k):
+    style = Style.load(os.path.join(ROOT, 'styles', 'ww2')); make, n, span, ln = PROPS[k]
+    rec = render(k, make, n, span, style, materials(style), ln)
+    if ln and ln != 'split': rec['len'] = round(ln, 4)
+    return rec
+
+
 def main(args):
-    style = Style.load(os.path.join(ROOT, 'styles', 'ww2')); mats = materials(style)
     path = os.path.join(OUT, 'props.json')
     out = json.load(open(path)) if os.path.exists(path) and args else {}
     keys = [k for k in PROPS if not args or any(a in k for a in args)]
-    for k in keys:
-        make, n, span, ln = PROPS[k]
-        rec = render(k, make, n, span, style, mats, ln)
-        if ln and ln != 'split': rec['len'] = round(ln, 4)
-        out[k] = rec; print(f'  {k}: {n} headings, frame {rec["frame"]}', flush=True)
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:           # each prop is on its own: one per core
+        for k, rec in zip(keys, pool.map(one, keys)):
+            out[k] = rec; print(f'  {k}: {rec["headings"]} headings, frame {rec["frame"]}', flush=True)
     out = {k: out[k] for k in PROPS if k in out}
     json.dump(out, open(path, 'w'), indent=1)
     print(f'art/props.json: {len(out)} props')
