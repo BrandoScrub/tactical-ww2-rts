@@ -1,10 +1,10 @@
 /* Generated from docs/patch-notes.md by tools/patch_notes.py: edit that file, not this one. */
 const PATCH_NOTES = [
  {
-  "v": "1.1",
-  "date": "2026-12-21",
-  "title": "Fixes, looks and AI difficulty",
-  "about": "",
+  "v": "1.01",
+  "date": "2026-12-21 to 2026-12-22",
+  "title": "Sound, looks and a smarter AI",
+  "about": "Everything merged since the 1.0 balance patch.",
   "items": [
    {
     "tag": "#76",
@@ -27,12 +27,20 @@ const PATCH_NOTES = [
     "text": "Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only."
    },
    {
+    "tag": "#83",
+    "text": "Patch notes: #82 filed under this version. Docs only."
+   },
+   {
     "tag": "#79",
     "text": "AI difficulty: Easy, Standard, Hard and Expert, picked before a skirmish and remembered. Easy gets half the income and Standard 80%, and both react slower; Hard plays with no bonus or penalty (the default, and the AI there was before); Expert gets 40% more manpower and fuel, 20% more munitions and slightly tougher men. In 24 AI matches each against Hard: Easy won 0, Standard 0, Expert 23."
    },
    {
     "tag": "#81",
     "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression. AI against AI, 64 matches of up to 35 minutes: US 26 / Germany 38, was 30 / 34."
+   },
+   {
+    "tag": "#84",
+    "text": "Patch notes: this version is now called 1.01 (it was briefly 1.1), with every change since 1.0 listed."
    }
   ]
  },
