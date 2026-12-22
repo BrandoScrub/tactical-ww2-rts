@@ -3,7 +3,7 @@ const PATCH_NOTES = [
  {
   "v": "1.1",
   "date": "2026-12-21",
-  "title": "Fixes and looks",
+  "title": "Fixes, looks and AI difficulty",
   "about": "",
   "items": [
    {
@@ -27,12 +27,16 @@ const PATCH_NOTES = [
     "text": "Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only."
    },
    {
-    "tag": "#81",
-    "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression, level with the MG 42. Kills per US gun 2.6 to 4.0."
+    "tag": "#79",
+    "text": "AI difficulty: Easy, Standard, Hard and Expert, picked before a skirmish and remembered. Easy gets half the income and Standard 80%, and both react slower; Hard plays with no bonus or penalty (the default, and the AI there was before); Expert gets 40% more manpower and fuel, 20% more munitions and slightly tougher men. In 24 AI matches each against Hard: Easy won 0, Standard 0, Expert 23."
    },
    {
     "tag": "#81",
-    "text": "AI: the Tank Depot and Panzer Kompanie go up as soon as their fuel is banked, and the first tank from them is a medium. The first US tank comes at about 17 minutes instead of 27 (Germany 14). 64 matches of 35 minutes: US 30 / Germany 34, was 29 / 35."
+    "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression."
+   },
+   {
+    "tag": "#81",
+    "text": "The US AI puts its Tank Depot up as soon as the fuel is banked, and its first tank is a medium: a US tank is out by 25 minutes in 73 of 128 matches, was 46. AI against AI, 128 matches of up to 35 minutes: US 53 / Germany 75, was 59 / 69."
    }
   ]
  },

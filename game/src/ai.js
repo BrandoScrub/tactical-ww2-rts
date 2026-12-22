@@ -38,18 +38,20 @@ const AI = (() => {
   const TOP = { us: 'us_depot', de: 'de_panzer' };
   /* Which AI hurries its top building and first tank (spend, field works; docs/plan/coh3-gap-analysis.md 41). Only the
      US: its first tank comes from its fourth building, Germany's StuG from its second. With both hurrying, Germany's
-     tanks came sooner too and the US won 21 of 64 instead of 30. */
+     tanks came sooner too. */
   const HURRY = { us: true, de: false };
   const isFightingVehicle = def => def && def.armor && (def.cost.fu || 0) > 0 && !def.reinforces;
   /* what can hurt armour: anti-tank guns and rockets, and cannon that go through a light tank's front */
   const isAntiTank = def => !!def && (def.weapons || []).some(x => D.W[x] && (D.W[x].kind === 'at' || (D.W[x].kind === 'cannon' && D.W[x].pen[0] > 150)));
   /* enemy armour seen is remembered this long (s): it drives off, but it is still out there */
   const ARMOUR_MEMORY = 150;
+  /* difficulty: how often it thinks and how well it dodges (DATA.AI_LEVELS); a side with none set plays as Hard */
+  const levelOf = (G, slot) => G.players[slot].level || D.AI_LEVELS.hard;
   function step(G, slot) {
     const S = (G.ai || (G.ai = {}))[slot] || (G.ai[slot] = {}), me = G.players[slot];
     dodge(G, slot);
     if ((S.t || 0) > G.t) return;
-    S.t = G.t + 1;
+    S.t = G.t + levelOf(G, slot).think;
     threatLayer(G, slot);
     const mine = G.ents.filter(e => !e.dead && e.owner === slot);
     spend(G, me, mine, S);
@@ -248,7 +250,7 @@ const AI = (() => {
     const vehOpts = PLAN[me.side].mid.concat(PLAN[me.side].late).map(([u]) => u).filter((u, i, a) => a.indexOf(u) === i && isFightingVehicle(SIM.unitDef(u)) && buildings.some(b => b.built >= 1 && b.def.produce.includes(u)));
     // the top building's fuel is banked: it goes up now, ahead of a second and third anti-tank unit
     // and of field works. A lost light vehicle is still replaced first (until vehUntil): without it the US had half the
-    // vehicles at minute 14, when Germany attacks, and won 50 of 128 matches instead of 59
+    // vehicles at minute 14 (0.5 against 1.0)
     // (the US AI had the Tank Depot's 140 fuel by minute 9-10 and ordered it at 10-22, its manpower always spoken for)
     const topReady = HURRY[me.side] && !!next && next === TOP[me.side] && me.res.fu >= (D.BUILDINGS[next].cost.fu || 0);
     S.topReady = topReady && !buildings.some(b => b.built < 1);   // field works and fighting positions wait too: 100-200 mp each
@@ -954,9 +956,9 @@ const AI = (() => {
   /* Dodging (2026-12-20, docs/plan/infantry-ai.md): a grenade or satchel lying by a squad's men is a thing CoH3 players
      see and run from. Checked every step, not once a second, since the fuse is 1.25-3 s: once a thrown charge has been on
      the ground DODGE.react s (a player's reaction), a squad with a man within its blast + DODGE.pad m runs DODGE.run m
-     straight away from it, DODGE.chance of the time (an AI that dodges every grenade is no fun to play against). AI
+     straight away from it, `dodge` of the time (DATA.AI_LEVELS; .75 on Hard) (an AI that dodges every grenade is no fun to play against). AI
      squads only (CoH3 leaves it to the player). Stand-ins. */
-  const DODGE = { react: .4, pad: 1.5, run: 8, chance: .75 };
+  const DODGE = { react: .4, pad: 1.5, run: 8 };
   /* where a grenade catches most of a squad's men: the man with the most mates within r (and how many that is) */
   /* close: a squad with a grenade ready and a good target (in heavy cover, a team weapon, or bunched) up to `close` m
      beyond throwing range walks in to range - 3, to cover on the way if there is some, and keeps that for `commit` s; it
@@ -980,7 +982,7 @@ const AI = (() => {
         if (e.dead || e.owner !== slot || e.type !== 'squad' || e.retreating || e.garrison != null || e.crew || e.suppState === 2) continue;
         if (Math.abs(e.x - p.x) > R + 8 || Math.abs(e.y - p.y) > R + 8) continue;
         if (!e.models.some(m => m.alive && U.dist2(m.x, m.y, p.x, p.y) < R * R)) continue;
-        if (G.rng() > DODGE.chance) continue;
+        if (G.rng() > levelOf(G, slot).dodge) continue;
         let a = Math.atan2(e.y - p.y, e.x - p.x); if (U.dist2(e.x, e.y, p.x, p.y) < .25) a = e.heading + Math.PI;
         const q = MAP.nearestOpen(nav, G.map, U.clamp(p.x + Math.cos(a) * (R + DODGE.run), 2, G.map.w - 2), U.clamp(p.y + Math.sin(a) * (R + DODGE.run), 2, G.map.h - 2));
         SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y, face: e.heading }); e.commitT = G.t + 3; e.dodges = (e.dodges || 0) + 1;
@@ -998,6 +1000,8 @@ const AI = (() => {
     if (e.moving || (e.barrageT || 0) > G.t) return false;
     const sh = G.projectiles.find(p => p.kind === 'mortar' && !p.smoke && p.owner !== me.slot && p.t1 - G.t < BARRAGE.soon && U.dist2(p.x, p.y, e.x, e.y) < BARRAGE.r * BARRAGE.r);
     if (!sh) return false;
+    const leaves = levelOf(G, me.slot).barrage;
+    if (leaves < 1 && G.rng() > leaves) { e.barrageT = G.t + BARRAGE.hold; return false; }   // an easier AI sometimes sits it out
     const away = Math.atan2(e.y - sh.y, e.x - sh.x), face = e.holdFace != null ? e.holdFace : e.heading;
     let best = null, bs = 1e9;
     for (const c of coverSpots(G, e.x + Math.cos(away) * BARRAGE.move * .6, e.y + Math.sin(away) * BARRAGE.move * .6, face, BARRAGE.move, e.x, e.y)) {

@@ -37,6 +37,8 @@ const COMBAT = (() => {
     // pinned squads stop where they are
     if (sq.suppState === 2 && sq.path && sq.path.length && !sq.retreating) { sq.path = null; sq.order = { type: 'idle' }; }
   }
+  /* AI difficulty: what an Expert AI's men shrug off (DATA.AI_LEVELS); 1 for the player and the other levels */
+  const levelMod = (G, t, k) => { const P = G.players[t.owner]; return P && P.level ? P.level[k] : 1; };
   function addSupp(G, sq, amount, sx, sy, src) {
     if (sq.retreating || sq.type !== 'squad') return;
     const al = sq.models.filter(m => m.alive); if (!al.length) return;
@@ -45,7 +47,7 @@ const COMBAT = (() => {
     const cov = D.COVER[ck] || D.COVER.none;
     const taken = D.classRules(sq).suppTaken;   // class rule: team weapons .5, elite .8, emplacements 0
     if (taken === 0) return;
-    sq.supp = Math.min(D.SUPP.cap, sq.supp + amount * cov.supp * (taken == null ? 1 : taken));
+    sq.supp = Math.min(D.SUPP.cap, sq.supp + amount * cov.supp * (taken == null ? 1 : taken) * levelMod(G, sq, 'rSupp'));
     sq.suppHitT = G.t; if (src) sq.suppBy = src.id;
   }
 
@@ -308,7 +310,7 @@ const COMBAT = (() => {
       let cover = w.ignoresCover ? 'none' : t.garrison != null ? 'garrison' : MAP.coverAt(G.map, tm.x, tm.y, from.x, from.y);
       if ((cover === 'light' || cover === 'heavy') && highGround(G, from, tm)) cover = 'none';   // shooting down over the wall
       const C = D.COVER[cover] || D.COVER.none, tvb = SIM.vetBonus(t);
-      let rAcc = tvb.rAcc * (t.retreating ? .6 : 1) * (t.crew && t.crew.state === 'deployed' && t.def.setupRAcc ? t.def.setupRAcc : 1) * (t.suppState === 2 ? 1.25 : 1);
+      let rAcc = tvb.rAcc * (t.retreating ? .6 : 1) * (t.crew && t.crew.state === 'deployed' && t.def.setupRAcc ? t.def.setupRAcc : 1) * (t.suppState === 2 ? 1.25 : 1) * levelMod(G, t, 'rAcc');
       const p = Math.min(.98, acc * (t.def.targetSize || 1) * C.acc * rAcc * D.typeVs(w, t, 'acc'));
       // suppression lands whether or not the round hits
       if (w.supp) {
