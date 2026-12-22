@@ -25,6 +25,7 @@ source). Read the ones that touch your task before working, and update them in t
   (`game/test/vehicles_study.js`).
 - `territory-ai.md`: how the AI picks which points to take and hold, measured against how CoH3 players spread over
   the map (`game/test/territory.js`).
+- `sound.md`: how the generated sound effects work, the rules they follow, what is missing (voices, music).
 
 **Where things go**
 
@@ -110,5 +111,7 @@ or the published game will not have it.
   Map editor) loads, saves and exports as JSON. `MAP.create` builds the playable map from one; `MAP.check` reports what
   would break it and how fair the halves are. A map the owner sends from the editor goes into `maps.js` as it is, then
   gets tidied. `game/test/maps.js` must pass for every map.
+- **Sounds are generated, not recorded.** Recipes in `game/src/synth.js`, playback in `game/src/sound.js`, which only
+  listens to the simulation. A new weapon needs a line in `SYNTH.WEAPON` (`node game/test/sound.js` checks).
 - **Game code lives in `game/`.** Numbers go in `game/src/data.js` with their source (CoH3 game data where a counterpart
   exists, `standIn` where not); `data/units.json` stays the art roster. Keep the PC and phone layouts both working.
