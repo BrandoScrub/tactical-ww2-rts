@@ -45,6 +45,18 @@ async def main():
             await (pg.touchscreen.tap(at[0], at[1]) if opts.get('has_touch') else pg.mouse.click(at[0], at[1])); await pg.wait_for_timeout(300)
             sel = await pg.evaluate("() => [...HUD.ui.selected]")
             if sel != [at[2]]: bad.append(f'{name}: clicking the engineers selected {sel}')
+            # every symbol the data asks for is drawn, button names fit, and nothing on the phone HUD is too small to read or tap
+            odd = await pg.evaluate("""async (phone) => { const out = [], D = DATA, need = new Set();
+              for (const T of [D.SQUADS, D.VEHICLES, D.BUILDINGS]) for (const k in T) need.add(T[k].glyph); for (const k in D.ABILITIES) need.add(D.ABILITIES[k].icon);
+              for (const n of need) if (n && !ICON.has(n)) out.push('no symbol ' + n);
+              const wait = () => new Promise(r => setTimeout(r, 250)), s = +getComputedStyle(document.documentElement).getPropertyValue('--s') || 1;
+              for (const id of [SIM.hqOf(G, 0).id, G.ents.find(e => e.defId === 'us_engineers').id]) for (const page of ['main', 'build']) {
+                HUD.ui.selected = new Set([id]); HUD.ui.page = page; await wait();
+                for (const l of document.querySelectorAll('.slot:not(.empty) .lb')) if (l.scrollWidth > l.clientWidth + 1) out.push('name does not fit: ' + l.textContent);
+                if (phone) for (const e of document.querySelectorAll('.slot:not(.empty) .lb, .slot .cost, .tab span, .toggle small, .chip, .res b, .res small, .tbar small')) if (e.offsetWidth && e.textContent && parseFloat(getComputedStyle(e).fontSize) < 8.5) out.push('small text: ' + e.className + ' ' + e.textContent);
+                if (phone) for (const e of document.querySelectorAll('.slot, .tbar button, .mmbtns button, .sys button, .ru')) { const r = e.getBoundingClientRect(); if (Math.min(r.width, r.height) / s < 34) out.push('small button: ' + e.className + ' ' + r.width.toFixed(0) + 'x' + r.height.toFixed(0)); }
+              } return [...new Set(out)]; }""", bool(opts.get('has_touch')))
+            if odd: bad.append(f'{name}: {odd[:6]}')
             if SHOTS: await pg.screenshot(path=f"{SHOTS}/view-{name.replace(' ', '-')}.png")
             if errs: bad.append(f'{name}: page errors {errs[:3]}')
             await ctx.close()

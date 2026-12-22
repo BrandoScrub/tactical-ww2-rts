@@ -1,12 +1,17 @@
-/* HUD and controls, laid out after the annotated CoH3 boards in docs/reference/coh3:
-   status top-left, victory ticker top-centre, roster top-right, minimap bottom-left, resources + production tabs +
-   unit panel + 4x3 command card bottom-right, command-point dial on the right edge. The command card binds keys by
-   slot position (QWER / ASDF / ZXCV), so every unit uses the same finger for the same slot. */
+/* HUD and controls. The layout is this game's own, the same on PC and phone (only sizes and a few parts differ):
+     top-left      what you can spend: resources with income, then the alert feed under them
+     top-centre    the score: points left, who holds each victory point, who is bleeding
+     top-right     menu, pause; your army as tiles under them
+     bottom-left   the minimap with its map buttons beside it (phone: the selection tools above it)
+     bottom-right  your buildings as tabs, then the selected unit and its command buttons. Nothing selected, no panel:
+                   the field gets the room.
+   Every symbol comes from icons.js, so the same thing looks the same everywhere. The command card binds keys by slot
+   position (QWER / ASDF / ZXCV), so every unit uses the same finger for the same slot. */
 const HUD = (() => {
   const KEYS = ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F', 'Z', 'X', 'C', 'V'];
   const D = DATA;
   const ui = { selected: new Set(), hover: null, hoverPoint: null, mode: null, page: 'main', ghost: null, coverPreview: null, paused: false, noFog: false, fogSide: 0, lastClick: 0 };
-  let G, el = {}, canvasEl, iconCache = {}, cardSlots = [], lastPanelKey = '', tip = null;
+  let G, el = {}, canvasEl, iconCache = {}, cardSlots = [], lastPanelKey = '', tip = null, armedSlot = -1;
 
   const $ = s => document.querySelector(s);
   /* write a node's HTML only when it changed: rebuilding unchanged HUD parts ten times a second costs layout and image work on phones */
@@ -22,76 +27,37 @@ const HUD = (() => {
   };
   const clsLine = def => { const c = def.cls && D.classRules({ def }); return c && c.name ? `<div class="cls" title="${c.about}">${c.name}</div>` : ''; };
   const fmt = v => Math.floor(v).toString();
-  const costStr = c => [c.mp ? `<span class="c-mp">${c.mp}</span>` : '', c.mu ? `<span class="c-mu">${c.mu}</span>` : '', c.fu ? `<span class="c-fu">${c.fu}</span>` : ''].join(' ');
-
-  /* ---------------- button icons drawn once ---------------- */
-  function icon(name, draw, w = 44, hgt = 44) {
-    if (iconCache[name]) return iconCache[name];
-    const c = document.createElement('canvas'); c.width = w; c.height = hgt; const g = c.getContext('2d');
-    g.translate(w / 2, hgt / 2); g.strokeStyle = g.fillStyle = '#e8dcc0'; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
-    draw(g);
-    return iconCache[name] = c.toDataURL();
-  }
-  const ICONS = {
-    attackMove: g => { g.beginPath(); g.arc(0, 0, 11, 0, 7); g.moveTo(-17, 0); g.lineTo(-6, 0); g.moveTo(6, 0); g.lineTo(17, 0); g.moveTo(0, -17); g.lineTo(0, -6); g.moveTo(0, 6); g.lineTo(0, 17); g.stroke(); },
-    stop: g => { g.fillRect(-10, -10, 20, 20); },
-    retreat: g => { g.fillStyle = '#ff5a4a'; g.beginPath(); g.moveTo(-14, 0); g.lineTo(2, -13); g.lineTo(2, -5); g.lineTo(14, -5); g.lineTo(14, 5); g.lineTo(2, 5); g.lineTo(2, 13); g.closePath(); g.fill(); },
-    reverse: g => { g.beginPath(); g.moveTo(10, -10); g.lineTo(-8, -10); g.moveTo(-3, -15); g.lineTo(-9, -10); g.lineTo(-3, -5); g.moveTo(-10, 10); g.lineTo(8, 10); g.moveTo(3, 5); g.lineTo(9, 10); g.lineTo(3, 15); g.stroke(); },
-    build: g => { g.save(); g.rotate(-.7); g.fillRect(-3, -4, 6, 20); g.fillRect(-10, -14, 20, 10); g.restore(); },
-    repair: g => { g.lineWidth = 4; g.beginPath(); g.moveTo(-10, 10); g.lineTo(6, -6); g.stroke(); g.beginPath(); g.arc(8, -8, 6, 0, 7); g.stroke(); },
-    back: g => { g.fillStyle = '#e8dcc0'; g.beginPath(); g.moveTo(-14, 0); g.lineTo(0, -12); g.lineTo(0, -5); g.lineTo(14, -5); g.lineTo(14, 5); g.lineTo(0, 5); g.lineTo(0, 12); g.closePath(); g.fill(); },
-    grenade: g => { g.beginPath(); g.ellipse(0, 3, 9, 11, 0, 0, 7); g.fill(); g.fillStyle = '#333'; g.fillRect(-8, -1, 16, 2); g.fillRect(-1, -10, 2, 24); g.fillStyle = '#e8dcc0'; g.fillRect(-3, -15, 6, 6); },
-    barrage: g => { for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(i * 9, -14); g.lineTo(i * 9, 6); g.stroke(); g.beginPath(); g.arc(i * 9, 10, 3, 0, 7); g.fill(); } },
-    setup: g => { g.beginPath(); g.moveTo(-12, 10); g.lineTo(0, -4); g.lineTo(12, 10); g.moveTo(0, -4); g.lineTo(0, -14); g.stroke(); },
-    rally: g => { g.strokeStyle = '#ddd'; g.beginPath(); g.moveTo(-8, 14); g.lineTo(-8, -14); g.stroke(); g.fillStyle = '#ff5a4a'; g.beginPath(); g.moveTo(-8, -14); g.lineTo(12, -8); g.lineTo(-8, -2); g.closePath(); g.fill(); },
-    reinforce: g => { g.fillStyle = '#c33'; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-3, -10, 6, 20); g.fillRect(-10, -3, 20, 6); },
-    sandbags: g => { g.fillStyle = '#c9b88c'; for (let r = 0; r < 2; r++) for (let i = 0; i < 3 - r; i++) { g.beginPath(); g.ellipse(-12 + i * 12 + r * 6, 8 - r * 9, 7, 5, 0, 0, 7); g.fill(); g.strokeStyle = '#5a4a30'; g.lineWidth = 1; g.stroke(); } },
-    wire: g => { g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i <= 12; i++) { const x = -16 + i * 2.7, y = Math.sin(i * 1.7) * 6; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-14, -10); g.lineTo(-14, 12); g.moveTo(14, -10); g.lineTo(14, 12); g.stroke(); },
-    position: g => { g.fillStyle = '#c9b88c'; for (let i = 0; i < 9; i++) { const a = Math.PI * .15 + i * Math.PI * 1.7 / 8; g.beginPath(); g.ellipse(Math.cos(a) * 11, Math.sin(a) * 7 + 2, 5, 3.5, 0, 0, 7); g.fill(); g.stroke(); } g.fillStyle = '#2b261e'; g.beginPath(); g.ellipse(0, 2, 6, 3.5, 0, 0, 7); g.fill(); },
-    tanktrap: g => { g.lineWidth = 4; g.beginPath(); g.moveTo(-12, 12); g.lineTo(12, -12); g.moveTo(-12, -12); g.lineTo(12, 12); g.moveTo(0, -15); g.lineTo(0, 15); g.stroke(); },
-    flame: g => { g.fillStyle = '#ff9a3a'; g.beginPath(); g.moveTo(0, -15); g.quadraticCurveTo(14, 0, 6, 14); g.quadraticCurveTo(0, 6, -6, 14); g.quadraticCurveTo(-14, 0, 0, -15); g.fill(); },
-    lmg: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-15, 3); g.lineTo(15, -3); g.moveTo(5, -1); g.lineTo(3, 10); g.moveTo(-3, 1); g.lineTo(-6, 10); g.stroke(); },
-    smoke: g => { g.fillStyle = '#c9c9c4'; for (const [x, y, r] of [[-7, 4, 8], [4, 2, 9], [-1, -7, 8], [9, -6, 6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = '#555'; g.fillRect(-12, 10, 6, 6); },
-    breach: g => { g.fillStyle = '#8a6a44'; g.fillRect(-8, -14, 16, 26); g.fillStyle = '#222'; g.fillRect(-5, -10, 10, 22); g.fillStyle = '#ffb03a'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 5 : 11; g.lineTo(9 + Math.cos(a) * r, 2 + Math.sin(a) * r); } g.fill(); },
-    unload: g => { g.fillStyle = '#c9b88c'; g.beginPath(); g.moveTo(-14, -2); g.lineTo(-4, -12); g.lineTo(6, -2); g.lineTo(6, 12); g.lineTo(-14, 12); g.closePath(); g.fill(); g.fillStyle = '#5ad6ff'; g.beginPath(); g.moveTo(16, 4); g.lineTo(6, -4); g.lineTo(6, 0); g.lineTo(-2, 0); g.lineTo(-2, 8); g.lineTo(6, 8); g.lineTo(6, 12); g.closePath(); g.fill(); },
-    cache: g => { g.fillStyle = '#6f7a4a'; g.fillRect(-14, -4, 9, 16); g.fillRect(-4, -4, 9, 16); g.fillStyle = '#9a7a4e'; g.fillRect(6, 2, 10, 10); g.fillRect(4, -9, 10, 10); g.strokeStyle = '#2a2016'; g.lineWidth = 1; g.strokeRect(6, 2, 10, 10); g.strokeRect(4, -9, 10, 10); },
-    bunker: g => { g.fillStyle = '#a9a9a2'; g.beginPath(); g.moveTo(-15, 12); g.lineTo(-12, -6); g.lineTo(12, -6); g.lineTo(15, 12); g.closePath(); g.fill(); g.fillStyle = '#7d8a5a'; g.fillRect(-12, -10, 24, 5); g.fillStyle = '#222'; g.fillRect(-8, 0, 16, 3); },
-    howitzer: g => { g.lineWidth = 4; g.beginPath(); g.moveTo(-6, 4); g.lineTo(14, -10); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-6, 4); g.lineTo(-15, 13); g.moveTo(-6, 4); g.lineTo(-3, 14); g.stroke(); g.beginPath(); g.arc(-4, 6, 6, 0, 7); g.stroke(); },
-    board: g => { g.fillStyle = '#c9b88c'; g.fillRect(-15, -2, 24, 10); g.fillRect(-15, 8, 16, 4); g.beginPath(); g.arc(5, 10, 4, 0, 7); g.fill(); g.fillStyle = '#5ad6ff'; g.beginPath(); g.moveTo(2, -16); g.lineTo(14, -16); g.lineTo(14, -12); g.lineTo(8, -5); g.lineTo(2, -12); g.closePath(); g.fill(); },
-    unloadv: g => { g.fillStyle = '#c9b88c'; g.fillRect(-15, -2, 24, 10); g.fillRect(-15, 8, 16, 4); g.beginPath(); g.arc(5, 10, 4, 0, 7); g.fill(); g.fillStyle = '#5ad6ff'; g.beginPath(); g.moveTo(8, -16); g.lineTo(14, -9); g.lineTo(14, -5); g.lineTo(2, -5); g.lineTo(2, -9); g.closePath(); g.fill(); },
-    medical: g => { g.fillStyle = '#fff'; g.fillRect(-13, -13, 26, 26); g.fillStyle = '#d02a2a'; g.fillRect(-4, -11, 8, 22); g.fillRect(-11, -4, 22, 8); },
-    mgbunker: g => { g.fillStyle = '#a9a9a2'; g.fillRect(-14, -2, 28, 14); g.lineWidth = 3; g.beginPath(); g.moveTo(-2, 2); g.lineTo(16, -8); g.stroke(); },
-    sticky: g => { g.fillStyle = '#c9b88c'; g.beginPath(); g.arc(-2, 4, 10, 0, 7); g.fill(); g.fillStyle = '#5a4a30'; g.fillRect(-6, -2, 8, 12); g.strokeStyle = '#e8dcc0'; g.beginPath(); g.moveTo(5, -4); g.lineTo(14, -14); g.stroke(); },
-    faust: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-15, 10); g.lineTo(6, -4); g.stroke(); g.fillStyle = '#7d8a5a'; g.beginPath(); g.ellipse(9, -6, 8, 5, -.6, 0, 7); g.fill(); g.fillStyle = '#ffb03a'; g.beginPath(); g.moveTo(-15, 10); g.lineTo(-11, 14); g.lineTo(-18, 15); g.closePath(); g.fill(); },
-    satchel: g => { g.fillStyle = '#8a7a4e'; g.fillRect(-12, -6, 24, 18); g.strokeStyle = '#5a4a30'; g.beginPath(); g.moveTo(-8, -6); g.quadraticCurveTo(0, -18, 8, -6); g.stroke(); g.fillStyle = '#ffb03a'; g.fillRect(-2, -2, 4, 4); },
-    mine_ap: g => { g.fillStyle = '#9a9a90'; g.beginPath(); g.ellipse(0, 6, 12, 6, 0, 0, 7); g.fill(); g.fillRect(-12, -2, 24, 8); g.beginPath(); g.ellipse(0, -2, 12, 6, 0, 0, 7); g.fillStyle = '#c4c4b8'; g.fill(); g.strokeStyle = '#e8dcc0'; g.beginPath(); for (const x of [-5, 0, 5]) { g.moveTo(x, -2); g.lineTo(x, -13); } g.stroke(); },
-    mine_at: g => { g.fillStyle = '#6f6e45'; g.beginPath(); g.ellipse(0, 5, 16, 8, 0, 0, 7); g.fill(); g.fillRect(-16, -1, 32, 6); g.fillStyle = '#9a9866'; g.beginPath(); g.ellipse(0, -1, 16, 8, 0, 0, 7); g.fill(); g.fillStyle = '#3c3b26'; g.beginPath(); g.ellipse(0, -2, 5, 2.5, 0, 0, 7); g.fill(); },
-    sweeper: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-12, -14); g.lineTo(6, 8); g.stroke(); g.beginPath(); g.ellipse(9, 11, 9, 4, .3, 0, 7); g.stroke(); g.fillStyle = '#ff5a4a'; g.beginPath(); g.arc(-12, -14, 3, 0, 7); g.fill(); },
-    holdFire: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-15, 2); g.lineTo(8, 2); g.lineTo(8, -4); g.lineTo(-15, -4); g.moveTo(-6, 2); g.lineTo(-9, 11); g.stroke(); g.strokeStyle = '#ff5a4a'; g.lineWidth = 3.5; g.beginPath(); g.arc(0, 0, 16, 0, 7); g.moveTo(-11, 11); g.lineTo(11, -11); g.stroke(); },
-    tacmap: g => { g.lineWidth = 2; g.beginPath(); g.moveTo(0, -16); g.lineTo(16, 0); g.lineTo(0, 16); g.lineTo(-16, 0); g.closePath(); g.stroke(); g.fillStyle = '#5ab4ff'; g.beginPath(); g.arc(-5, 2, 3, 0, 7); g.fill(); g.fillStyle = '#ff5a4a'; g.beginPath(); g.arc(6, -3, 3, 0, 7); g.fill(); },
-    lock: g => { g.strokeStyle = '#999'; g.beginPath(); g.arc(0, -4, 7, Math.PI, 0); g.stroke(); g.fillStyle = '#999'; g.fillRect(-10, -4, 20, 15); },
+  /* a price: each resource's own symbol and number; what you are short of turns red */
+  const costStr = c => ['mp', 'mu', 'fu'].filter(k => c[k]).map(k => `<span class="c-${k}${G && c[k] > G.players[0].res[k] ? ' short' : ''}">${ICON.img(k, ICON.C[k])}${c[k]}</span>`).join('');
+  /* what a button or tab is called when there is room for one word */
+  const SHORT = {
+    us_engineers: 'Engineer', us_scouts: 'Scouts', us_riflemen: 'Rifles', us_mortar: 'Mortar', us_hmg: 'MG', us_bazooka: 'Bazooka', us_sniper: 'Sniper', us_at_gun: 'AT gun',
+    de_pioneers: 'Pioneer', de_grenadiers: 'Grenadier', de_hmg: 'MG 42', de_mortar: 'Mortar', de_sniper: 'Sniper', de_schreck: 'Schreck', de_panzergrenadiers: 'PzGren', de_stoss: 'Stoßtr.', de_flak30: 'Flak 30', de_nebel: 'Rockets', de_at_gun: 'Pak 40',
+    us_jeep: 'Jeep', us_halftrack: 'Halftrack', us_m8: 'M8 car', us_chaffee: 'Chaffee', us_stuart: 'Stuart', us_sherman: 'Sherman', us_m10: 'M10 TD', us_hellcat: 'Hellcat', us_dozer: 'Dozer', us_pershing: 'Pershing',
+    de_bike: 'Bike', de_kettenkrad: 'Kettenkr.', de_221: '221 car', de_222: '222 car', de_marder: 'Marder', de_wirbelwind: 'Wirbel.', de_brummbaer: 'Brummbär', de_pz2: 'Panzer II', de_251: 'Halftrack', de_stug: 'StuG III', de_pz4: 'Panzer IV', de_panther: 'Panther', de_tiger: 'Tiger',
+    us_hq: 'HQ', us_barracks: 'Infantry', us_wsc: 'Support', us_motorpool: 'Motors', us_medical: 'Medics', us_depot: 'Tanks', de_hq: 'HQ', de_infanterie: 'Infantry', de_luftwaffe: 'Luftwaffe', de_pzgren: 'PzGren', de_panzer: 'Panzer',
   };
-  const ico = name => icon(name, ICONS[name] || ICONS.stop);
+  const WORD = { 'Attack move': 'Attack', 'Exit building': 'Exit', 'Set rally point': 'Rally', 'Set up facing': 'Set up', 'Re-face': 'Turn', 'Construct': 'Build', 'Medical Station': 'Medics', 'Medical Conversion': 'Medics', 'Sandbag Wall': 'Sandbags', 'Barbed Wire': 'Wire', 'Tank Trap': 'Tank trap',
+    'Fighting Position': 'Dugout', 'Fighting Nest': 'Dugout', 'Resource Cache': 'Cache', 'Concrete Bunker': 'Bunker', 'M2A1 Howitzer Emplacement': 'Howitzer', 'leFH 18 Howitzer Emplacement': 'Howitzer', 'MG 42 Bunker': '+ MG', 'Medical Bunker': '+ Medics', 'Repair Bunker': '+ Repair',
+    'Mk 2 Frag Grenade': 'Grenade', 'Stick Grenade': 'Grenade', 'Bundled Grenade': 'Bundle', 'Smoke Grenade': 'Smoke', 'Smoke Barrage': 'Smoke', 'Rocket Barrage': 'Barrage', '105 mm Barrage': 'Barrage', 'High-Explosive Barrage': 'Barrage', 'Sticky Bomb': 'Sticky', 'Panzerfaust': 'Faust', 'Satchel Charge': 'Satchel',
+    'M1 Mine': 'Mine', 'Schu-mine 42': 'Mine', 'M6 Heavy Anti-tank Mine': 'AT mine', 'Teller Mine': 'AT mine', 'M2 Flamethrower': 'Flamer', 'Flammenwerfer 35': 'Flamer', 'M1918 BAR': 'BAR', 'M2HB .50 cal Conversion': '.50 cal', 'MG 42 Light Machine Gun': 'LMG 42', 'Hazard Removal Package': 'Sweeper' };
+  const wordFor = s => SHORT[s.id] || WORD[s.label] || s.label;
+
+  /* ---------------- pictures for buttons (symbols: icons.js) ---------------- */
+  const ico = name => ICON.url(name, 96, name === 'retreat' ? '#ffd34d' : ICON.C.ink);
   function unitIcon(id) {
     const key = 'u:' + id; if (iconCache[key]) return iconCache[key];
-    const def = D.SQUADS[id] || D.VEHICLES[id]; const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const def = D.SQUADS[id] || D.VEHICLES[id]; const c = document.createElement('canvas'); c.width = 112; c.height = 112;
     const fake = D.SQUADS[id] ? { type: 'squad', def, owner: G.players.findIndex(P => P.side === def.side), crew: null } : { type: 'vehicle', def, owner: G.players.findIndex(P => P.side === def.side) };
     if (!RENDER.portrait(G, fake, c)) return '';
     return iconCache[key] = c.toDataURL();
   }
   function buildingIcon(id) {
     const key = 'b:' + id; if (iconCache[key]) return iconCache[key];
-    const def = D.BUILDINGS[id], side = def.side, c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d');
-    // the building's own sprite, with its glyph in a corner so the button still reads at a glance
+    const def = D.BUILDINGS[id], side = def.side, c = document.createElement('canvas'); c.width = 112; c.height = 112; const g = c.getContext('2d');
+    // the building's own sprite; a plain symbol until its art is there
     const owner = Math.max(0, G.players.findIndex(P => P.side === side));
-    if (RENDER.buildingPortrait(id, owner, c)) {
-      g.fillStyle = 'rgba(12,12,10,.8)'; g.beginPath(); g.arc(13, 13, 11, 0, Math.PI * 2); g.fill();
-      g.save(); g.translate(13, 13); g.scale(.62, .62); g.fillStyle = g.strokeStyle = '#eee'; (RENDER.GLYPHS[def.glyph] || RENDER.GLYPHS.house)(g); g.restore();
-      return iconCache[key] = c.toDataURL();
-    }
-    g.fillStyle = side === 'us' ? '#7c7a5e' : '#77705f'; g.beginPath(); g.moveTo(8, 34); g.lineTo(32, 46); g.lineTo(56, 34); g.lineTo(56, 22); g.lineTo(32, 34); g.lineTo(8, 22); g.closePath(); g.fill();
-    g.fillStyle = side === 'us' ? '#58603e' : '#5b5145'; g.beginPath(); g.moveTo(8, 22); g.lineTo(32, 10); g.lineTo(56, 22); g.lineTo(32, 34); g.closePath(); g.fill();
-    g.save(); g.translate(32, 25); g.scale(1.1, 1.1); g.fillStyle = g.strokeStyle = '#eee'; (RENDER.GLYPHS[def.glyph] || RENDER.GLYPHS.house)(g); g.restore();
+    if (!RENDER.buildingPortrait(id, owner, c)) g.drawImage(ICON.get(def.glyph, 96), 12, 12, 88, 88);
     return iconCache[key] = c.toDataURL();
   }
 
@@ -99,24 +65,27 @@ const HUD = (() => {
   /* every order the player gives goes through here; watching an AI match, nothing is ordered */
   function issue(...a) { if (G.spectate) return; SND.order(a[0], a[1], a[2]); return SIM.issue(...a); }
   function init(game, canvas) {
-    G = game; canvasEl = canvas;
+    G = game; canvasEl = canvas; armedSlot = -1;
+    for (const [v, n, c] of [['--lock', 'lock', '#e6dfc8'], ['--done', 'done', ICON.C.good]]) document.documentElement.style.setProperty(v, `url(${ICON.url(n, 72, c)})`);
     const root = $('#hud'); root.innerHTML = '';
     el.tac = el.tacc = null; ui.tac = false;   // the tactical map is built the first time it opens
-    el.ticker = h('div', 'ticker', `<div class="vp vp0"><b></b><i><s></s></i></div><div class="stars"></div><div class="vp vp1"><i><s></s></i><b></b></div><div class="clock"></div>`);
+    el.res = h('div', 'resbar', [['mp', 'Manpower: infantry, vehicles, buildings and replacing losses. Income a minute under it.'], ['mu', 'Munitions: grenades, barrages, mines, weapon upgrades. From munitions points.'], ['fu', 'Fuel: vehicles and the buildings that make them. From fuel points.'], ['pop', 'Army size: used / the most you can field.']]
+      .map(([k, t]) => `<div class="res ${k}" title="${t}">${ICON.img(k, ICON.C[k])}<b></b><small></small></div>`).join(''));
+    el.ticker = h('div', 'ticker', `<div class="vp vp0"><b></b><u></u><i><s></s></i></div><div class="stars"></div><div class="vp vp1"><i><s></s></i><u></u><b></b></div><div class="clock"></div>`);
     el.alerts = h('div', 'alerts');
-    el.roster = h('div', 'roster', '<div class="r-units"></div><div class="r-structs"></div>');
-    el.mm = h('div', 'mmwrap', `<div class="mmframe"><canvas width="236" height="236"></canvas><div class="north">N</div></div>
-      <div class="mmbtns"><button data-a="menu" title="Menu (F10)">&#9776;</button><button data-a="selv" title="Select all vehicles">${'<img src="' + glyphIcon('tank') + '">'}</button><button data-a="seli" title="Select all infantry">${'<img src="' + glyphIcon('infantry') + '">'}</button><button data-a="height" title="Height view (H)">&#9650;</button><button data-a="tac" title="Tactical map (M)"><img src="${ico('tacmap')}"></button><span class="logo">TACTICAL<br>WW2</span><button data-a="pause" title="Tactical pause (Space)">&#10074;&#10074;</button></div>`);
+    el.sys = h('div', 'sys', `<button data-a="pause" title="Tactical pause (Space): orders still work">${ICON.img('pause')}</button><button data-a="menu" title="Menu (F10)">${ICON.img('menu')}</button>`);
+    el.roster = h('div', 'roster', '<div class="r-units"></div>');
+    el.mm = h('div', 'mmwrap', `<div class="mmframe"><canvas width="472" height="472"></canvas></div>
+      <div class="mmbtns"><button data-a="tac" title="Tactical map (M)">${ICON.img('tacmap')}</button><button data-a="seli" title="Select all infantry">${ICON.img('allinf')}</button><button data-a="selv" title="Select all vehicles">${ICON.img('allveh')}</button><button data-a="height" title="Height view (H)">${ICON.img('height')}</button></div>`);
     el.bg = h('div', 'bgstrip', `<div class="bgtile" title="Battlegroups: the structure is in place (choose one of three, two branches, pick-one pairs). Content arrives when the battlegroups are designed."><span>BATTLE<br>GROUP</span></div><div class="dial" title="Command points: earned from veterancy experience; spend them on battlegroup abilities once battlegroups exist."><b>0</b><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" /></svg></div>`);
     el.bottom = h('div', 'bottom', `
-      <div class="resrow"><div class="res mp"><i></i><b></b><small></small></div><div class="res mu"><i></i><b></b><small></small></div><div class="res fu"><i></i><b></b><small></small></div><div class="res pop"><i></i><b></b><small></small></div></div>
       <div class="tabs"></div>
-      <div class="panel"><canvas class="portrait" width="128" height="128"></canvas><div class="pbody"></div></div>
+      <div class="panel"><canvas class="portrait" width="176" height="176"></canvas><div class="pbody"></div></div>
       <div class="slotcol"></div>
       <div class="card"></div>`);
     el.tip = h('div', 'tip');
     el.banner = h('div', 'banner');
-    root.append(el.ticker, el.alerts, el.roster, el.mm, el.bg, el.bottom, el.tip, el.banner);
+    root.append(el.res, el.ticker, el.alerts, el.sys, el.roster, el.mm, el.bg, el.bottom, el.tip, el.banner);
     el.spec = null;
     if (G.spectate) {
       // watching the AI: both armies' purses and a speed switch under the score ticker
@@ -141,7 +110,7 @@ const HUD = (() => {
     el.card = el.bottom.querySelector('.card');
     cardSlots.length = 0; lastPanelKey = '';   // a second match draws into its own buttons, not the first match's (its card stayed blank)
     for (let i = 0; i < 12; i++) {
-      const b = h('button', 'slot', `<img><span class="k">${KEYS[i]}</span><span class="cd"></span><span class="cost"></span>`);
+      const b = h('button', 'slot', `<img alt=""><span class="lb"></span><span class="k">${KEYS[i]}</span><span class="cd"></span><span class="cost"></span>`);
       b.addEventListener('click', () => pressSlot(i));
       b.addEventListener('mouseenter', () => { if (!ui.touch) showTip(i, b); }); b.addEventListener('mouseleave', () => { if (!ui.touch) hideTip(); });
       b.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'touch') return; clearTimeout(b._lp); b._lpDone = false; b._lp = setTimeout(() => { b._lpDone = true; showTip(i, b); }, 450); });
@@ -149,7 +118,8 @@ const HUD = (() => {
       b.addEventListener('click', ev => { if (b._lpDone) { ev.stopImmediatePropagation(); b._lpDone = false; } }, true);
       el.card.appendChild(b); cardSlots.push(b);
     }
-    el.mm.querySelectorAll('.mmbtns button').forEach(b => b.addEventListener('click', () => mmButton(b.dataset.a)));
+    root.querySelectorAll('.mmbtns button, .sys button').forEach(b => b.addEventListener('click', () => mmButton(b.dataset.a)));
+    el.ticker.addEventListener('click', ev => { const t = ev.target.closest('[data-x]'); if (t) { RENDER.cam.x = +t.dataset.x; RENDER.cam.y = +t.dataset.y; } });
     el.bottom.querySelector('.tabs').addEventListener('click', ev => { const t = ev.target.closest('[data-b]'); if (t) selectBuildingType(t.dataset.b); });
     el.roster.addEventListener('click', ev => { const t = ev.target.closest('[data-id]'); if (!t) return; const id = +t.dataset.id; if (ev.shiftKey) ui.selected.add(id); else { ui.selected = new Set([id]); } ui.page = 'main'; if (ev.detail === 2) centreOn(G.byId.get(id)); });
     el.alerts.addEventListener('click', ev => { const t = ev.target.closest('[data-x]'); if (t) { RENDER.cam.x = +t.dataset.x; RENDER.cam.y = +t.dataset.y; } });
@@ -157,7 +127,7 @@ const HUD = (() => {
     el.bottom.querySelector('.panel').addEventListener('click', ev => { const t = ev.target.closest('[data-q]'); if (t) { const b = primary(); if (b && b.type === 'building') issue(G, [b.id], { type: 'cancel', index: +t.dataset.q }); } });
     bindInput(); bindTouch();
   }
-  function glyphIcon(gl) { return icon('g:' + gl, g => { g.scale(1.5, 1.5); (RENDER.GLYPHS[gl])(g); }, 36, 36); }
+  const glyphIcon = gl => ICON.url(gl, 96);
 
   /* ---------------- selection helpers ---------------- */
   const selEnts = () => [...ui.selected].map(id => G.byId.get(id)).filter(e => e && !e.dead);
@@ -176,7 +146,7 @@ const HUD = (() => {
   function holdToggle() {
     const units = holdUnits(); if (!units.length) return '';
     const on = units.every(s => s.holdFire);
-    return `<button class="toggle hold ${on ? 'on' : ''}" data-act="hold" title="Hold fire${on ? ': on. Click to fire at will again' : ': the unit stops firing on its own; it still fires at a target you order it to attack. Keeps camouflaged units hidden. An attack-move switches it off'} (T)"><img src="${ico('holdFire')}"><span class="k">T</span></button>`;
+    return `<button class="toggle hold ${on ? 'on' : ''}" data-act="hold" title="Hold fire${on ? ': on. Click to fire at will again' : ': the unit stops firing on its own; it still fires at a target you order it to attack. Keeps camouflaged units hidden. An attack-move switches it off'} (T)">${ICON.img('holdFire')}<small>${on ? 'Holding' : 'Hold fire'}</small><span class="k">T</span></button>`;
   }
   function cardFor() {
     const sel = G.spectate ? [] : selEnts().filter(e => e.owner === 0), out = new Array(12).fill(null);
@@ -187,7 +157,7 @@ const HUD = (() => {
       const keys = [0, 1, 2, 3, 4, 5, 6];
       e.def.produce.forEach((u, i) => {
         const def = SIM.unitDef(u), why = SIM.prodBlock(G, e, u);
-        out[keys[i]] = { img: unitIcon(u), label: def.name, tip: `<b>${def.name}</b><div class="role">${def.role}</div>${clsLine(def)}${rangeLine(u)}${def.standIn ? '<div class="note">Stand-in: ' + def.standIn + '</div>' : ''}<div>${costStr(def.cost)} &middot; ${def.pop} pop &middot; ${def.time}s</div>`, cost: def.cost, disabled: !!why, why, act: () => issue(G, [e.id], { type: 'produce', unit: u }) };
+        out[keys[i]] = { id: u, img: unitIcon(u), label: def.name, tip: `<b>${def.name}</b><div class="role">${def.role}</div>${clsLine(def)}${rangeLine(u)}${def.standIn ? '<div class="note">Stand-in: ' + def.standIn + '</div>' : ''}<div>${costStr(def.cost)} &middot; ${def.pop} pop &middot; ${def.time}s</div>`, cost: def.cost, disabled: !!why, why, act: () => issue(G, [e.id], { type: 'produce', unit: u }) };
       });
       if (e.def.produce.length) out[7] = { img: ico('rally'), label: 'Set rally point', tip: '<b>Set rally point</b><div>New units walk here after they are produced.</div>', act: () => { ui.mode = { type: 'rally', id: e.id }; } };
       // the HQ card holds one place-building button per tier (reference board 08, item 6): both armies order their base
@@ -195,7 +165,7 @@ const HUD = (() => {
       // support buildings (the US Medical Station) and the HQ's own upgrades (the Wehrmacht's Medical Station)
       if (e.def.retreat) (P.F.support || []).forEach((bid, i) => {
         const def = D.BUILDINGS[bid], why = SIM.buildReqMissing(G, 0, bid) || (!SIM.canAfford(P, def.cost) ? 'Not enough resources' : null);
-        out[4 + i] = { img: buildingIcon(bid), label: def.name, tip: `<b>${def.name}</b><div>${def.about || ''}</div><div>${costStr(def.cost)} &middot; ${def.time}s build</div><div class="note">Ordered from the HQ; it builds itself. Place it inside your territory.</div>`, cost: def.cost, disabled: !!why, why, act: () => startPlace(bid, e.id) };
+        out[4 + i] = { id: bid, img: buildingIcon(bid), label: def.name, tip: `<b>${def.name}</b><div>${def.about || ''}</div><div>${costStr(def.cost)} &middot; ${def.time}s build</div><div class="note">Ordered from the HQ; it builds itself. Place it inside your territory.</div>`, cost: def.cost, disabled: !!why, why, act: () => startPlace(bid, e.id) };
       });
       (e.def.upgrades || []).forEach((id, i) => {
         const U2 = D.HEAL.hqUpgrades[id], done = e.upgrades && e.upgrades.has(id), why = SIM.buildingUpgradeBlock(G, e, id);
@@ -204,7 +174,7 @@ const HUD = (() => {
       if (e.def.retreat) P.F.buildings.forEach((bid, i) => {
         const def = D.BUILDINGS[bid], why = SIM.buildReqMissing(G, 0, bid) || (!SIM.canAfford(P, def.cost) ? 'Not enough resources' : null);
         if (why === 'Already built') return;
-        out[8 + i] = { img: buildingIcon(bid), label: def.name, tip: `<b>${def.name}</b><div>Produces: ${def.produce.map(u => SIM.unitDef(u).name).join(', ')}</div><div>${costStr(def.cost)} &middot; ${def.time}s build</div><div class="note">Ordered from the HQ; it builds itself.</div>`, cost: def.cost, disabled: !!why, why, act: () => startPlace(bid, e.id) };
+        out[8 + i] = { id: bid, img: buildingIcon(bid), label: def.name, tip: `<b>${def.name}</b><div>Produces: ${def.produce.map(u => SIM.unitDef(u).name).join(', ')}</div><div>${costStr(def.cost)} &middot; ${def.time}s build</div><div class="note">Ordered from the HQ; it builds itself.</div>`, cost: def.cost, disabled: !!why, why, act: () => startPlace(bid, e.id) };
       });
       return out;
     }
@@ -224,7 +194,7 @@ const HUD = (() => {
       pitBtn(5, P.side + '_howitzer_pit', 'howitzer', 'A 105 mm howitzer in a gun pit. It fires only when you order a barrage (long range, 6 shells). Hits on the gun wear the pit down.');
       if (D.DEFENCES[P.side + '_bunker']) {
         pitBtn(6, P.side + '_bunker', 'bunker', 'Concrete bunker for one squad or an HMG team: heavy cover, and the men inside fire 25% more accurately and 30% faster. Empty, either side can take it. Pioneers can convert it (next buttons).');
-        [['mg', 'mgbunker', 7], ['medical', 'medical', 8], ['repair', 'repair', 9]].forEach(([role, icon, slot]) => {
+        [['mg', 'mgbunker', 7], ['medical', 'medbunker', 8], ['repair', 'repairbunker', 9]].forEach(([role, icon, slot]) => {
           const B = D.BUNKER[role], why = !SIM.canAfford(P, B.cost) ? 'Not enough munitions' : !G.map.houses.some(h => h.bunker && !h.dead && h.owner === 0 && h.built >= 1 && !h.role) ? 'Build a Concrete Bunker first' : null;
           out[slot] = { img: ico(icon), label: B.name, tip: `<b>Convert to ${B.name}</b><div>${B.about}</div><div>${costStr(B.cost)} &middot; ${B.time}s work &middot; click one of your bunkers</div><div class="note">CoH3 orders this from the bunker; here the Pioneers fit it.</div>`, cost: B.cost, disabled: !!why, why,
             act: () => { ui.mode = { type: 'convert', role, ids: bIds }; flash(ui.touch ? 'Tap one of your bunkers' : 'Click one of your Concrete Bunkers'); } };
@@ -283,7 +253,7 @@ const HUD = (() => {
     }
     return out;
   }
-  function pressSlot(i) { const s = cardFor()[i]; if (!s || s.disabled) { if (s && s.why) { flash(s.why); SND.ui('alError'); } return; } s.act(); }
+  function pressSlot(i) { const s = cardFor()[i]; if (!s || s.disabled) { if (s && s.why) { flash(s.why); SND.ui('alError'); } return; } s.act(); armedSlot = ui.mode ? i : -1; }
   function startPlace(bid, hqId) {
     ui.mode = { type: 'place', what: bid, hq: hqId };
     if (ui.touch) { mouse.x = RENDER.W / 2; mouse.y = RENDER.H * .42; mouse.inCanvas = true; flash('Tap or drag to place it. Green fits, red shows why not.'); }
@@ -307,11 +277,18 @@ const HUD = (() => {
     if (G.became) for (const id of [...ui.selected]) { const nid = G.became[id]; if (nid != null) { ui.selected.add(nid); if (!G.byId.get(id)) ui.selected.delete(id); delete G.became[id]; } }
     const P = G.players[0], E = G.players[1];
     // ticker
-    const vpS = D.ECON.vpStart;
-    el.ticker.querySelector('.vp0 b').textContent = Math.ceil(P.vp); el.ticker.querySelector('.vp1 b').textContent = Math.ceil(E.vp);
-    el.ticker.querySelector('.vp0 s').style.width = (P.vp / vpS * 100) + '%'; el.ticker.querySelector('.vp1 s').style.width = (E.vp / vpS * 100) + '%';
-    put(el.ticker.querySelector('.stars'), G.map.points.filter(p => p.type === 'victory').map(p => `<span class="star o${p.owner}">&#9733;</span>`).join(''));
+    // who is bleeding, and how fast: the side holding fewer victory points loses score for each it is behind
+    const vpS = D.ECON.vpStart, vps = G.map.points.filter(p => p.type === 'victory'), lead = vps.filter(p => p.owner === 0).length - vps.filter(p => p.owner === 1).length;
+    [[P, '.vp0', -lead], [E, '.vp1', lead]].forEach(([Q, cls, behind]) => {
+      const n = el.ticker.querySelector(cls), low = Q.vp < vpS * .2;
+      n.querySelector('b').textContent = Math.ceil(Math.max(0, Q.vp)); n.querySelector('s').style.width = (Q.vp / vpS * 100) + '%';
+      n.classList.toggle('drain', behind > 0); n.classList.toggle('low', low);
+      put(n.querySelector('u'), behind > 0 ? ICON.img('down', ICON.C.bad).repeat(Math.min(3, behind)) : '');
+      n.title = behind > 0 ? 'Losing score: ' + behind + ' victory point' + (behind > 1 ? 's' : '') + ' behind' : 'Not losing score';
+    });
+    put(el.ticker.querySelector('.stars'), vps.map(p => { const by = p.owner < 0 && p.cap > 0 && p.capSide >= 0 ? p.capSide : p.owner >= 0 && p.cap < 1 ? p.owner : -1; return `<span class="star o${p.owner}" data-x="${p.x}" data-y="${p.y}"${by >= 0 ? ` style="--ring:conic-gradient(${RENDER.TEAM[by]} ${Math.round(p.cap * 50) * 2}%, #0a0d0f 0)"` : ''}>${ICON.img('victory', p.owner < 0 ? '#23292c' : '#fff')}</span>`; }).join(''));
     el.ticker.querySelector('.clock').textContent = U.fmtTime(G.t);
+    { const pb = el.sys.querySelector('[data-a=pause]'); put(pb, ICON.img(ui.paused ? 'play' : 'pause')); pb.classList.toggle('on', !!ui.paused); }
     if (el.spec) {
       const line = Q => `<b style="color:${Q.F.colour}">${Q.F.name}</b> ${fmt(Q.res.mp)} mp &middot; ${fmt(Q.res.mu)} mu &middot; ${fmt(Q.res.fu)} fu &middot; pop ${Q.pop}/${Q.popCap}`;
       put(el.spec.querySelector('.sp0'), line(P)); put(el.spec.querySelector('.sp1'), line(E));
@@ -322,13 +299,19 @@ const HUD = (() => {
       el.spec.querySelector('.minb').title = mn ? 'Show the bar' : 'Fold the bar';
     }
     // resources
-    const rs = el.bottom.querySelectorAll('.res');
+    const rs = el.res.querySelectorAll('.res');
     [['mp', 'mp'], ['mu', 'mu'], ['fu', 'fu']].forEach(([k], i) => { rs[i].querySelector('b').textContent = fmt(P.res[k]); const inc = P.income[k]; rs[i].querySelector('small').textContent = inc > .05 ? '+' + Math.round(inc) : ''; });
-    rs[3].querySelector('b').textContent = P.pop + '/' + P.popCap; rs[3].classList.toggle('capped', P.pop >= P.popCap);
-    // tabs: one per production building type, lit when owned
-    const tabs = el.bottom.querySelector('.tabs');
-    const types = [P.F.hq, ...P.F.buildings], sel = primary();
-    put(tabs, '<div class="tab blank"></div>' + types.map(t => { const own = G.ents.some(b => b.type === 'building' && b.owner === 0 && b.defId === t && !b.dead); return `<div class="tab ${own ? 'own' : ''} ${sel && sel.defId === t ? 'on' : ''}" data-b="${t}" title="${D.BUILDINGS[t].name}"><img src="${glyphIcon(D.BUILDINGS[t].glyph)}"></div>`; }).join(''));
+    rs[3].querySelector('b').textContent = P.pop + '/' + P.popCap; rs[3].classList.toggle('capped', P.pop >= P.popCap); put(rs[3].querySelector('small'), P.pop >= P.popCap ? 'full' : 'army');
+    // tabs: your buildings. Lit when standing, filling while it goes up, a count and a bar while it makes something;
+    // dashed: not built yet (order it from the HQ)
+    const tabs = el.bottom.querySelector('.tabs'), sel = primary();
+    const mine = G.ents.filter(b => b.type === 'building' && b.owner === 0 && !b.dead), types = [...new Set([P.F.hq, ...P.F.buildings, ...mine.map(b => b.defId)])].filter(t => D.BUILDINGS[t]);
+    put(tabs, types.map(t => {
+      const bs = mine.filter(b => b.defId === t), b = bs.find(q => q.queue && q.queue.length) || bs[0], q = b && b.built >= 1 && b.queue && b.queue[0];
+      const f = !b ? 0 : b.built < 1 ? b.built : q ? q.t / q.total : 0;
+      return `<div class="tab ${b ? 'own' : ''} ${b && b.built < 1 ? 'raising' : ''} ${sel && sel.defId === t ? 'on' : ''}" data-b="${t}" title="${D.BUILDINGS[t].name}${b ? '' : ': not built (order it from the HQ)'}"><img src="${glyphIcon(D.BUILDINGS[t].glyph)}" alt=""><span>${SHORT[t] || D.BUILDINGS[t].name}</span>${q ? `<em>${b.queue.length}</em>` : ''}${f ? `<i style="width:${Math.round(f * 100)}%"></i>` : ''}</div>`;
+    }).join(''));
+    document.body.classList.toggle('nosel', !sel); document.body.classList.toggle('unitsel', !!sel && sel.type !== 'building');
     updateAlerts(); updateRoster(); updatePanel(); updateCard();
     // command points dial (veterancy XP feeds it; nothing to spend yet)
     const xp = G.ents.filter(e => e.owner === 0 && e.type !== 'building').reduce((a, e) => a + (e.xp || 0), 0) + (P.xpBank || 0);
@@ -337,31 +320,37 @@ const HUD = (() => {
   }
   function updateAlerts() {
     const P = G.players[0], now = G.t;
-    const list = P.alerts.filter(a => now - a.t < 9).slice(-5);
-    put(el.alerts, list.map(a => `<div class="al ${a.kind}" data-x="${a.x}" data-y="${a.y}"><i></i>${a.text}</div>`).join(''));
+    // the same news twice in a row is one line with a count
+    const list = [];
+    for (const a of P.alerts) { if (now - a.t >= 9) continue; const l = list.find(q => q.text === a.text); if (l) { l.n++; l.x = a.x; l.y = a.y; } else list.push({ ...a, n: 1 }); }
+    put(el.alerts, list.slice(ui.touch || document.body.classList.contains('mobile') ? -3 : -5).map(a => { const [name, tone] = ALERT[a.kind] || ['attack', 'info']; return `<div class="al ${tone}" data-x="${a.x}" data-y="${a.y}"><i>${ICON.img(name, '#14181a')}</i><span>${a.text}</span>${a.n > 1 ? `<b>&times;${a.n}</b>` : ''}</div>`; }).join(''));
   }
+  /* alert kinds: symbol and tone (bad: act now; good: news; info: for the record) */
+  const ALERT = { attack: ['attack', 'bad'], lost: ['lost', 'bad'], pinned: ['pinned', 'bad'], retreat: ['retreat', 'warn'], captured: ['strategic', 'good'], built: ['house', 'good'], ready: ['infantry', 'good'], vet: ['victory', 'good'], upgrade: ['upgrade', 'good'], garrison: ['house', 'info'], deflect: ['shield', 'info'], error: ['clear', 'warn'] };
+  /* health as on the field: a block a man for squads, one bar for the rest */
+  const pips = e => {
+    const f = U.clamp(RENDER.healthOf(e), 0, 1), col = e.type === 'building' && e.built < 1 ? '#7fc4ff' : RENDER.HEALTH_COL(f);
+    if (e.type !== 'squad') return `<span class="pips one"><i style="width:${Math.round(f * 100)}%;background:${col}"></i></span>`;
+    const n = e.models.filter(m => m.alive).length, full = f * e.maxModels;
+    return `<span class="pips">${Array.from({ length: e.maxModels }, (_, i) => i < n ? `<i style="background:linear-gradient(0deg,${col} ${Math.round(U.clamp(full - i, .25, 1) * 10) * 10}%,${col}55 0)"></i>` : '<i></i>').join('')}</span>`;
+  };
   function updateRoster() {
     const units = G.ents.filter(e => e.owner === 0 && !e.dead && e.type !== 'building');
     units.sort((a, b) => (a.type === 'vehicle' ? 0 : 1) - (b.type === 'vehicle' ? 0 : 1) || a.id - b.id);
     const html = units.map(e => {
-      const n = e.type === 'squad' ? e.models.filter(m => m.alive).length : '';
-      const ss = RENDER.squadState(e), st = ss ? `<em class="st" title="${RENDER.STATE[ss].label.toLowerCase()}"><img src="${RENDER.badgeURL(ss)}"></em>` : G.t - e.lastHit < 4 ? '<em class="hit">!</em>' : '';
-      const hpf = e.type === 'vehicle' ? e.hp / e.maxHp : e.models.reduce((a, m) => a + (m.alive ? m.hp : 0), 0) / (e.def.hp * e.maxModels);
-      return `<div class="ru ${ui.selected.has(e.id) ? 'sel' : ''}" data-id="${e.id}" title="${e.def.name}"><img src="${glyphIcon(e.def.glyph)}">${n !== '' ? `<b>${n}</b>` : ''}${e.vet ? `<u>${'&#9733;'.repeat(e.vet)}</u>` : ''}${groupOf(e.id) ? `<span class="grp">${groupOf(e.id)}</span>` : ''}${st}<i style="width:${Math.round(hpf * 100)}%;background:${RENDER.HEALTH_COL(hpf)}"></i></div>`;
+      const ss = RENDER.squadState(e), hit = G.t - e.lastHit < 4, crit = e.crit && (e.crit.engine || e.crit.gun);
+      const st = ss ? `<em title="${RENDER.STATE[ss].label.toLowerCase()}"><img src="${RENDER.badgeURL(ss)}" alt=""></em>` : crit ? `<em class="sq ${e.crit.gun || e.crit.engine === 2 ? 'bad' : 'warn'}">${ICON.img(e.crit.gun ? 'gunout' : 'engine', '#14181a')}</em>` : hit ? `<em class="sq bad">${ICON.img('attack', '#14181a')}</em>` : '';
+      return `<div class="ru ${ui.selected.has(e.id) ? 'sel' : ''} ${hit ? 'hit' : ''}" data-id="${e.id}" title="${e.def.name}"><img src="${glyphIcon(e.def.glyph)}" alt="">${pips(e)}${e.vet ? `<u>${ICON.img('victory', '#ffd34d').repeat(e.vet)}</u>` : ''}${groupOf(e.id) ? `<span class="grp">${groupOf(e.id)}</span>` : ''}${st}</div>`;
     }).join('');
     if (html !== el.roster._u) { el.roster.querySelector('.r-units').innerHTML = html; el.roster._u = html; }
-    const bs = G.ents.filter(e => e.owner === 0 && !e.dead && e.type === 'building');
-    const h2 = bs.map(b => `<div class="rs ${ui.selected.has(b.id) ? 'sel' : ''}" data-id="${b.id}" title="${b.def.name}"><img src="${glyphIcon(b.def.glyph)}">${b.built < 1 ? `<i style="width:${Math.round(b.built * 100)}%"></i>` : b.queue.length ? `<i style="width:${Math.round(b.queue[0].t / b.queue[0].total * 100)}%" class="q"></i>` : ''}</div>`).join('');
-    if (h2 !== el.roster._s) { el.roster.querySelector('.r-structs').innerHTML = h2; el.roster._s = h2; }
   }
   function updatePanel() {
     const body = el.bottom.querySelector('.pbody'), pc = el.bottom.querySelector('.portrait'), sc = el.bottom.querySelector('.slotcol');
     const sel = selEnts();
-    if (!sel.length) { put(body, '<div class="empty">Nothing selected</div>'); pc.getContext('2d').clearRect(0, 0, 128, 128); put(sc, ''); lastPanelKey = ''; return; }
+    if (!sel.length) { put(body, '<div class="empty">Nothing selected</div>'); pc.getContext('2d').clearRect(0, 0, pc.width, pc.height); put(sc, ''); lastPanelKey = ''; return; }
     if (sel.length > 1) {
       const key = 'multi:' + sel.map(e => e.id).join(',');
-      const hf = e => e.type === 'squad' ? e.models.reduce((a, m) => a + (m.alive ? m.hp : 0), 0) / (e.def.hp * e.maxModels) : e.type === 'building' && e.built < 1 ? e.built : e.hp / e.maxHp;
-      put(body, `<div class="own">${sel.length} selected</div><div class="multi">${sel.slice(0, 18).map(e => `<div class="mt o${e.owner}" title="${e.def.name}"><img src="${glyphIcon(e.def.glyph || 'house')}"><b>${e.type === 'squad' ? e.models.filter(m => m.alive).length : ''}</b><i style="width:${Math.round(U.clamp(hf(e), 0, 1) * 100)}%;background:${RENDER.HEALTH_COL(hf(e))}"></i></div>`).join('')}</div>`);
+      put(body, `<div class="phead"><h3>${sel.length} selected</h3><div class="role">Buttons: ${sel[0].def.name}</div></div><div class="multi">${sel.slice(0, 16).map(e => `<div class="mt o${e.owner}" title="${e.def.name}"><img src="${glyphIcon(e.def.glyph || 'house')}" alt="">${pips(e)}</div>`).join('')}</div>`);
       // the portrait shows the first unit of the selection (an empty frame looked broken)
       if (key !== lastPanelKey) { const f = sel[0]; if (f.type === 'building') drawBuildingPortrait(pc, f); else RENDER.portrait(G, f, pc); lastPanelKey = key; }
       put(sc, holdToggle()); return;
@@ -369,34 +358,48 @@ const HUD = (() => {
     const e = sel[0], P = G.players[e.owner] || { F: { name: 'Abandoned' } }, own = e.owner === 0;
     const key = e.id + ':' + (e.crew ? e.crew.state : '') + ':' + (e.type === 'building' ? e.built >= 1 : '');
     if (key !== lastPanelKey) { if (e.type === 'building') drawBuildingPortrait(pc, e); else RENDER.portrait(G, e, pc); lastPanelKey = key; }
-    const name = `<div class="own" style="color:${RENDER.TEAM[e.owner] || '#bbb'}">${own ? 'You' : e.owner < 0 ? 'Nobody' : 'Enemy'} &middot; ${P.F.name}</div><h3>${e.def.name}</h3>`;
+    const who = own ? '' : `<span class="who" style="background:${RENDER.PLATE[e.owner] || '#5d605c'}">${e.owner < 0 ? 'Abandoned' : 'Enemy'}</span>`;
+    const chip = (name, text, tone, title) => `<span class="chip ${tone || ''}"${title ? ` title="${title}"` : ''}>${ICON.img(name, tone === 'bad' || tone === 'warn' || tone === 'good' ? '#14181a' : ICON.C.ink)}${text}</span>`;
+    const hpBar = (f, text, squad) => `<div class="hp">${squad ? pips(e) : `<span class="pips one"><i style="width:${Math.round(U.clamp(f, 0, 1) * 100)}%;background:${e.type === 'building' && e.built < 1 ? '#7fc4ff' : RENDER.HEALTH_COL(f)}"></i></span>`}<b>${text}</b></div>`;
     if (e.type === 'building') {
-      const hp = Math.max(0, e.hp / e.maxHp);
-      const heals = e.def.heal || (e.upgrades && e.upgrades.has('medical'));
-      put(body, name + (e.def.reinforce ? `<div class="hl">Can reinforce infantry.${heals ? ' Heals infantry within ' + (e.def.heal || D.HEAL.hqUpgrades.medical).reach + ' m out of combat.' : ''}</div>` : '') +
-        `<div class="desc">${e.built < 1 ? 'Under construction: ' + Math.round(e.built * 100) + '%' : e.def.produce.length ? 'Produces: ' + e.def.produce.map(u => SIM.unitDef(u).name).join(', ') + '.' : (e.def.about || '')}${e.upgrading ? ' Researching ' + D.HEAL.hqUpgrades[e.upgrading.id].name + ': ' + Math.round(e.upgrading.t / e.upgrading.total * 100) + '%.' : ''}</div>` +
-        (own && e.queue.length ? `<div class="queue">${e.queue.map((q, i) => `<div class="qi" data-q="${i}" title="Click to cancel"><img src="${unitIcon(q.unit)}"><i style="width:${i ? 0 : Math.round(q.t / q.total * 100)}%"></i></div>`).join('')}</div>` : '') +
-        `<div class="hp"><i style="width:${hp * 100}%;background:${RENDER.HEALTH_COL(hp)}"></i><span>${Math.ceil(e.hp)} / ${e.maxHp}</span></div>`);
-      put(sc, own && e.def.retreat ? `<button class="toggle ${P.autoReinforce ? 'on' : ''}" data-act="reinforce" title="Automatic reinforcement: squads that have lost men refill near base buildings and pay manpower for each man. Toggle off to keep the manpower."><img src="${ico('reinforce')}"><span class="k">T</span></button>` : '');
+      const hp = Math.max(0, e.hp / e.maxHp), heals = e.def.heal || (e.upgrades && e.upgrades.has('medical')), chips = [];
+      if (e.def.reinforce) chips.push(chip('reinforce', 'Reinforces', '', 'Squads near it replace their losses'));
+      if (heals) chips.push(chip('medic', 'Heals ' + (e.def.heal || D.HEAL.hqUpgrades.medical).reach + ' m', '', 'Heals infantry near it, out of combat'));
+      if (e.upgrading) chips.push(chip('upgrade', D.HEAL.hqUpgrades[e.upgrading.id].name + ' ' + Math.round(e.upgrading.t / e.upgrading.total * 100) + '%'));
+      put(body, `<div class="phead">${who}<h3>${e.def.name}</h3><div class="role">${e.built < 1 ? 'Going up' : e.def.produce.length ? e.def.produce.map(u => SHORT[u] || SIM.unitDef(u).name).join(', ') : ''}</div></div>` +
+        (e.built < 1 ? hpBar(e.built, Math.round(e.built * 100) + '%') : hpBar(hp, Math.ceil(e.hp))) +
+        (chips.length ? `<div class="chips">${chips.join('')}</div>` : '') +
+        (own && e.queue.length ? `<div class="queue">${e.queue.map((q, i) => `<div class="qi" data-q="${i}" title="Click to cancel"><img src="${unitIcon(q.unit)}" alt=""><u>${ICON.img('clear', '#fff')}</u><i style="width:${i ? 0 : Math.round(q.t / q.total * 100)}%"></i>${i ? '' : `<b>${Math.max(0, Math.ceil(q.total - q.t))}s</b>`}</div>`).join('')}</div>` : !e.def.produce.length && e.def.about ? `<div class="desc">${e.def.about}</div>` : ''));
+      put(sc, own && e.def.retreat ? `<button class="toggle ${P.autoReinforce ? 'on' : ''}" data-act="reinforce" title="Automatic reinforcement: squads that have lost men refill near base buildings and pay manpower for each man. Toggle off to keep the manpower.">${ICON.img('reinforce')}<small>${P.autoReinforce ? 'Auto' : 'Off'}</small><span class="k">T</span></button>` : '');
       return;
     }
     const th = e.def.vet || [1000, 3000, 6000], next = th[Math.min(2, e.vet)], prev = e.vet ? th[e.vet - 1] : 0;
-    const xpf = e.vet >= 3 ? 1 : (e.xp - prev) / (next - prev);
-    let strength = '', hpf;
-    if (e.type === 'squad') { const al = e.models.filter(m => m.alive); strength = `<span class="str">&#128100; ${al.length}/${e.maxModels}</span>`; hpf = al.reduce((a, m) => a + m.hp, 0) / (al.length ? al.length * al[0].maxHp : 1); }
-    else hpf = e.hp / e.maxHp;
-    const cov = e.type === 'squad' ? COMBAT.squadCover(G, e) : null;
-    const state = e.type === 'squad' ? (e.retreating ? 'Retreating' : e.garrison != null ? 'In a building' : e.suppState === 2 ? 'Pinned' : e.suppState === 1 ? 'Suppressed' : e.crew ? ({ packed: 'Packed up', setting: 'Setting up', deployed: 'Set up', tearing: 'Packing up' })[e.crew.state] : e.building ? 'Building' : e.upgrading ? 'Upgrading: ' + Math.round(e.upgrading.t / e.upgrading.total * 100) + '%' : '') : (e.owner < 0 ? 'Abandoned: right-click with infantry to recrew' : e.crit ? [e.crit.engine === 2 ? 'Immobilised' : e.crit.engine === 1 ? 'Engine damaged' : '', e.crit.gun ? 'Main gun destroyed' : '', e.crit.shockT > G.t ? 'Crew shocked' : ''].filter(Boolean).join(' · ') || (e.order.type === 'reverse' ? 'Reversing' : '') : e.order.type === 'reverse' ? 'Reversing' : '');
-    const weapons = e.type === 'squad' ? [...new Set(e.models.filter(m => m.alive && m.weapon).map(m => D.W[m.weapon].name).concat(e.def.crewWeapon ? [SIM.weaponOf(e).name] : []))] : e.def.weapons.map(w => D.W[w].name);
-    put(body, name + `<div class="role">${e.def.role}</div>${clsLine(e.def)}${rangeLine(e.defId)}${e.def.standIn ? '<div class="note">Stand-in: ' + e.def.standIn + '</div>' : ''}` +
-      `<div class="vet"><span class="vs">${[0, 1, 2].map(i => `<b class="${i < e.vet ? 'on' : ''}">&#9733;</b>`).join('')}</span><span class="xpbar"><i style="width:${Math.round(U.clamp(xpf, 0, 1) * 100)}%"></i></span><span class="xpt">XP: ${Math.floor(e.xp)}/${e.vet >= 3 ? th[2] : next}</span></div>` +
-      `<div class="line">${strength}${(() => { const h = MAP.hAt(G.map, e.x, e.y); return h >= 1.5 ? `<span class="elev" title="Elevation: sees further; from 2.5 m above a target it fires over the target's cover">&#9650; ${h.toFixed(0)} m</span>` : ''; })()}${cov ? `<span class="cov" style="color:${D.COVER[cov].colour}">&#9960; ${cov === 'none' ? 'no' : cov} cover</span>` : ''}${state ? `<span class="state"${RENDER.squadState(e) ? ` style="color:${RENDER.STATE[RENDER.squadState(e)].col}"><img class="sb" src="${RENDER.badgeURL(RENDER.squadState(e))}">` : '>'}${state}</span>` : ''}${own && e.holdFire ? '<span class="hold" title="Hold fire: fires only at targets you order it to attack">&#10006; Hold fire</span>' : ''}</div>` +
-      (e.type === 'squad' && !e.retreating && e.supp > .03 ? `<div class="supp" title="Suppression: past the first mark the squad is suppressed (slower, less accurate), past the second it is pinned (only a retreat order works). It wears off out of fire, faster in cover."><span>Suppression</span><b><i style="width:${Math.round(Math.min(1, e.supp / D.SUPP.cap) * 100)}%;background:${e.suppState === 2 ? RENDER.STATE.pinned.fill : e.suppState === 1 ? RENDER.STATE.suppressed.fill : '#c9a865'}"></i><u style="left:${D.SUPP.suppressed / D.SUPP.cap * 100}%"></u><u style="left:${D.SUPP.pinned / D.SUPP.cap * 100}%"></u></b></div>` : '') +
-      `<div class="weap">${weapons.join(' &middot; ')}</div>` +
-      (e.type === 'vehicle' ? `<div class="armor">Armour ${e.def.armor.join(' / ')} (front / side / rear)</div>` : '') +
-      (e.type === 'vehicle' && e.def.transport ? `<div class="hl">Carries ${e.def.transport} squads${(e.cargo || []).length ? ': ' + e.cargo.map(c => c.def.name + ' (' + c.models.filter(m => m.alive).length + ')').join(', ') : ' (empty)'}.${e.conversion === 'medical' ? ' Medical: heals infantry near it when stopped.' : e.converting ? ' Converting: ' + Math.round(e.converting.t / e.converting.total * 100) + '%' : ''}</div>` : '') +
-      `<div class="hp"><i style="width:${Math.round(hpf * 100)}%;background:${RENDER.HEALTH_COL(hpf)}"></i></div>`);
-    put(sc, (own ? holdToggle() : '') + (e.upgrades && e.upgrades.size ? [...e.upgrades].map(u => `<div class="eq" title="${(e.def.upgrades.find(x => x.id === u) || {}).name}"><img src="${ico(u === 'flame' ? 'flame' : 'lmg')}"></div>`).join('') : ''));
+    const xpf = e.vet >= 3 ? 1 : (e.xp - prev) / (next - prev), squad = e.type === 'squad', hpf = RENDER.healthOf(e);
+    const cov = squad ? COMBAT.squadCover(G, e) : null, ss = RENDER.squadState(e), chips = [];
+    // what is happening to it first, then where it stands
+    if (ss) chips.push(chip(ss, { retreat: 'Retreating', pinned: 'Pinned', suppressed: 'Suppressed' }[ss], ss === 'pinned' ? 'bad' : 'warn', { retreat: 'Running home; it takes no orders', pinned: 'Flat on the ground: only a retreat order works', suppressed: 'Slower and less accurate' }[ss]));
+    if (e.owner < 0) chips.push(chip('infantry', ui.touch ? 'Tap with infantry to crew it' : 'Right-click with infantry to crew it', 'warn'));
+    if (e.crit) { if (e.crit.engine) chips.push(chip('engine', e.crit.engine === 2 ? 'Immobilised' : 'Engine damaged', e.crit.engine === 2 ? 'bad' : 'warn')); if (e.crit.gun) chips.push(chip('gunout', 'Gun destroyed', 'bad')); if (e.crit.shockT > G.t) chips.push(chip('shock', 'Crew shocked', 'warn')); }
+    if (own && e.holdFire) chips.push(chip('holdFire', 'Hold fire', '', 'Fires only at targets you order it to attack'));
+    if (e.upgrading) chips.push(chip('upgrade', 'Upgrading ' + Math.round(e.upgrading.t / e.upgrading.total * 100) + '%'));
+    if (e.converting) chips.push(chip('upgrade', 'Converting ' + Math.round(e.converting.t / e.converting.total * 100) + '%'));
+    if (squad && e.building) chips.push(chip('build', 'Building'));
+    if (squad && e.crew) chips.push(chip('setup', ({ packed: 'Packed up', setting: 'Setting up', deployed: 'Set up', tearing: 'Packing up' })[e.crew.state], '', 'A packed-up weapon cannot fire'));
+    if (squad && e.garrison != null) chips.push(chip('house', 'In a building'));
+    if (!squad && e.order.type === 'reverse') chips.push(chip('reverse', 'Reversing'));
+    if (cov) chips.push(`<span class="chip cov" style="--c:${D.COVER[cov].colour}">${ICON.img('shield', D.COVER[cov].colour)}${{ none: 'No cover', light: 'Light cover', heavy: 'Heavy cover', garrison: 'Heavy cover', negative: 'Exposed' }[cov]}</span>`);
+    { const hgt = MAP.hAt(G.map, e.x, e.y); if (hgt >= 1.5) chips.push(chip('height', hgt.toFixed(0) + ' m up', '', 'High ground: sees further; from 2.5 m above a target it fires over the target\'s cover')); }
+    if (!squad && e.def.transport) chips.push(chip('infantry', (e.cargo || []).length + '/' + e.def.transport + ' aboard', '', (e.cargo || []).map(c => c.def.name).join(', ')));
+    if (e.conversion === 'medical') chips.push(chip('medic', 'Heals when stopped'));
+    const weapons = squad ? [...new Set(e.models.filter(m => m.alive && m.weapon).map(m => D.W[m.weapon].name).concat(e.def.crewWeapon ? [SIM.weaponOf(e).name] : []))] : e.def.weapons.map(w => D.W[w].name);
+    const men = squad ? e.models.filter(m => m.alive).length : 0;
+    put(body, `<div class="phead">${who}<h3>${e.def.name}</h3><div class="role">${e.def.role}</div>` +
+      `<div class="vet" title="Veterancy: ${Math.floor(e.xp)} / ${e.vet >= 3 ? th[2] : next} experience"><span class="vs">${[0, 1, 2].map(i => ICON.img('victory', i < e.vet ? '#ffd34d' : '#4a5257')).join('')}</span><span class="xpbar"><i style="width:${Math.round(U.clamp(xpf, 0, 1) * 100)}%"></i></span></div></div>` +
+      hpBar(hpf, squad ? `${men}/${e.maxModels}` : Math.round(Math.max(0, hpf) * 100) + '%', squad) +
+      (squad && !e.retreating && e.supp > .03 ? `<div class="supp" title="Suppression: past the first mark the squad is suppressed (slower, less accurate), past the second it is pinned (only a retreat order works). It wears off out of fire, faster in cover.">${ICON.img('suppressed', '#ffb35c')}<b><i style="width:${Math.round(Math.min(1, e.supp / D.SUPP.cap) * 100)}%;background:${e.suppState === 2 ? RENDER.STATE.pinned.fill : e.suppState === 1 ? RENDER.STATE.suppressed.fill : '#c9a865'}"></i><u style="left:${D.SUPP.suppressed / D.SUPP.cap * 100}%"></u><u style="left:${D.SUPP.pinned / D.SUPP.cap * 100}%"></u></b></div>` : '') +
+      `<div class="chips">${chips.join('')}</div>` +
+      `<div class="more">${rangeLine(e.defId)}<div>${weapons.join(' &middot; ')}</div>${squad ? '' : `<div>Armour ${e.def.armor.join(' / ')} (front / side / rear)</div>`}</div>`);
+    put(sc, (own ? holdToggle() : '') + (e.upgrades && e.upgrades.size ? [...e.upgrades].map(u => { const q = (e.def.upgrades || []).find(x => x.id === u) || {}; return `<div class="eq" title="Fitted: ${q.name || u}">${ICON.img(u === 'flame' ? 'flame' : q.sweeper ? 'sweeper' : u === 'm2hb' ? 'mg' : 'lmg')}</div>`; }).join('') : ''));
   }
   function drawBuildingPortrait(cv, b) {
     const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
@@ -407,13 +410,17 @@ const HUD = (() => {
     const slots = cardFor();
     slots.forEach((s, i) => {
       const b = cardSlots[i];
+      const poor = !!(s && s.disabled && /^Not enough/.test(s.why || '')), cool = !!(s && s.cd > 0);
       b.classList.toggle('empty', !s); b.classList.toggle('dis', !!(s && s.disabled)); b.classList.toggle('done', !!(s && s.done));
-      b.classList.toggle('armed', !!(s && ui.mode && ((ui.mode.type === 'attackMove' && i === 0) || (ui.mode.type === 'reverse' && i === 2))));
+      b.classList.toggle('poor', poor); b.classList.toggle('lock', !!(s && s.disabled && !poor && !cool && !s.done)); b.classList.toggle('pic', !!(s && s.id));
+      b.classList.toggle('armed', !!(s && ui.mode && armedSlot === i));
       const img = b.querySelector('img');
-      if (!s) { img.removeAttribute('src'); b.querySelector('.cd').textContent = ''; put(b.querySelector('.cost'), ''); return; }
+      if (!s) { img.removeAttribute('src'); b.querySelector('.cd').textContent = ''; b.querySelector('.lb').textContent = ''; put(b.querySelector('.cost'), ''); return; }
       if (img.getAttribute('src') !== s.img) img.src = s.img;
-      b.querySelector('.cd').textContent = s.cd > 0 ? Math.ceil(s.cd) : '';
-      put(b.querySelector('.cost'), s.cost && !s.done ? costStr(s.cost) : '');
+      b.querySelector('.lb').textContent = wordFor(s);
+      b.querySelector('.cd').textContent = cool ? Math.ceil(s.cd) : '';
+      const price = s.cost && !s.done ? costStr(s.cost) : '', pc = b.querySelector('.cost');
+      put(pc, price); pc.classList.toggle('two', ['mp', 'mu', 'fu'].filter(q => (s.cost || {})[q]).length > 1); b.classList.toggle('priced', !!price);
     });
     if (tip != null) { const s = slots[tip]; if (!s) hideTip(); }
   }
@@ -475,53 +482,38 @@ const HUD = (() => {
     fg.putImageData(fi, 0, 0); drawGrid(g, F, FOG.C);
   }
   function paintMap(c, big) {
-    const g = c.getContext('2d'), m = G.map, k = c.width / 236, z = big ? c._z || 1 : 1;   // z: icon px to canvas px (smaller on a small map)
+    const g = c.getContext('2d'), m = G.map, k = c.width / 236, z = big ? c._z || 1 : 2;   // z: icon px to canvas px (smaller on a small map)
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
-    g.drawImage(mapBase(c, big ? k : 1), 0, 0);
+    g.drawImage(mapBase(c, k), 0, 0);
     const P = G.players[ui.fogSide || 0];
-    if (big) overlayGrids(g, P);
-    else {
-      // territory tint, sector by sector, on the 2 m grid sampled coarse
-      const step = 4;
-      for (let y = 0; y < m.h; y += step) for (let x = 0; x < m.w; x += step) {
-        const S = MAP.sectorAt(m, x + 2, y + 2); if (S.owner < 0) continue;
-        const [a, b] = mmToScreen(x + 2, y + 2);
-        g.fillStyle = S.owner === 0 ? (S.supplied ? 'rgba(74,163,255,.32)' : 'rgba(74,163,255,.14)') : (S.supplied ? 'rgba(255,90,74,.32)' : 'rgba(255,90,74,.14)');
-        g.fillRect(a - 2.6, b - 2.6, 5.2, 5.2);
-      }
-      // fog
-      const gw = m.w / FOG.C;
-      g.fillStyle = 'rgba(10,12,16,.45)';
-      if (!ui.noFog) for (let i = 0; i < P.vis.length; i++) if (P.vis[i] !== 2) { const x = (i % gw) * FOG.C + 2, y = ((i / gw) | 0) * FOG.C + 2; const [a, b] = mmToScreen(x, y); g.fillRect(a - 2.1, b - 2.1, 4.2, 4.2); }
-    }
+    overlayGrids(g, P);
     // points (always shown, even in fog)
-    for (const p of m.points) { const [a, b] = mmToScreen(p.x, p.y); RENDER.pointIcon(g, p, a, b, big ? 1.1 * z : .55, null); }
+    for (const p of m.points) { const [a, b] = mmToScreen(p.x, p.y); RENDER.pointIcon(g, p, a, b, big ? 1.1 * z : p.type === 'victory' ? 1.05 : .92, null); }
     // units: dots on the minimap; on the tactical map each unit's own icon in its side's colour
     for (const e of G.ents) {
       if (e.dead || !FOG.shown(G, e)) continue;
       const [a, b] = mmToScreen(e.x, e.y), sel = ui.selected.has(e.id);
       const col = e.owner === 0 ? '#5ab4ff' : e.owner < 0 ? '#bbb' : '#ff5a4a';
       if (big) { tacIcon(g, e, a, b, col, sel, z); continue; }
-      g.fillStyle = e.owner === 0 ? (sel ? '#fff' : '#5ab4ff') : '#ff5a4a';
-      if (e.type === 'building') g.fillRect(a - 3.5, b - 3.5, 7, 7); else if (e.type === 'vehicle') g.fillRect(a - 2.5, b - 2.5, 5, 5); else { g.beginPath(); g.arc(a, b, 2.2, 0, 7); g.fill(); }
+      mmDot(g, e, a, b, sel);
     }
     // alerts
-    for (const al of P.alerts) if (G.t - al.t < 4 && (al.kind === 'attack' || al.kind === 'lost')) { const [a, b] = mmToScreen(al.x, al.y); g.strokeStyle = '#fff'; g.lineWidth = 2; const s = (big ? 16 * z : 6) + (G.t * 6 % 4) * z; g.strokeRect(a - s, b - s, s * 2, s * 2); }
+    for (const al of P.alerts) if (G.t - al.t < 4 && (al.kind === 'attack' || al.kind === 'lost')) { const [a, b] = mmToScreen(al.x, al.y); g.strokeStyle = '#fff'; g.lineWidth = 2; const s = (big ? 16 : 7) * z + (G.t * 6 % 4) * z; g.strokeStyle = '#ffd34d'; g.lineWidth = 2 * z; g.beginPath(); g.arc(a, b, s, 0, 7); g.stroke(); }
     // where selected units are going, queued stops included (reference board: order path on the minimap)
-    g.setLineDash(big ? [5 * z, 4 * z] : [2, 2]); g.lineWidth = big ? 1.6 * z : 1;
+    g.setLineDash(big ? [5 * z, 4 * z] : [4, 4]); g.lineWidth = big ? 1.6 * z : 2.4;
     for (const e of selEnts()) {
       if (e.owner !== 0 || e.type === 'building') continue;
       const stops = []; if (e.path && e.path.length) stops.push(e.path[e.path.length - 1]); for (const q of e.queue || []) if (q.x != null) stops.push(q);
       if (!stops.length) continue;
       g.strokeStyle = 'rgba(200,240,255,.85)'; g.beginPath(); let [a, b] = mmToScreen(e.x, e.y); g.moveTo(a, b);
       for (const q of stops) { [a, b] = mmToScreen(q.x, q.y); g.lineTo(a, b); } g.stroke();
-      const r = big ? 3 * z : 1.5; g.fillStyle = '#e8f8ff'; for (const q of stops) { [a, b] = mmToScreen(q.x, q.y); g.fillRect(a - r, b - r, r * 2, r * 2); }
+      const r = big ? 3 * z : 3; g.fillStyle = '#e8f8ff'; for (const q of stops) { [a, b] = mmToScreen(q.x, q.y); g.fillRect(a - r, b - r, r * 2, r * 2); }
     }
     g.setLineDash([]);
     // camera footprint: the whole screen, as the ground the camera shows (the HUD floats over the view, it doesn't crop it)
     const corners = [[0, 0], [RENDER.W, 0], [RENDER.W, RENDER.H], [0, RENDER.H]].map(([x, y]) => RENDER.toWorld(x, y)).map(([x, y]) => mmToScreen(x, y));
     g.save();
-    if (!big) { g.beginPath(); g.arc(c.width / 2, c.height / 2, c.width / 2, 0, 7); g.clip(); }
+    if (!big) { const w = c.width, h = c.height; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.lineTo(0, h / 2); g.closePath(); g.clip(); }
     g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3 * z; g.beginPath(); corners.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1.4 * z; g.stroke();
     g.restore();
@@ -533,16 +525,26 @@ const HUD = (() => {
      drag selects your units, right-click moves (an enemy: attack; a point's icon: capture), Shift queues, attack-move
      and reverse from the card aim on it, a double-click on the ground takes the camera there and closes the map.
      Touch: tap your unit to select it, tap ground, an enemy or a point to order; double-tap ground to look there. */
-  const TAC_R = 11;   // icon radius on the tactical map, px
+  const TAC_R = 11;   // marker size on the tactical map, px
+  const HOLD = '#ffb0a8';
+  /* the field's marker, smaller: plate, symbol, a dot for its state */
   function tacIcon(g, e, a, b, col, sel, z) {
-    const r = (e.type === 'building' ? TAC_R + 2 : TAC_R) * z;
-    g.beginPath(); if (e.type === 'building') g.rect(a - r, b - r, r * 2, r * 2); else g.arc(a, b, r, 0, 7);
-    g.fillStyle = 'rgba(14,15,13,.85)'; g.fill(); g.lineWidth = (sel ? 3 : 2) * z; g.strokeStyle = sel ? '#fff' : col; g.stroke();
-    g.save(); g.translate(a, b); g.scale(.85 * z, .85 * z); g.fillStyle = g.strokeStyle = col; g.lineWidth = 2;
-    try { (RENDER.GLYPHS[e.def.glyph] || RENDER.GLYPHS.infantry)(g); } catch (err) { }
+    const w = 26 * z, hh = 19 * z;
+    g.save(); g.translate(a, b); g.lineJoin = 'round';
+    RENDER.platePath(g, e.owner, w, hh); g.strokeStyle = sel ? '#fff' : 'rgba(8,10,12,.92)'; g.lineWidth = (sel ? 5 : 3) * z; g.stroke(); g.fillStyle = RENDER.PLATE[e.owner] || '#5d605c'; g.fill();
+    g.drawImage(ICON.get(e.def.glyph || 'infantry', 72), -8.5 * z, -8.5 * z, 17 * z, 17 * z);
+    const f = U.clamp(RENDER.healthOf(e), 0, 1); if (f < .98) { g.fillStyle = 'rgba(8,10,12,.92)'; g.fillRect(-w / 2 - z, hh / 2, w + 2 * z, 5 * z); g.fillStyle = RENDER.HEALTH_COL(f); g.fillRect(-w / 2, hh / 2 + z, w * f, 3 * z); }
+    const ss = RENDER.squadState(e); if (ss || e.owner === 0 && e.holdFire) { g.fillStyle = 'rgba(8,10,12,.92)'; g.beginPath(); g.arc(w / 2, -hh / 2, 6 * z, 0, 7); g.fill(); g.fillStyle = ss ? RENDER.STATE[ss].fill : HOLD; g.beginPath(); g.arc(w / 2, -hh / 2, 4.6 * z, 0, 7); g.fill(); }
     g.restore();
-    if (e.type === 'squad' && (e.retreating || e.suppState)) { g.fillStyle = e.retreating ? '#e8b23a' : e.suppState === 2 ? '#e2402f' : '#f08a24'; g.beginPath(); g.arc(a + r * .8, b - r * .8, 4 * z, 0, 7); g.fill(); }
-    if (e.owner === 0 && e.holdFire) { g.strokeStyle = '#ff5a4a'; g.lineWidth = 2 * z; g.beginPath(); g.moveTo(a - r * .7, b + r * .7); g.lineTo(a + r * .7, b - r * .7); g.stroke(); }
+  }
+  /* minimap marks: shape says what (building square, vehicle big, squad small) and whose (yours round-cornered and
+     light, the enemy's a diamond), so both read on their own colour of ground */
+  function mmDot(g, e, a, b, sel) {
+    const own = e.owner === 0, r = e.type === 'building' ? 7 : e.type === 'vehicle' ? 8 : 6.4;
+    g.lineWidth = 3; g.strokeStyle = 'rgba(8,10,12,.95)'; g.fillStyle = e.owner < 0 ? '#c4c4bc' : own ? (sel ? '#ffffff' : '#a6d6ff') : '#ff4632';
+    g.beginPath();
+    if (e.type === 'building') g.rect(a - r, b - r, r * 2, r * 2); else if (own || e.owner < 0) g.arc(a, b, r, 0, 7); else { g.moveTo(a, b - r * 1.3); g.lineTo(a + r * 1.3, b); g.lineTo(a, b + r * 1.3); g.lineTo(a - r * 1.3, b); g.closePath(); }
+    g.stroke(); g.fill();
   }
   function tacSize() {
     if (!el.tacc) return;
@@ -1000,7 +1002,8 @@ const HUD = (() => {
     el.mmc.addEventListener('pointerup', () => { el.mmc._drag = false; });
     el.mmc.style.touchAction = 'none';
     // touch toolbar
-    el.tbar = h('div', 'tbar', `<button data-t="box" title="Box select: drag on the field">&#9634;<small>Box</small></button><button data-t="multi" title="Add to selection">+<small>Add</small></button><button data-t="queue" title="Queue orders: each order waits for the one before it">&#8677;<small>Queue</small></button><button data-t="clear" title="Deselect">&#10005;<small>Clear</small></button><button data-t="hq" title="Jump to HQ">&#8962;<small>HQ</small></button><button data-t="full" title="Full screen">&#9974;<small>Full</small></button>`);
+    el.tbar = h('div', 'tbar', [['box', 'select', 'Box', 'Box select: drag on the field'], ['multi', 'add', 'Add', 'Add to selection'], ['queue', 'queue', 'Queue', 'Queue orders: each order waits for the one before it'], ['clear', 'clear', 'Clear', 'Deselect'], ['hq', 'house', 'HQ', 'Jump to HQ'], ['full', 'full', 'Full', 'Full screen']]
+      .map(([t, i, w, about]) => `<button data-t="${t}" title="${about}">${ICON.img(i)}<small>${w}</small></button>`).join(''));
     $('#hud').appendChild(el.tbar);
     el.tbar.addEventListener('click', ev => {
       const b = ev.target.closest('[data-t]'); if (!b) return;
@@ -1075,5 +1078,16 @@ const HUD = (() => {
     Object.assign(box.style, { display: 'block', left: Math.min(d.x, mouse.x) + 'px', top: Math.min(d.y, mouse.y) + 'px', width: Math.abs(mouse.x - d.x) + 'px', height: Math.abs(mouse.y - d.y) + 'px' });
   }
 
-  return { init, update, tick, drawMinimap, drawTac, toggleTac, tacToClient, drawSelectBox, ui, flash, keys };
+  /* the key to the symbols, for How to play: drawn from the same code as the game's, so it can't go out of date */
+  function legend() {
+    const row = (pic, text) => `<div class="lg">${pic}<span>${text}</span></div>`;
+    const pl = (n, side) => `<i class="lgp s${side}">${ICON.img(n)}</i>`, bd = (n, c) => `<i class="lgb" style="background:${c}">${ICON.img(n, '#14181a')}</i>`, S = RENDER.STATE;
+    const part = (title, rows) => `<h4>${title}</h4><div class="lgs">${rows.join('')}</div>`;
+    return part('Units: blue with square ends is yours, red with pointed ends is the enemy', [['wrench', 'Engineers'], ['rifle', 'Riflemen'], ['elite', 'Elite infantry'], ['mg', 'Machine gun'], ['mortar', 'Mortar'], ['rocket', 'Anti-tank squad'], ['sniper', 'Sniper'], ['atgun', 'Anti-tank gun'], ['halftrack', 'Half-track'], ['armoredcar', 'Armoured car'], ['lighttank', 'Light tank'], ['tank', 'Medium tank'], ['heavytank', 'Heavy tank'], ['td', 'Tank destroyer']].map(([n, t], i) => row(pl(n, i % 2), t)))
+      + part('Under the unit: one block a man; green, amber, then red', [row('<i class="lgh"><b></b><b></b><b></b><b class="x"></b><b class="x"></b></i>', '3 of 5 men left')])
+      + part('What is happening to it', [row(bd('suppressed', S.suppressed.fill), 'Suppressed: slow, less accurate'), row(bd('pinned', S.pinned.fill), 'Pinned: can only retreat'), row(bd('retreat', S.retreat.fill), 'Retreating to base'), row(bd('engine', '#ffb03a'), 'Engine damaged (red: can\'t move)'), row(bd('gunout', '#ff5f4d'), 'Main gun destroyed'), row(bd('setup', '#ffd34d'), 'Weapon setting up'), row(bd('holdFire', '#e9e6da'), 'Holding fire'), row(ICON.img('shield', D.COVER.heavy.colour), 'Heavy cover (half yellow: light; broken red: exposed)')])
+      + part('Points and resources', [row(ICON.img('victory', '#ffd34d'), 'Victory point: hold more than the enemy and their score drains'), row(ICON.img('mu', ICON.C.mu), 'Munitions: grenades, barrages, upgrades'), row(ICON.img('fu', ICON.C.fu), 'Fuel: vehicles'), row(ICON.img('mp', ICON.C.mp), 'Manpower: men, vehicles, buildings'), row(ICON.img('strategic'), 'Territory point'), row(bd('nolink', '#ff6a55'), 'Cut off: no income until connected')]);
+  }
+
+  return { init, legend, update, tick, drawMinimap, drawTac, toggleTac, tacToClient, drawSelectBox, ui, flash, keys };
 })();

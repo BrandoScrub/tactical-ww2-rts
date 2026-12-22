@@ -376,60 +376,68 @@ const RENDER = (() => {
     R.sprites.crate = crate;
   }
 
-  /* ---------------- decorator icons ---------------- */
-  const GLYPHS = {
-    wrench: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-6, 6); g.lineTo(4, -4); g.stroke(); g.beginPath(); g.arc(5, -5, 4, 0, U.TAU); g.stroke(); },
-    rifle: g => { g.lineWidth = 2.5; g.beginPath(); g.moveTo(-8, 5); g.lineTo(8, -5); g.stroke(); g.fillRect(-8, 3, 5, 4); },
-    elite: g => { g.lineWidth = 2.5; g.beginPath(); g.moveTo(-8, 5); g.lineTo(8, -5); g.stroke(); g.beginPath(); g.moveTo(-6, -6); g.lineTo(0, -1); g.lineTo(6, -6); g.stroke(); },
-    mg: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-8, -2); g.lineTo(8, -2); g.stroke(); g.lineWidth = 2; g.beginPath(); g.moveTo(-2, -2); g.lineTo(-6, 7); g.moveTo(-2, -2); g.lineTo(2, 7); g.stroke(); },
-    mortar: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-3, 7); g.lineTo(5, -7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.moveTo(-8, 7); g.lineTo(6, 7); g.stroke(); },
-    rocket: g => { g.lineWidth = 4; g.beginPath(); g.moveTo(-8, 5); g.lineTo(8, -5); g.stroke(); g.beginPath(); g.arc(8, -5, 2.5, 0, U.TAU); g.fill(); },
-    sniper: g => { g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 6, 0, U.TAU); g.moveTo(-9, 0); g.lineTo(9, 0); g.moveTo(0, -9); g.lineTo(0, 9); g.stroke(); },
-    atgun: g => { g.lineWidth = 3; g.beginPath(); g.moveTo(-7, 5); g.lineTo(8, -6); g.stroke(); g.beginPath(); g.arc(-3, 6, 3, 0, U.TAU); g.stroke(); },
-    jeep: g => { g.fillRect(-8, -3, 16, 6); g.beginPath(); g.arc(-5, 4, 2.5, 0, U.TAU); g.arc(5, 4, 2.5, 0, U.TAU); g.fill(); },
-    halftrack: g => { g.fillRect(-8, -4, 16, 6); g.fillRect(-8, 3, 11, 3); g.beginPath(); g.arc(6, 4, 2.5, 0, U.TAU); g.fill(); },
-    armoredcar: g => { g.fillRect(-8, -2, 16, 6); g.fillRect(-4, -6, 8, 4); g.beginPath(); g.arc(-5, 5, 2.5, 0, U.TAU); g.arc(5, 5, 2.5, 0, U.TAU); g.fill(); },
-    lighttank: g => { g.fillRect(-8, 0, 16, 6); g.fillRect(-4, -4, 8, 4); g.fillRect(3, -3, 6, 2); },
-    tank: g => { g.fillRect(-9, 0, 18, 7); g.fillRect(-5, -5, 10, 5); g.fillRect(4, -4, 8, 2); },
-    td: g => { g.beginPath(); g.moveTo(-9, 7); g.lineTo(9, 7); g.lineTo(7, -1); g.lineTo(-7, -3); g.closePath(); g.fill(); g.fillRect(4, -4, 8, 2); },
-    house: g => { g.beginPath(); g.moveTo(-8, 0); g.lineTo(0, -8); g.lineTo(8, 0); g.closePath(); g.fill(); g.fillRect(-6, 0, 12, 7); },
-    infantry: g => { g.beginPath(); g.arc(0, -6, 3, 0, U.TAU); g.fill(); g.fillRect(-3, -3, 6, 10); },
-    medic: g => { g.fillRect(-2.5, -8, 5, 16); g.fillRect(-8, -2.5, 16, 5); },
-    shield: g => { g.beginPath(); g.moveTo(-7, -7); g.lineTo(7, -7); g.lineTo(6, 2); g.lineTo(0, 8); g.lineTo(-6, 2); g.closePath(); g.fill(); },
-  };
-  /* Unit icon (CoH3 decorator): a shield with the side's colour band on top and the unit glyph. Health is the icon
-     itself: the shield fills from the bottom up, green, then amber under 60%, red under 30%; what is lost shows dark.
-     fill: 0..1 (null: a plain icon, no health shown); tone 'build' fills blue (construction). Selected: a white rim.
-     Cached per 5% step. */
-  const HEALTH_COL = f => f > .6 ? '#4f9d3f' : f > .3 ? '#cf9a2a' : '#c23b2c';
-  function decoIcon(glyph, slot, state, fill, tone) {
-    const lvl = fill == null ? -1 : Math.max(0, Math.min(20, Math.ceil(fill * 20)));
-    const key = 'deco:' + glyph + slot + state + ':' + lvl + (tone || ''); if (R.sprites[key]) return R.sprites[key];
-    const c = canvas(36, 44), g = c.getContext('2d'), sel = state === 'sel';
-    g.translate(18, 22);
-    const shield = () => { g.beginPath(); g.moveTo(-15, -16); g.lineTo(15, -16); g.lineTo(15, 6); g.lineTo(0, 19); g.lineTo(-15, 6); g.closePath(); };
-    g.fillStyle = slot < 0 ? '#2a2a26' : slot === 1 ? '#241312' : '#121a22';
-    shield(); g.fill();
-    if (lvl >= 0) {
-      // the fill rises from the tip (y 19) to under the colour band (y -11), halfway between by height and by area: by
-      // height alone the narrow tip held almost nothing (a nearly dead squad looked empty), by area alone half health
-      // sat well under the middle
-      const f = lvl / 20, A = f * (17 * 30 + 13 * 30 / 2), tri = 13 * 30 / 2;
-      const top = ((A <= tri ? 19 - Math.sqrt(A * 13 / 15) : 6 - (A - tri) / 30) + (19 - 30 * f)) / 2;
-      g.save(); shield(); g.clip();
-      g.fillStyle = tone === 'build' ? '#3f7fb8' : HEALTH_COL(f); g.globalAlpha = .9; g.fillRect(-16, top, 32, 40);
-      g.globalAlpha = .35; g.fillStyle = '#000'; g.fillRect(-16, top, 32, 1.2);   // a hard edge at the level
-      g.restore();
-    }
-    shield(); g.strokeStyle = sel ? '#ffffff' : '#000'; g.lineWidth = sel ? 3 : 2; g.stroke();
-    g.fillStyle = (TEAM[slot] || '#b0ab9a'); g.fillRect(-14, -15, 28, 4);
-    // the glyph light on the fill, with a dark edge so it reads on green, amber or red
-    g.translate(0, 2); g.fillStyle = g.strokeStyle = '#000'; g.globalAlpha = .55; g.save(); g.translate(.8, .8); (GLYPHS[glyph] || GLYPHS.infantry)(g); g.restore(); g.globalAlpha = 1;
-    g.fillStyle = g.strokeStyle = lvl >= 0 ? '#f3efe4' : sel ? '#ffffff' : (TEAM[slot] || '#b0ab9a');
-    (GLYPHS[glyph] || GLYPHS.infantry)(g);
+  /* ---------------- unit markers ----------------
+     What a marker says, in the order the eye needs it: whose (the whole plate is the side's colour, and its shape
+     differs: yours has square ends, the enemy's pointed ones), what (one bold symbol from icons.js), how it is (the bar
+     under it: one block a man, so men left and health read together; vehicles and buildings one bar) and what is
+     happening to it (a round badge on the right corner). Sizes are screen pixels at any zoom, easing down a little when
+     zoomed far out. Drawn once per look at the screen's own sharpness, then stamped. */
+  const HEALTH_COL = f => f > .6 ? '#6fce58' : f > .3 ? '#ffc02e' : '#ff4b36';
+  const PLATE = ['#2468b4', '#b52d1f'], PLATE_NONE = '#5d605c';
+  const MW = 32, MH = 23;                       // plate, screen px
+  const inkScale = () => { const d = R.dpr || 1; return d <= 1 ? 2 : d < 1.75 ? 3 : Math.ceil(d); };
+  function platePath(g, slot, w, h) {
+    g.beginPath();
+    if (slot === 1) { const n = h * .3; g.moveTo(-w / 2 + n * .3, -h / 2); g.lineTo(w / 2 - n * .3, -h / 2); g.lineTo(w / 2 + n, 0); g.lineTo(w / 2 - n * .3, h / 2); g.lineTo(-w / 2 + n * .3, h / 2); g.lineTo(-w / 2 - n, 0); g.closePath(); }
+    else g.roundRect(-w / 2, -h / 2, w, h, 4);
+  }
+  /* the plate with its symbol. look: 'n', 'sel' (picked), 'build' (going up: hollow, so it isn't taken for working) */
+  function plate(glyph, slot, look) {
+    const q = inkScale(), key = 'plate:' + glyph + slot + look + q; if (R.sprites[key]) return R.sprites[key];
+    const c = canvas((MW + 20) * q, (MH + 10) * q), g = c.getContext('2d'); g.scale(q, q); g.translate((MW + 20) / 2, (MH + 10) / 2); g.lineJoin = 'round';
+    const col = PLATE[slot] || PLATE_NONE;
+    platePath(g, slot, MW, MH); g.strokeStyle = 'rgba(8,10,12,.9)'; g.lineWidth = look === 'sel' ? 7 : 4; g.stroke();
+    g.fillStyle = look === 'build' ? '#1b2328' : col; g.fill();
+    g.strokeStyle = look === 'sel' ? '#fff' : look === 'build' ? (TEAM[slot] || '#b0ab9a') : 'rgba(255,255,255,.38)'; g.lineWidth = look === 'sel' ? 3 : 1.3; if (look === 'build') g.setLineDash([4, 2.5]); g.stroke(); g.setLineDash([]);
+    g.imageSmoothingQuality = 'high'; g.drawImage(ICON.get(glyph, 20 * q * 2), -10.5, -10.5, 21, 21);
+    c._w = MW + 20; c._h = MH + 10; return R.sprites[key] = c;
+  }
+  /* a round badge with a symbol: states, jobs, damage */
+  function badgeImg(name, fill, ink) {
+    const q = inkScale(), key = 'badge:' + name + fill + q; if (R.sprites[key]) return R.sprites[key];
+    const c = canvas(22 * q, 22 * q), g = c.getContext('2d'); g.scale(q, q); g.translate(11, 11);
+    g.fillStyle = 'rgba(8,10,12,.92)'; g.beginPath(); g.arc(0, 0, 10.6, 0, U.TAU); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(0, 0, 9, 0, U.TAU); g.fill();
+    g.imageSmoothingQuality = 'high'; g.drawImage(ICON.get(name, 28 * q, ink || '#14181a'), -6.6, -6.6, 13.2, 13.2);
     return R.sprites[key] = c;
   }
-  R.decoIcon = decoIcon; R.HEALTH_COL = HEALTH_COL; R.GLYPHS = GLYPHS; R.TEAM = TEAM;
+  /* cover as a shield whose shape says it too: heavy whole, light half, exposed (red cover) broken */
+  function coverImg(cov) {
+    const q = inkScale(), key = 'cover:' + cov + q; if (R.sprites[key]) return R.sprites[key];
+    const c = canvas(16 * q, 18 * q), g = c.getContext('2d'); g.scale(q, q); g.translate(8, 9);
+    const sh = () => { g.beginPath(); g.moveTo(0, -7); g.lineTo(6, -5); g.lineTo(6, 0); g.quadraticCurveTo(5.4, 4.6, 0, 7.2); g.quadraticCurveTo(-5.4, 4.6, -6, 0); g.lineTo(-6, -5); g.closePath(); };
+    const col = (DATA.COVER[cov] || {}).colour || '#ddd';
+    sh(); g.strokeStyle = 'rgba(8,10,12,.95)'; g.lineWidth = 3.4; g.lineJoin = 'round'; g.stroke(); g.fillStyle = '#1b2328'; g.fill();
+    g.save(); sh(); g.clip(); g.fillStyle = col; g.fillRect(-8, -9, cov === 'light' ? 8 : 16, 18); g.restore();
+    sh(); g.strokeStyle = col; g.lineWidth = 1.4; g.stroke();
+    if (cov !== 'light' && cov !== 'heavy' && cov !== 'garrison') { g.strokeStyle = '#14181a'; g.lineWidth = 2; g.beginPath(); g.moveTo(-1, -7); g.lineTo(2, -2); g.lineTo(-2, 1.4); g.lineTo(1, 7); g.stroke(); }
+    return R.sprites[key] = c;
+  }
+  /* the health bar: seg blocks (men of a full squad), the living ones filled; seg 0 is one plain bar */
+  function healthBar(c, x, y, w, h, f, seg, alive, col) {
+    c.fillStyle = 'rgba(8,10,12,.92)'; c.fillRect(x - w / 2 - 1.5, y - 1.5, w + 3, h + 3);
+    c.fillStyle = col || HEALTH_COL(f);
+    if (!seg) { c.fillRect(x - w / 2, y, w * U.clamp(f, 0, 1), h); return; }
+    // each living man is a block; the last one drains with the wounds the squad carries
+    const gap = 1.5, bw = (w - gap * (seg - 1)) / seg, full = U.clamp(f, 0, 1) * seg;
+    for (let i = 0; i < seg; i++) {
+      const bx = x - w / 2 + i * (bw + gap);
+      if (i >= alive) { c.globalAlpha = .22; c.fillStyle = '#fff'; c.fillRect(bx, y, bw, h); c.globalAlpha = 1; continue; }
+      const v = U.clamp(full - i, .25, 1); c.globalAlpha = .35; c.fillStyle = col || HEALTH_COL(f); c.fillRect(bx, y, bw, h); c.globalAlpha = 1; c.fillRect(bx, y + h * (1 - v), bw, h * v);
+    }
+  }
+  const healthOf = e => e.type === 'squad' ? e.models.reduce((a, m) => a + (m.alive ? Math.max(0, m.hp) : 0), 0) / ((e.models[0] && e.models[0].maxHp || e.def.hp) * e.maxModels)
+    : e.type === 'building' && e.built < 1 ? e.built : Math.max(0, e.hp / e.maxHp);
+  R.HEALTH_COL = HEALTH_COL; R.TEAM = TEAM; R.PLATE = PLATE; R.healthOf = healthOf; R.platePath = platePath;
 
   /* ---------------- per-frame ---------------- */
   function init(canvasEl, lib, G) {
@@ -740,15 +748,13 @@ const RENDER = (() => {
   function pitMarks(G, c, h, k, sx, sy) {
     if (h.built < 1) return;
     const [ex, ey] = toScreen(h.x, h.y, h.roofed ? 3.2 : 2.2), r = 7 * k;
-    const badge = draw => { c.fillStyle = 'rgba(15,15,15,.78)'; c.beginPath(); c.arc(ex, ey, r * 1.25, 0, U.TAU); c.fill(); draw(); };
-    if (h.role === 'medical') badge(() => { c.fillStyle = '#fff'; c.fillRect(ex - r * .8, ey - r * .8, r * 1.6, r * 1.6); c.fillStyle = '#d02a2a'; c.fillRect(ex - r * .22, ey - r * .65, r * .44, r * 1.3); c.fillRect(ex - r * .65, ey - r * .22, r * 1.3, r * .44); });
-    else if (h.role === 'repair') badge(() => { c.strokeStyle = '#ffd36a'; c.lineWidth = 2.2 * k; c.beginPath(); c.moveTo(ex - r * .6, ey + r * .6); c.lineTo(ex + r * .3, ey - r * .3); c.stroke(); c.beginPath(); c.arc(ex + r * .45, ey - r * .45, r * .35, 0, U.TAU); c.stroke(); });
-    else if (h.role === 'mg') badge(() => { c.fillStyle = '#e8e8e8'; c.fillRect(ex - r * .8, ey - r * .12, r * 1.6, r * .3); c.fillRect(ex - r * .2, ey - r * .12, r * .25, r * .7); });
+    const job = { medical: ['medical', '#e9e6da'], repair: ['repair', '#cfe9ff'], mg: ['mg', '#e9e6da'] }[h.role];
+    if (job) { const d = Math.max(16, 20 * k); c.drawImage(badgeImg(job[0], job[1]), ex - d / 2, ey - d / 2, d, d); }
     if (h.converting) { const f = h.converting.t / DATA.BUNKER[h.converting.role].time; c.strokeStyle = '#5aa6ff'; c.lineWidth = 3 * k; c.beginPath(); c.arc(ex, ey, r * 1.5, -Math.PI / 2, -Math.PI / 2 + U.TAU * f); c.stroke(); }
     if (h.hp < h.maxHp * .98 && (h.cache || h.bunker || h.gun) && G.t - (h.hitT || -99) < 8) {
       const f = Math.max(0, h.hp / h.maxHp), w = h.w * 9 * k, [bx, by] = toScreen(h.x, h.y, (h.roofed ? 3.2 : 2.2) + 1.2);
       c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(bx - w / 2 - 1, by - 1, w + 2, 5 * k + 2);
-      c.fillStyle = f < .3 ? '#e04a3a' : f < .6 ? '#e0b43a' : '#5bd16a'; c.fillRect(bx - w / 2, by, w * f, 5 * k);
+      c.fillStyle = HEALTH_COL(f); c.fillRect(bx - w / 2, by, w * f, 5 * k);
     }
   }
   /* Farmhouses: the artkit sprites (art/scenery/, tools/build_scenery.py) in three stages: intact, 'damaged' under 60%
@@ -1431,7 +1437,7 @@ const RENDER = (() => {
       }
     }
     // move cover preview dots
-    if (ui.coverPreview) for (const d of ui.coverPreview) { const [sx, sy] = toScreen(d.x, d.y); c.fillStyle = DATA.COVER[d.cover].colour; c.beginPath(); c.ellipse(sx, sy, 4 * k, 2 * k, 0, 0, U.TAU); c.fill(); }
+    if (ui.coverPreview) for (const d of ui.coverPreview) { const [sx, sy] = toScreen(d.x, d.y); const q = Math.max(.8, k); c.fillStyle = 'rgba(8,10,12,.85)'; c.beginPath(); c.ellipse(sx, sy, 8 * q, 4.4 * q, 0, 0, U.TAU); c.fill(); c.fillStyle = DATA.COVER[d.cover].colour; c.beginPath(); c.ellipse(sx, sy, 6 * q, 3 * q, 0, 0, U.TAU); c.fill(); }
     // placement ghosts
     if (ui.ghost) drawGhost(G, c, k, ui.ghost);
     // decorators
@@ -1445,101 +1451,107 @@ const RENDER = (() => {
       pointIcon(c, p, sx, sy, 1, ui.hoverPoint === p.id ? G : null);
     }
   }
+  /* A capture point: a coin in its owner's colour with what it gives on it (the shells and the can are the ones beside
+     your munitions and fuel), victory points bigger with a star. A ring round it fills while it is being taken. */
+  function pointImg(type, owner, big, cut) {
+    const q = big ? inkScale() : 3, key = 'point:' + type + owner + big + cut + q; if (R.sprites[key]) return R.sprites[key];
+    const r = type === 'victory' ? 16 : 12.5, n = 40, c = canvas(n * q, n * q), g = c.getContext('2d'); g.scale(q, q); g.translate(n / 2, n / 2);
+    g.fillStyle = 'rgba(8,10,12,.92)'; g.beginPath(); g.arc(0, 0, r + 2.4, 0, U.TAU); g.fill();
+    g.fillStyle = owner < 0 ? '#e9e6da' : cut ? '#2a3034' : PLATE[owner]; g.beginPath(); g.arc(0, 0, r, 0, U.TAU); g.fill();
+    if (owner >= 0) { g.strokeStyle = cut ? TEAM[owner] : 'rgba(255,255,255,.55)'; g.lineWidth = cut ? 2 : 1.3; if (cut) g.setLineDash([4, 3]); g.beginPath(); g.arc(0, 0, r - .8, 0, U.TAU); g.stroke(); g.setLineDash([]); }
+    const name = type === 'munitions' ? 'mu' : type === 'fuel' ? 'fu' : type === 'victory' ? 'victory' : 'strategic', i = r * 1.36;
+    g.imageSmoothingQuality = 'high'; g.drawImage(ICON.get(name, 40 * q, owner < 0 ? '#23292c' : cut ? '#aab0ae' : '#fff'), -i / 2, -i / 2, i, i);
+    return R.sprites[key] = c;
+  }
   function pointIcon(c, p, sx, sy, s, G) {
-    const col = p.owner === 0 ? TEAM[0] : p.owner === 1 ? TEAM[1] : '#d8d8d8';
-    c.fillStyle = 'rgba(15,15,15,.75)'; c.beginPath(); c.arc(sx, sy, 12 * s, 0, U.TAU); c.fill();
-    c.strokeStyle = col; c.lineWidth = 2 * s; c.stroke();
-    c.fillStyle = col; c.strokeStyle = col;
-    if (p.type === 'victory') star(c, sx, sy, 7 * s);
-    else if (p.type === 'munitions') { for (let i = -1; i <= 1; i++) c.fillRect(sx + i * 4 * s - 1.2 * s, sy - 5 * s, 2.4 * s, 10 * s); }
-    else if (p.type === 'fuel') { c.fillRect(sx - 4 * s, sy - 5 * s, 8 * s, 10 * s); c.fillStyle = '#222'; c.fillRect(sx - 2 * s, sy - 3 * s, 4 * s, 2 * s); }
-    else { c.fillRect(sx - 4 * s, sy - 4 * s, 8 * s, 8 * s); }
-    // a resource cache on it: a small crate mark, and it can't be taken while the cache stands
-    if (p.locked) { c.fillStyle = '#c99a5a'; c.strokeStyle = '#222'; c.lineWidth = 1 * s; c.fillRect(sx + 6 * s, sy + 5 * s, 8 * s, 6 * s); c.strokeRect(sx + 6 * s, sy + 5 * s, 8 * s, 6 * s); }
-    // held but cut off from its owner's supply: a red slash, and under the full-size icon a NO INCOME tag
-    const m = R.G && R.G.map, cut = p.owner >= 0 && m && m.sectors[p.sector] && !m.sectors[p.sector].supplied;
+    const m = R.G && R.G.map, cut = !!(p.owner >= 0 && m && m.sectors[p.sector] && !m.sectors[p.sector].supplied), big = s >= 1;
+    const img = pointImg(p.type, p.owner, big, cut), r = (p.type === 'victory' ? 16 : 12.5) * s;
+    c.drawImage(img, sx - 20 * s, sy - 20 * s, 40 * s, 40 * s);
+    // being taken (or taken back): the ring fills with the capturer's colour, or drains from the owner's
+    const taking = p.owner < 0 && p.cap > 0 && p.capSide >= 0, losing = p.owner >= 0 && p.cap < 1;
+    if (taking || losing) {
+      c.lineWidth = 5 * s; c.strokeStyle = 'rgba(8,10,12,.92)'; c.beginPath(); c.arc(sx, sy, r + 3.4 * s, 0, U.TAU); c.stroke();
+      c.lineWidth = 3.4 * s; c.strokeStyle = TEAM[taking ? p.capSide : p.owner]; c.beginPath(); c.arc(sx, sy, r + 3.4 * s, -Math.PI / 2, -Math.PI / 2 + U.TAU * U.clamp(p.cap, 0, 1)); c.stroke();
+    }
+    // a resource cache stands on it (it can't be taken while it does); held but cut off from supply: a broken link and the words
+    if (p.locked && s > .7) c.drawImage(badgeImg('lock', '#e6c07a'), sx + r * .45, sy + r * .3, 18 * s, 18 * s);
     if (cut) {
-      c.strokeStyle = '#ff4a3a'; c.lineWidth = 2.6 * s; c.beginPath(); c.moveTo(sx - 8.5 * s, sy + 8.5 * s); c.lineTo(sx + 8.5 * s, sy - 8.5 * s); c.stroke();
-      if (s >= 1) {
-        c.font = '700 10px Inter, system-ui, sans-serif'; const tw = c.measureText('NO INCOME').width;
-        c.fillStyle = 'rgba(70,14,10,.9)'; c.fillRect(sx - tw / 2 - 4, sy + 14, tw + 8, 14);
-        c.fillStyle = '#ffd0c8'; c.textAlign = 'center'; c.fillText('NO INCOME', sx, sy + 25); c.textAlign = 'left';
-      }
+      if (s > .7) c.drawImage(badgeImg('nolink', '#ff6a55'), sx - r * .45 - 18 * s, sy + r * .3, 18 * s, 18 * s);
+      if (big) tag(c, 'NO INCOME', sx, sy + r + 7, '#ffb7ac');
     }
     if (G) {
       const ch = p.locked ? G.map.houses[p.cache] : null, kk = ch ? 1 + DATA.DEFENCES[ch.defId].bonus : 1, v0 = DATA.ECON.point[p.type], v = { mu: Math.round(v0.mu * kk * 10) / 10, fu: Math.round(v0.fu * kk * 10) / 10 };
       const pay = (v.mu ? '+' + v.mu + ' munitions ' : '') + (v.fu ? '+' + v.fu + ' fuel' : '') + (ch ? ' (cache: +50%, can\'t be captured)' : '');
       const txt = cut ? 'Cut off from supply: no income (' + pay.trim() + ' when connected)' + (p.type === 'victory' ? '  victory point still counts' : '') : pay + (p.type === 'victory' ? '  victory point' : '');
-      c.font = '600 12px Inter, system-ui, sans-serif'; const w = c.measureText(txt).width;
-      c.fillStyle = 'rgba(40,24,14,.85)'; c.fillRect(sx + 16, sy - 9, w + 10, 18); c.fillStyle = '#ffd9a8'; c.fillText(txt, sx + 21, sy + 4);
+      c.font = '600 13px Inter, system-ui, sans-serif'; const w = c.measureText(txt).width;
+      c.fillStyle = 'rgba(12,16,19,.92)'; c.fillRect(sx + r + 6, sy - 11, w + 14, 22); c.fillStyle = '#f4f1e6'; c.fillText(txt, sx + r + 13, sy + 4.5);
     }
   }
   function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
   R.star = star; R.pointIcon = pointIcon;
   function drawDecorator(G, c, e, k, selected, ui) {
     let x, y, z;
-    if (e.type === 'squad') { const al = e.models.filter(m => m.alive); if (!al.length) return; x = al.reduce((a, m) => a + m.x, 0) / al.length; y = al.reduce((a, m) => a + m.y, 0) / al.length; z = e.garrison != null ? 9.5 : 3.4; }
+    if (e.type === 'squad') { const al = e.models.filter(m => m.alive); if (!al.length) return; x = al.reduce((a, m) => a + m.x, 0) / al.length; y = al.reduce((a, m) => a + m.y, 0) / al.length; const h = e.garrison != null ? SIM.houseOf(G, e) : null; z = h && !h.pit ? 9.5 : h ? 4.2 : 3.4; }
     else if (e.type === 'vehicle') { x = e.x; y = e.y; z = 4.6; }
     else { x = e.x - e.w / 2; y = e.y - e.d / 2; z = 7.5; }
     let [sx, sy] = toScreen(x, y, z);
     if (sx < -40 || sx > R.W + 40 || sy < -60 || sy > R.H + 40) return;
-    // health lives in the icon: squads by the men's total health against a full squad, vehicles and buildings by hit points
-    const hpFill = e.type === 'squad' ? e.models.reduce((a, m) => a + (m.alive ? Math.max(0, m.hp) : 0), 0) / ((e.models[0] && e.models[0].maxHp || e.def.hp) * e.maxModels)
-      : e.type === 'building' && e.built < 1 ? e.built : Math.max(0, e.hp / e.maxHp);
-    const glyph = e.def.glyph || 'infantry', icon = decoIcon(glyph, e.owner, selected ? 'sel' : 'n', hpFill, e.type === 'building' && e.built < 1 ? 'build' : null);
-    const s = .78;
-    c.drawImage(icon, sx - 18 * s, sy - 22 * s, 36 * s, 44 * s);
-    // vet stars
-    if (e.vet) { c.fillStyle = '#ffd34d'; for (let i = 0; i < e.vet; i++) star(c, sx - (e.vet - 1) * 5 + i * 10, sy - 22 * s - 5, 4); }
-    if (e.type === 'squad') {
-      const n = e.models.filter(m => m.alive).length;
-      c.fillStyle = '#111'; c.beginPath(); c.arc(sx - 16 * s, sy - 4 * s, 7, 0, U.TAU); c.fill(); c.strokeStyle = '#ddd'; c.lineWidth = 1; c.stroke();
-      c.fillStyle = '#eee'; c.font = '700 10px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(String(n), sx - 16 * s, sy - .5 * s); c.textAlign = 'left';
-      // cover shield
+    const s = U.clamp(.72 + k * .4, .8, 1), squad = e.type === 'squad', building = e.type === 'building', hov = ui.hover === e.id;
+    const f = healthOf(e), raising = building && e.built < 1, own = e.owner === 0;
+    sy -= 4 * s;
+    const im = plate(e.def.glyph || 'infantry', e.owner, raising ? 'build' : selected ? 'sel' : 'n');
+    c.drawImage(im, sx - im._w / 2 * s, sy - im._h / 2 * s, im._w * s, im._h * s);
+    // health under the plate: men as blocks. A building at full health needs no bar
+    const by = sy + (MH / 2 + 3.5) * s, bh = 4.5 * s; let ty = by + bh + 4;
+    const n = squad ? e.models.filter(m => m.alive).length : 0;
+    if (!building || f < .995 || selected) healthBar(c, sx, by, MW * s, bh, f, squad ? e.maxModels : 0, n, raising ? '#7fc4ff' : null); else ty = by;
+    // veterancy on the top edge, control group on the top left corner
+    if (e.vet) for (let i = 0; i < e.vet; i++) { const vx = sx + (i - (e.vet - 1) / 2) * 10.5 * s, vy = sy - (MH / 2 + 3) * s; c.fillStyle = 'rgba(8,10,12,.92)'; star(c, vx, vy, 7.2 * s); c.fillStyle = '#ffd34d'; star(c, vx, vy, 5 * s); }
+    if (own && ui.groupOf) { const g = ui.groupOf(e.id); if (g) { const gx = sx - (MW / 2 + 3) * s, gy = sy - (MH / 2 + 2) * s; c.fillStyle = 'rgba(8,10,12,.95)'; c.fillRect(gx - 6.5, gy - 7, 13, 14); c.fillStyle = '#fff'; c.font = '800 12px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(g, gx, gy + 4.3); c.textAlign = 'left'; } }
+    // one big badge on the right for what is happening to it, smaller ones under the bar for what it is doing
+    const mem = memOf(e), st = squadState(e); if (mem.st !== st) { mem.st = st; mem.stT = G.t; }
+    const words = hov || (selected && ui.selected.size <= 3) || (st && G.t - mem.stT < 3);
+    const small = [], round = (name, fill, prog, word) => small.push([name, fill, prog, word]);
+    if (squad) {
       const cov = COMBAT.squadCover(G, e);
-      if (cov !== 'none') { c.fillStyle = DATA.COVER[cov].colour; c.beginPath(); c.moveTo(sx - 21 * s, sy + 6 * s); c.lineTo(sx - 11 * s, sy + 6 * s); c.lineTo(sx - 12 * s, sy + 13 * s); c.lineTo(sx - 16 * s, sy + 16 * s); c.lineTo(sx - 20 * s, sy + 13 * s); c.closePath(); c.fill(); }
-      // state: a badge on the icon's right, a suppression meter under it, then the tags (one under another)
-      let ty = sy + 20;
-      const st = squadState(e);
-      if (st) stateBadge(c, st, sx + 18, sy - 8, G.t);
-      if (!e.retreating && e.supp > .03) { suppMeter(c, e.supp, e.suppState, sx, sy + 16); ty += 6; }
-      if (st) { tag(c, STATE[st].label, sx, ty, STATE[st].col); ty += 13; }
-      if (e.camo) { tag(c, 'CAMO', sx, ty, '#bfe8b0'); ty += 13; }
-      if (e.crew && (e.crew.state === 'setting' || e.crew.state === 'tearing')) { c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy - 2, 18 * s, -Math.PI / 2, -Math.PI / 2 + U.TAU * (1 - e.crew.t / ((SIM.weaponOf(e).setup || 2.5)))); c.stroke(); }
-      if (e.holdFire && e.owner === 0) { tag(c, 'HOLD FIRE', sx, ty, '#ffb0a8'); ty += 13; }
-      if (e.building) tag(c, e.order.type === 'repair' ? 'REPAIRING' : 'BUILDING', sx, ty, '#cfe9ff');
-    } else if (e.type === 'vehicle' && e.holdFire && e.owner === 0) tag(c, 'HOLD FIRE', sx, sy + 20, '#ffb0a8');
-    // (health is drawn in the icon above; nothing under it)
-    // control group
-    if (e.owner === 0 && ui.groupOf) { const g = ui.groupOf(e.id); if (g) { c.fillStyle = '#111'; c.fillRect(sx - 6, sy - 40, 12, 13); c.fillStyle = '#eee'; c.font = '700 10px Inter'; c.textAlign = 'center'; c.fillText(g, sx, sy - 30); c.textAlign = 'left'; } }
+      if (cov !== 'none') c.drawImage(coverImg(cov), sx - (MW / 2 + 11) * s, sy - 5 * s, 14.4 * s, 16.2 * s);
+      if (st) { const r = 11 * s * (st === 'pinned' ? 1 + Math.sin(G.t * 7) * .1 : 1); c.drawImage(badgeImg(st, STATE[st].fill), sx + (MW / 2 + 3) * s - r, sy - (MH / 2 - 1) * s - r, r * 2, r * 2); }
+      if (!e.retreating && !e.suppState && e.supp > .03) { suppMeter(c, e.supp, e.suppState, sx, by + bh + 2.5, MW * s); ty += 5; }
+      if (e.crew && (e.crew.state === 'setting' || e.crew.state === 'tearing')) round('setup', '#ffd34d', 1 - e.crew.t / (SIM.weaponOf(e).setup || 2.5), e.crew.state === 'setting' ? 'SETTING UP' : 'PACKING UP');
+      if (e.building) round(e.order.type === 'repair' ? 'repair' : 'build', '#cfe9ff', null, e.order.type === 'repair' ? 'REPAIRING' : 'BUILDING');
+      if (e.camo) round('camo', '#a9dd8c', null, 'HIDDEN');
+    } else if (e.type === 'vehicle' && e.crit) {
+      if (e.crit.engine) round('engine', e.crit.engine === 2 ? '#ff5f4d' : '#ffb03a', null, e.crit.engine === 2 ? 'IMMOBILISED' : 'ENGINE DAMAGED');
+      if (e.crit.gun) round('gunout', '#ff5f4d', null, 'GUN DESTROYED');
+      if (e.crit.shockT > G.t) round('shock', '#ffd34d', null, 'CREW SHOCKED');
+    }
+    if (own && e.upgrading && e.upgrading.total) round('upgrade', '#8fd8ff', e.upgrading.t / e.upgrading.total, 'UPGRADING');
+    if (own && e.converting) round('medical', '#e9e6da', e.converting.t / e.converting.total, 'CONVERTING');
+    if (own && e.holdFire) round('holdFire', '#e9e6da', null, 'HOLD FIRE');
+    if (small.length) {
+      const d = 17 * s, x0 = sx - (small.length - 1) * (d + 2) / 2;
+      small.forEach(([name, fill, prog], i) => {
+        const cx = x0 + i * (d + 2), cy = ty + d / 2; c.drawImage(badgeImg(name, fill), cx - d / 2, cy - d / 2, d, d);
+        if (prog != null) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, d / 2 - .6, -Math.PI / 2, -Math.PI / 2 + U.TAU * U.clamp(prog, 0, 1)); c.stroke(); }
+      });
+      ty += d + 2;
+    }
+    if (words) { if (st) { tag(c, STATE[st].label, sx, ty, STATE[st].col); ty += 16; } for (const q of small) { tag(c, q[3], sx, ty, '#e9e6da'); ty += 16; } }
   }
   /* ---- squad states: retreating, pinned, suppressed. One look for each, used on the field, the icon and the HUD ---- */
   const STATE = {
-    retreat: { label: 'RETREATING', col: '#ffd66a', fill: '#e8b23a', ground: 'rgba(255,207,90,' },
-    pinned: { label: 'PINNED', col: '#ff8a7a', fill: '#e2402f', ground: 'rgba(235,60,40,' },
-    suppressed: { label: 'SUPPRESSED', col: '#ffc070', fill: '#f08a24', ground: 'rgba(240,138,36,' },
+    retreat: { label: 'RETREATING', col: '#ffd66a', fill: '#ffd34d', ground: 'rgba(255,207,90,' },
+    pinned: { label: 'PINNED', col: '#ff8a7a', fill: '#ff5240', ground: 'rgba(235,60,40,' },
+    suppressed: { label: 'SUPPRESSED', col: '#ffc070', fill: '#ff9c33', ground: 'rgba(240,138,36,' },
   };
   const squadState = e => e.type !== 'squad' ? null : e.retreating ? 'retreat' : e.suppState === 2 ? 'pinned' : e.suppState === 1 ? 'suppressed' : null;
   R.squadState = squadState; R.STATE = STATE;
-  /* a round badge: retreat = a double chevron pointing back; suppressed = one chevron down (heads down);
-     pinned = two chevrons down onto a ground line (flat on the ground), pulsing */
-  function stateBadge(c, st, x, y, t) {
-    const S = STATE[st], r = st === 'pinned' ? 8.5 + Math.sin(t * 7) * .9 : 8;
-    c.fillStyle = 'rgba(10,10,8,.85)'; c.beginPath(); c.arc(x, y, r + 1.6, 0, U.TAU); c.fill();
-    c.fillStyle = S.fill; c.beginPath(); c.arc(x, y, r, 0, U.TAU); c.fill();
-    c.strokeStyle = '#17130c'; c.lineWidth = 1.8; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
-    if (st === 'retreat') { for (const o of [-2.2, 2.2]) { c.moveTo(x + o + 1.6, y - 3.4); c.lineTo(x + o - 1.6, y); c.lineTo(x + o + 1.6, y + 3.4); } }
-    else if (st === 'suppressed') { c.moveTo(x - 3.4, y - 1.6); c.lineTo(x, y + 1.8); c.lineTo(x + 3.4, y - 1.6); }
-    else { for (const o of [-3.4, -.4]) { c.moveTo(x - 3.2, y + o); c.lineTo(x, y + o + 2.4); c.lineTo(x + 3.2, y + o); } c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y + 4); }
-    c.stroke(); c.lineCap = 'butt'; c.lineJoin = 'miter';
-  }
-  R.stateBadge = stateBadge;
-  /* the same badge as an image for the HUD (roster tiles, unit card) */
+  /* the state's badge as an image for the HUD (roster tiles, unit card): the same symbols and colours as on the field */
   const badgeURLs = {};
-  R.badgeURL = st => badgeURLs[st] || (badgeURLs[st] = (() => { const cv = canvas(40, 40), g = cv.getContext('2d'); g.scale(2, 2); stateBadge(g, st, 10, 10, 0); return cv.toDataURL(); })());
+  R.badgeURL = st => badgeURLs[st] || (badgeURLs[st] = (() => { const cv = canvas(66, 66), g = cv.getContext('2d'); g.fillStyle = '#080a0c'; g.beginPath(); g.arc(33, 33, 32, 0, 7); g.fill(); g.fillStyle = STATE[st].fill; g.beginPath(); g.arc(33, 33, 27, 0, 7); g.fill(); g.drawImage(ICON.get(st, 80, '#14181a'), 13, 13, 40, 40); return cv.toDataURL(); })());
   /* suppression meter: fills with the squad's suppression; ticks where it becomes suppressed and where it is pinned */
-  function suppMeter(c, v, state, x, y) {
-    const w = 28, h = 4, f = Math.min(1, v / DATA.SUPP.cap);
+  function suppMeter(c, v, state, x, y, w = 28) {
+    const h = 3, f = Math.min(1, v / DATA.SUPP.cap);
     c.fillStyle = 'rgba(10,10,8,.85)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2);
     c.fillStyle = state === 2 ? STATE.pinned.fill : state === 1 ? STATE.suppressed.fill : '#c9a865'; c.fillRect(x - w / 2, y, w * f, h);
     c.fillStyle = '#f3efe4'; for (const th of [DATA.SUPP.suppressed, DATA.SUPP.pinned]) c.fillRect(x - w / 2 + w * th / DATA.SUPP.cap - .5, y - 1, 1, h + 2);
@@ -1574,11 +1586,11 @@ const RENDER = (() => {
       }
     }
   }
-  /* a small label under a unit icon, in the same dark plate as the NO INCOME tag */
+  /* a small label under a marker */
   function tag(c, text, x, y, col) {
-    c.font = '700 9px Inter, system-ui, sans-serif'; const tw = c.measureText(text).width;
-    c.fillStyle = 'rgba(14,15,13,.85)'; c.fillRect(x - tw / 2 - 4, y, tw + 8, 12);
-    c.fillStyle = col; c.textAlign = 'center'; c.fillText(text, x, y + 9); c.textAlign = 'left';
+    c.font = '800 11px Inter, system-ui, sans-serif'; const tw = c.measureText(text).width;
+    c.fillStyle = 'rgba(8,10,12,.88)'; c.fillRect(x - tw / 2 - 5, y, tw + 10, 15);
+    c.fillStyle = col; c.textAlign = 'center'; c.fillText(text, x, y + 11.4); c.textAlign = 'left';
   }
   function drawGhost(G, c, k, g) {
     if (g.kind === 'building') {
