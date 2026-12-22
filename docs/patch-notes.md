@@ -14,6 +14,7 @@ Balance changes give the AI-vs-AI result they were measured with.
 - **#77** The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet.
 - **#78** Ground effects: craters are dug into the ground and all differ; explosions throw up earth, fire and drifting smoke; territory borders are smooth lines; wrecks are burnt out, some with the turret blown off; wheat stands and gets trampled; telegraph poles have wires. Looks only, nothing plays differently.
 - **#80** The AI goes for the kill: when it is clearly ahead it gathers its army and assaults your HQ, and it pulls back if the fight turns. It brings units home when you attack its base, buys machine-gun upgrades sooner, and spends spare munitions on grenades and mines. Fixed for both sides: an enemy HQ stayed hidden and couldn't be fired at even from right beside it, and units ordered to attack a building drove up to its wall instead of stopping in range. In 64 AI matches, 52 ended with an HQ destroyed (none before), and 6 were unfinished at 35 minutes (26 before); US 29 / Germany 35 (31 / 33 before).
+- **#82** Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only.
 
 ## 1.0 · 2026-12-21 · Faction balance
 
@@ -44,7 +45,6 @@ minutes. Single sets of 24 swing by several games on seed alone, so treat a few 
 - **#68** German AI builds Panthers as often as the US AI builds Pershings (both are tanks CoH3 keeps in battlegroups).
 - **#74** Vehicle AI notes: why light vehicles weave between their point and their fight; a first fix was tried and dropped. Docs only.
 - **#75** Vehicle AI notes: idle light vehicles are mostly guarding a point being taken (left as is); backing up instead of pivoting on attack-moves was tried and dropped because it shifted balance. Docs only.
-- **#82** Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only.
 
 ## 0.4 · 2026-12-20 · CoH3 systems and unit AI
 
