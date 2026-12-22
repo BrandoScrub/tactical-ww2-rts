@@ -15,7 +15,7 @@ const MAIN = (() => {
 
   /* ---------------- settings (kept in this browser) ---------------- */
   const QUALITY = { high: { shadows: true, corpses: true }, balanced: { shadows: true, corpses: false }, low: { shadows: false, corpses: false } };
-  const set = { ctl: 'auto', quality: 'high', fps: false, speed: 1 };
+  const set = { ctl: 'auto', quality: 'high', fps: false, speed: 1, sound: true, volBattle: 80, volAlerts: 70, volAmbience: 50 };
   try { Object.assign(set, JSON.parse(localStorage.getItem('tw2-settings') || '{}')); const c = localStorage.getItem('tw2-ctl'); if (c && !localStorage.getItem('tw2-settings')) set.ctl = c; } catch (e) {}
   const save = () => { try { localStorage.setItem('tw2-settings', JSON.stringify(set)); } catch (e) {} };
   function applySettings() {
@@ -23,8 +23,12 @@ const MAIN = (() => {
     if (ready) resize();
     speed = +set.speed || 1;
     $('#fps').classList.toggle('hide', !set.fps);
+    SND.set({ on: !!set.sound, battle: set.volBattle / 100, alerts: set.volAlerts / 100, ambience: set.volAmbience / 100 });
+    $('#sound').checked = !!set.sound; $('#p-sound').textContent = 'Sound: ' + (set.sound ? 'on' : 'off');
     applyLayout();
   }
+
+  function toggleSound() { set.sound = !set.sound; save(); applySettings(); return set.sound; }
 
   /* ---------------- screens ---------------- */
   function show(name) {
@@ -65,6 +69,7 @@ const MAIN = (() => {
       while (i < list.length) { i = RENDER.warmStep(list, i, 48 * 1048576); bar(.78 + .21 * i / list.length, `Preparing textures ${i} / ${list.length}`); await frame(); }
       bar(1, 'Ready');
       ready = true;
+      SND.prepare();
       $('#rendinfo').textContent = RENDER.isGL() ? 'Renderer: WebGL 2 (GPU batched)' : 'Renderer: 2D canvas (WebGL 2 unavailable; lower settings help)';
       document.querySelectorAll('[data-needs-ready]').forEach(b => { b.disabled = false; });
       show('main');
@@ -144,6 +149,7 @@ const MAIN = (() => {
     requestAnimationFrame(loop);
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     fpsN++; fpsT += dt; if (fpsT >= .5) { if (set.fps) $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps · ' + (RENDER.isGL() ? 'WebGL' : '2D'); fpsN = 0; fpsT = 0; }
+    SND.frame(G, dt, inMenu || HUD.ui.paused || (G && G.over), G && !G.spectate ? HUD.ui.selected : null);
     if (!G) {
       // menu backdrop: the battlefield, drifting; drawn at half rate to spare phones
       if (!BG || !ready || screen === 'editor' || (slow ^= 1)) return;
@@ -156,7 +162,7 @@ const MAIN = (() => {
     if (!inMenu && !HUD.ui.paused && !G.over) {
       acc += dt * speed;
       let n = 0;
-      while (acc >= SIM.DT && n++ < 8) { snap(G); AI.step(G, 1); if (G.spectate) AI.step(G, 0); else AI.assist(G, 0); SIM.step(G, SIM.DT); acc -= SIM.DT; }
+      while (acc >= SIM.DT && n++ < 8) { snap(G); AI.step(G, 1); if (G.spectate) AI.step(G, 0); else AI.assist(G, 0); SIM.step(G, SIM.DT); SND.scan(G, speed); acc -= SIM.DT; }
       if (n > 8) acc = 0;
     }
     HUD.tick(dt);
@@ -213,7 +219,7 @@ const MAIN = (() => {
     const won = G.over.winner === 0, e = $('#end'), W = G.players[G.over.winner];
     e.querySelector('h2').textContent = G.spectate ? (W ? W.F.name + ' win' : 'Draw') : won ? 'Victory' : 'Defeat';
     e.querySelector('p').textContent = G.over.reason + ' at ' + U.fmtTime(G.t) + '.';
-    show('end');
+    show('end'); if (!G.spectate) SND.end(won);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -251,11 +257,18 @@ const MAIN = (() => {
     const bindSel = (id, key, cast) => { const el = $(id); el.value = String(set[key]); el.addEventListener('change', () => { set[key] = cast ? cast(el.value) : el.value; if (key === 'quality') sharpCap = 9; save(); applySettings(); }); };
     bindSel('#ctl', 'ctl'); bindSel('#quality', 'quality'); bindSel('#speed', 'speed', Number);
     $('#showfps').checked = !!set.fps; $('#showfps').addEventListener('change', ev => { set.fps = ev.target.checked; save(); applySettings(); });
+    $('#sound').addEventListener('change', ev => { set.sound = ev.target.checked; save(); applySettings(); });
+    for (const [id, key] of [['#volbattle', 'volBattle'], ['#volalerts', 'volAlerts'], ['#volambience', 'volAmbience']]) {
+      const el = $(id); el.value = set[key];
+      el.addEventListener('input', () => { set[key] = +el.value; applySettings(); });
+      el.addEventListener('change', () => { save(); if (key === 'volAlerts') SND.ui('alGood'); });
+    }
+    on('#p-sound', () => toggleSound());
     on('#rotok', () => { rotOk = true; applyLayout(); });
     applySettings();
     show('boot');
     last = performance.now(); requestAnimationFrame(loop);
     boot();
   });
-  return { menu, inMenu: () => inMenu, start, toMain, screen: () => screen, speed: () => speed, setSpeed: x => { speed = x; } };
+  return { toggleSound, menu, inMenu: () => inMenu, start, toMain, screen: () => screen, speed: () => speed, setSpeed: x => { speed = x; } };
 })();
