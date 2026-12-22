@@ -473,7 +473,7 @@ const COMBAT = (() => {
   const BLAST = { shake: 2, supp: .3, heavyFlat: .5, heavyFromAbove: .65, chipFloor: .35,
     chip: { sandbags: 1.3, hedge: 1.5, wire: 1.2, wall: .8, tanktrap: .4, rubble: .5, wreck: .3 }, standIn: true };
   function explode(G, x, y, dmg, radius, pen, src, owner, size, kind) {
-    G.fx.push({ kind: 'boom', x, y, t: G.t, big: size, life: 2.6, src: kind || 'shell', seed: (G.rng() * 1e6) | 0 });
+    G.fx.push({ kind: 'boom', x, y, t: G.t, big: size, life: 3.6, src: kind || 'shell', seed: (G.rng() * 1e6) | 0 });
     if (G.rng() < .5) { const c = { x, y, r: .9 + radius * .25 }; G.map.craters.push(c); MAP.stampCrater(G.map, c); G.map.craterVer = (G.map.craterVer || 0) + 1; }
     (G.map.scorch || (G.map.scorch = [])).push({ x, y, r: .6 + radius * .45 * size, t: G.t });
     if (G.map.scorch.length > 120) G.map.scorch.shift();

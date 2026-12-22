@@ -16,6 +16,7 @@ function ctx2d(cv) {
 function mkCanvas(w = 1, h = 1) { const c = { width: w, height: h, style: {} }; c.getContext = () => c._c || (c._c = ctx2d(c)); return c; }
 global.document = { createElement: () => mkCanvas() };
 global.window = global; global.Image = function () { };
+vm.runInThisContext(fs.readFileSync(src('fxart.js'), 'utf8').replace('const FXART =', 'global.FXART ='));
 vm.runInThisContext(fs.readFileSync(src('render.js'), 'utf8').replace('const RENDER =', 'global.RENDER ='));
 const sc = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/scenery.json'))), lib = {};
 for (const k in sc) { const o = { m: sc[k], img: {}, mask: {} }; for (const st in sc[k].states) { o.img['s:' + st] = { tag: k + ':' + st, width: 10, height: 10 }; o.img['h:' + st] = { tag: k + ':' + st + ':shadow', width: 10, height: 10 }; } lib[k] = o; }
@@ -24,6 +25,14 @@ const G = SIM.create({ seed: 7, playerSide: 'us', crewLayout: layout });
 const view = mkCanvas(1600, 900); view.main = true;
 RENDER.init(view, lib, G); RENDER.resize(1600, 900, 1);
 const H = G.map.houses; let bad = 0;
+// territory borders: every pair of touching sectors has a line, and each line's two sides are the right sectors
+{ const m = G.map, pairs = new Set(); m.sectors.forEach(S => S.neigh.forEach(n => pairs.add(Math.min(S.id, n) + '-' + Math.max(S.id, n))));
+  const got = new Set(RENDER.borders.map(b => Math.min(b.a, b.b) + '-' + Math.max(b.a, b.b)));
+  for (const q of pairs) if (!got.has(q)) { console.log('FAIL no border line for sectors', q); bad++; }
+  for (const b of RENDER.borders) { if (b.pts.length < 6) continue; let ok = 0, n = 0;
+    b.pts.forEach(([x, y], i) => { const [bx, by] = b.band[0][i], l = Math.hypot(bx - x, by - y) || 1; n++; if (MAP.sectorAt(m, x + (bx - x) / l * 3, y + (by - y) / l * 3).id === b.a) ok++; });
+    if (ok < n * .7) { console.log('FAIL border sides swapped', b.a, b.b, ok, n); bad++; } }
+  console.log('borders:', RENDER.borders.length, 'lines for', pairs.size, 'pairs'); }
 console.log('houses:', H.map(h => `${h.w}x${h.d}:${h.art}`).join(' '));
 if (H.some(h => !h.art || !sc[h.art])) { console.log('FAIL a house has no art'); bad++; }
 for (const h of H) if (Math.abs(sc[h.art].metres[0] - h.w) > .01 || Math.abs(sc[h.art].metres[1] - h.d) > .01) { console.log('FAIL footprint', h.w, h.d, h.art, sc[h.art].metres); bad++; }
