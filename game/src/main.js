@@ -14,12 +14,14 @@ const MAIN = (() => {
   const CINE = { selected: new Set(), hover: null, noFog: true, cinematic: true };
 
   /* ---------------- settings (kept in this browser) ---------------- */
-  const QUALITY = { high: { shadows: true, corpses: true }, balanced: { shadows: true, corpses: false }, low: { shadows: false, corpses: false } };
-  const set = { ctl: 'auto', quality: 'high', fps: false, speed: 1, ai: 'hard', sound: true, volBattle: 80, volAlerts: 70, volAmbience: 50 };
+  const QUALITY = { high: { shadows: true, corpses: true, light: true }, balanced: { shadows: true, corpses: false, light: true }, low: { shadows: false, corpses: false, light: false } };
+  const set = { ctl: 'auto', quality: 'high', light: true, fps: false, speed: 1, ai: 'hard', sound: true, volBattle: 80, volAlerts: 70, volAmbience: 50 };
   try { Object.assign(set, JSON.parse(localStorage.getItem('tw2-settings') || '{}')); const c = localStorage.getItem('tw2-ctl'); if (c && !localStorage.getItem('tw2-settings')) set.ctl = c; } catch (e) {}
   const save = () => { try { localStorage.setItem('tw2-settings', JSON.stringify(set)); } catch (e) {} };
   function applySettings() {
     Object.assign(RENDER.opt, QUALITY[set.quality] || QUALITY.high);
+    RENDER.opt.light = RENDER.opt.light && !!set.light && !lightSlow;
+    lightNote();
     if (ready) resize();
     speed = +set.speed || 1;
     $('#fps').classList.toggle('hide', !set.fps);
@@ -28,6 +30,12 @@ const MAIN = (() => {
     applyLayout();
   }
 
+  /* sun, soft shadows, haze and colour (light.js): its own switch, off on the Low setting, and off by itself on a slow machine */
+  let lightSlow = false;
+  function lightNote() {
+    $('#light').checked = !!set.light;
+    $('#light-note').textContent = ready && !RENDER.isGL() ? 'needs WebGL, which this browser is not using' : set.quality === 'low' ? 'off on Low graphics' : lightSlow ? 'switched off: the game was running slowly' : 'warm sun, soft shadows, haze and colour';
+  }
   function toggleSound() { set.sound = !set.sound; save(); applySettings(); return set.sound; }
 
   /* ---------------- screens ---------------- */
@@ -68,7 +76,7 @@ const MAIN = (() => {
       const list = RENDER.warmList(lib); let i = 0;
       while (i < list.length) { i = RENDER.warmStep(list, i, 48 * 1048576); bar(.78 + .21 * i / list.length, `Preparing textures ${i} / ${list.length}`); await frame(); }
       bar(1, 'Ready');
-      ready = true;
+      ready = true; lightNote();
       SND.prepare();
       $('#rendinfo').textContent = RENDER.isGL() ? 'Renderer: WebGL 2 (GPU batched)' : 'Renderer: 2D canvas (WebGL 2 unavailable; lower settings help)';
       document.querySelectorAll('[data-needs-ready]').forEach(b => { b.disabled = false; });
@@ -127,7 +135,8 @@ const MAIN = (() => {
   }
   /* The battlefield is drawn at the screen's own pixels (a phone has 2 to 3 per CSS pixel), up to the graphics setting's
      limit and SHARP.px pixels in all; the game itself keeps working in CSS pixels. If frames come slowly for a few seconds
-     it steps down and stays there until the page is reloaded or the setting changed. standIn: the limits. */
+     it steps down (sharpness to 1.5, then the lighting off, then sharpness to 1) and stays there until the page is
+     reloaded or the setting changed. standIn: the limits. */
   const SHARP = { high: 2, balanced: 1.5, low: 1, px: 4.2e6, slowFps: 28, after: 4 };
   let sharpCap = 9, slowT = 0;
   const sharpness = () => Math.max(1, Math.min(devicePixelRatio || 1, SHARP[set.quality] || 2, sharpCap, Math.sqrt(SHARP.px / (innerWidth * innerHeight))));
@@ -140,7 +149,10 @@ const MAIN = (() => {
     if (document.hidden) return;
     slowT = dt > 1 / SHARP.slowFps ? slowT + dt : Math.max(0, slowT - dt * 2);
     const r = RENDER.dpr || 1;
-    if (slowT > SHARP.after && r > 1) { slowT = 0; sharpCap = r > 1.5 ? 1.5 : 1; resize(); }
+    if (slowT <= SHARP.after) return;
+    if (r > 1.5) { slowT = 0; sharpCap = 1.5; resize(); }
+    else if (RENDER.opt.light && RENDER.isGL()) { slowT = 0; lightSlow = true; applySettings(); }
+    else if (r > 1) { slowT = 0; sharpCap = 1; resize(); }
   }
   addEventListener('resize', resize);
 
@@ -255,13 +267,14 @@ const MAIN = (() => {
     on('#again', () => toMain());
     on('#rematch', () => start(side, mode));
     // settings
-    const bindSel = (id, key, cast) => { const el = $(id); el.value = String(set[key]); el.addEventListener('change', () => { set[key] = cast ? cast(el.value) : el.value; if (key === 'quality') sharpCap = 9; save(); applySettings(); }); };
+    const bindSel = (id, key, cast) => { const el = $(id); el.value = String(set[key]); el.addEventListener('change', () => { set[key] = cast ? cast(el.value) : el.value; if (key === 'quality') { sharpCap = 9; lightSlow = false; } save(); applySettings(); }); };
     bindSel('#ctl', 'ctl'); bindSel('#quality', 'quality'); bindSel('#speed', 'speed', Number);
     // AI difficulty (skirmish and sandbox), kept for the next match
     if (!DATA.AI_LEVELS[set.ai]) set.ai = 'hard';
     $('#ailevel').innerHTML = Object.entries(DATA.AI_LEVELS).map(([k, l]) => `<option value="${k}">${l.name}</option>`).join('');
     const aiNote = () => { $('#ailevel-note').textContent = aiLevel().note; };
     bindSel('#ailevel', 'ai'); $('#ailevel').addEventListener('change', aiNote); aiNote();
+    $('#light').addEventListener('change', ev => { set.light = ev.target.checked; lightSlow = false; save(); applySettings(); });
     $('#showfps').checked = !!set.fps; $('#showfps').addEventListener('change', ev => { set.fps = ev.target.checked; save(); applySettings(); });
     $('#sound').addEventListener('change', ev => { set.sound = ev.target.checked; save(); applySettings(); });
     for (const [id, key] of [['#volbattle', 'volBattle'], ['#volalerts', 'volAlerts'], ['#volambience', 'volAmbience']]) {

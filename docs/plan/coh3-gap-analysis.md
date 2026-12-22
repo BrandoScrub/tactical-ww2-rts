@@ -259,6 +259,14 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Remodelled: dry-stone wall (irregular coping, proud stones), hedge, olive and cypress foliage, knife-rest and concertina wire, stone nest, fuel drums, crates, cart wheels (spoked), haystack, hay bales, woodpile, shrine, bunker turf.
     - `render.js`: lines of cover throw a ground shadow; sandbags and walls mix in a second version of the piece (`sandbags_b`, `wall_b`); munitions and fuel points show real crates and drums. 2 to 3 more draw calls a frame.
     - Found in artkit, not fixed: `shapes.extrude` faces its two end caps inward, so they take the wrong light. It belongs in a Game-Engine-System-Design PR; the props no longer use it.
+43. ✅ **Lighting and colour grade** (2026-12-22, owner agreed to start shaders here). Looks only. `game/src/light.js`; before and after: `docs/previews/lighting.jpg`.
+    - The world is drawn into a texture, then sent to the screen through one shader: bright warm sun, slow thin cloud drifting over the map (6% darker, so it isn't mistaken for fog of war), a pale haze at the top of the view, gentle contrast, blue-grey shade.
+    - Ground shadows go into one half-size mask that is blurred: soft edges, and overlapping shadows no longer add up. Trees and farm objects use it too. They were hard-edged ovals.
+    - Drawn before the rings, icons and text, so those keep their exact colours. Fogged ground is as dark as before.
+    - Settings > Lighting switches it off. Low graphics turns it off, and so does a slow machine (after sharpness has dropped to 1.5, before it drops to 1). Without WebGL it is off.
+    - Cost: 2 to 3 more draw calls a frame plus two full-screen passes. Not measured on a real phone.
+    - All numbers in `LOOK` are by eye (stand-ins). A stronger warm tint was tried and dropped: the ground art is warm already and turned orange.
+    - Next shader ideas, not started: explosion flash and heat shimmer, softer fog-of-war edges, moving water and wheat.
 
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.

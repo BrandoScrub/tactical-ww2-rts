@@ -36,6 +36,7 @@ What it runs, in order (it stops at the first failure and says which):
      sharp picture, clear score, new dice  game/test/view.py (PC and phone)              view ok
      map editor: place, draw, move, erase,  game/test/editor.py (PC and phone)            editor ok
      undo, check, files, play
+     lighting shaders, their switch        game/test/light.py (PC and phone)             light ok
      a fight is heard, pause and mute      game/test/sound.py (PC and phone)             sound ok
 No local web server is needed: the browser is answered from the files on disk.
 """
@@ -123,7 +124,7 @@ def input_stage():
     """The repo's real-input browser tests, each in its own process, answered from the repository folder."""
     good = True
     for script, args, ok in (('game/test/flow.py', ['de'], 'no page errors'), ('game/test/mobile.py', [], 'no page errors'),
-                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/view.py', [], 'view ok'), ('game/test/editor.py', [], 'editor ok'), ('game/test/sound.py', [], 'sound ok')):
+                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/view.py', [], 'view ok'), ('game/test/light.py', [], 'light ok'), ('game/test/editor.py', [], 'editor ok'), ('game/test/sound.py', [], 'sound ok')):
         good &= run(f'{script} {" ".join(args)}'.strip(), [sys.executable, __file__, '--offline', script] + args, ok=ok, timeout=900)
     return good
 
