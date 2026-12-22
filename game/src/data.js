@@ -34,6 +34,9 @@ const DATA = (() => {
     flamer:   { name: 'Flamethrower', type: 'flamer', dmg: 2, acc: [1, 1, 1], rng: [0, 10, 20], rpm: [142, 142, 142], pen: [2.5, 2.5, 2.5], supp: .05, ignoresCover: true, kind: 'flame' },
     /* ---- machine guns ---- */
     m1919:    { name: '.30 cal M1919', type: 'hmg', dmg: 5, acc: [.748, .518, .396], rng: [10, 30, 45], rpm: [574, 402, 297], pen: [2.5, 2.25, 1.75], supp: .143, suppFar: .074, suppRadius: 15, setup: 3.5, teardown: 3, arc: 95, kind: 'mg' },
+    /* the M1919 team's M2HB conversion (coh3stats 3.0.x, hmg_50cal_us). In CoH3 its rounds always go through light vehicles
+       at 35% damage; here they roll penetration like every other gun */
+    m2hbTeam: { name: 'M2HB .50 cal', type: 'hmg', dmg: 8, acc: [.6, .45, .374], rng: [10, 30, 45], rpm: [574, 402, 297], pen: [7.5, 5, 2.5], supp: .239, suppFar: .124, suppRadius: 15, setup: 3.5, teardown: 3, arc: 95, kind: 'mg', standIn: 'no special rule against light vehicles' },
     mg42:     { name: 'MG 42', type: 'hmg', dmg: 4, acc: [.702, .506, .283], rng: [10, 25, 45], rpm: [890, 741, 630], pen: [2.25, 1.75, 1.6], supp: .171, suppFar: .121, suppRadius: 17.5, setup: 3.5, teardown: 3.16, arc: 110, kind: 'mg' },
     mg42bunker: { name: 'MG 42 (bunker)', type: 'hmg', dmg: 4, acc: [.702, .506, .283], rng: [10, 25, 45], rpm: [890, 741, 630], pen: [2.25, 1.75, 1.6], supp: .171, suppFar: .121, suppRadius: 17.5, setup: .1, teardown: .1, arc: 90, kind: 'mg', standIn: 'the MG 42 team profile; CoH3 lists the bunker gun as forward-arc only' },
     coax30:   { name: '.30 cal coaxial', type: 'vehicle_mg', dmg: 4, acc: [.7, .5, .45], rng: [7, 20, 35], rpm: [271, 235, 201], pen: [1, 1, 1], supp: .03, kind: 'small' },
@@ -187,7 +190,9 @@ const DATA = (() => {
     us_hmg: { name: 'M1919 Machine Gun Team', side: 'us', cls: 'light', role: 'Team Weapon / Suppression', glyph: 'mg',
       cost: { mp: 240 }, pop: 7, time: 25, upkeep: 7, reinforce: 28, hp: 90, speed: 3.6, sight: 35, targetSize: 1.45,
       models: ['mg_carrier', 'tripod_carrier', 'rifleman', 'rifleman'], weapons: ['m1919', null, 'carbine', 'carbine'],
-      crewWeapon: 'tripod_mg', setupRAcc: .8, vet: [700, 2100, 4200] },
+      crewWeapon: 'tripod_mg', setupRAcc: .8, vet: [700, 2100, 4200],
+      // CoH3: 60 mu, 30 s. `gun` replaces the crew weapon; the M1919 art stays (standIn)
+      upgrades: [{ id: 'm2hb', name: 'M2HB .50 cal Conversion', cost: { mu: 60 }, time: 30, gun: 'm2hbTeam', about: 'Swaps the .30 cal for the heavier .50: more damage and suppression.' }] },
     us_bazooka: { name: 'Bazooka Squad', side: 'us', cls: 'medium', role: 'Support Infantry / Anti-vehicle', glyph: 'rocket',
       cost: { mp: 250 }, pop: 7, time: 25, upkeep: 8.5, reinforce: 28, hp: 95, speed: 3.6, sight: 35,
       models: ['rocket_gunner', 'rifleman', 'rifleman', 'rifleman'], weapons: ['bazooka', 'carbine', 'carbine', 'carbine'],
@@ -277,7 +282,7 @@ const DATA = (() => {
       return key;
     };
     sq.weapons = sq.weapons.map(own);
-    for (const u of sq.upgrades || []) if (u.swap && u.swap.weapon) u.swap.weapon = own(u.swap.weapon);
+    for (const u of sq.upgrades || []) { if (u.swap && u.swap.weapon) u.swap.weapon = own(u.swap.weapon); if (u.gun) u.gun = own(u.gun); }
   }
 
   /* Build times and the halftrack price follow CoH3 3.0 (patch notes, Dec 2026; coh3stats 3.0.7): light, medium and
