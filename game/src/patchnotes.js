@@ -41,6 +41,10 @@ const PATCH_NOTES = [
    {
     "tag": "#84",
     "text": "Patch notes: this version is now called 1.01 (it was briefly 1.1), with every change since 1.0 listed."
+   },
+   {
+    "tag": "#85",
+    "text": "Art pass on props: sandbags look like stacked bags everywhere, including on base buildings, where they looked like logs. Stone walls, hedges, trees, barbed wire, crates, fuel drums, carts, haystacks, woodpiles and shrines are redone; walls no longer look hollow at the ends; cover has ground shadows. Looks only, nothing plays differently."
    }
   ]
  },

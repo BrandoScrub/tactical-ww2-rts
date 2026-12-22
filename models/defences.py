@@ -24,17 +24,56 @@ from artkit.assembly import Assembly
 from artkit.core.geom import Geometry
 from models.kit import M
 
-BAG = (.5, .25, .13)          # laid sandbag, metres
+BAG = (.5, .34, .2)           # laid sandbag as drawn, metres: true length, but plumper than the real .25 x .13, or at
+                              # play zoom (a bag is 7 px long) the courses read as planks
+LIFT = .84                    # each course settles into the one below: its height as a share of a bag's
+BAG_MATS = ('sandbag', 'sandbag_pale', 'sandbag', 'sandbag_dark')   # sun-bleached, plain and damp bags mixed
 
 
-def _pillow(L, W, H, mat='sandbag'):
-    """A filled bag: full size at its waist, ends and faces drawn in, shaded round (a casting-style soften)."""
-    l, w, h, i = L / 2, W / 2, H / 2, .82
-    pts = [(sx * l, sy * w, 0) for sx in (-1, 1) for sy in (-1, 1)]
-    pts += [(sx * l * i, sy * w * i, sz * h) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
-    pts += [(sx * l, 0, sz * h * .7) for sx in (-1, 1) for sz in (-1, 1)]     # ends bulge: the tied neck and the seam
-    g = sh.convex([tuple(v * M for v in p) for p in pts], mat)
-    return sh.soften(g)
+def _pillow(L, W, H, mat='sandbag', seed=0):
+    """A filled bag: a stuffed sack with a flat, sagging underside, a rounded back and drawn-in corners."""
+    rng = np.random.default_rng(seed); l, w, h = L / 2, W / 2, H / 2; pts = []
+    for z, r in ((-1, .74), (-.55, .97), (.1, 1.0), (.62, .84), (1.0, .46)):
+        for t in np.linspace(0, 2 * math.pi, 14, endpoint=False):
+            c, s = math.cos(t), math.sin(t)                             # a rounded oblong (superellipse), not an egg
+            pts.append((math.copysign(abs(c) ** .55, c) * l * r, math.copysign(abs(s) ** .7, s) * w * r, z * h * (1 + .06 * rng.normal() * (z > .5))))
+    return sh.soften(sh.convex([tuple(v * M for v in p) for p in pts], mat), angle=80)
+
+
+def _bag(L, seed, W=BAG[1], H=BAG[2]):
+    """One bag of a wall: its own shade, fill and lie, so a run of them never looks machined."""
+    rng = np.random.default_rng(seed * 7919 + 13)
+    g = _pillow(L * (.97 + .05 * rng.random()), W * (.96 + .1 * rng.random()), H * (.96 + .12 * rng.random()), BAG_MATS[int(rng.integers(4))], seed)
+    return g.rz(rng.normal() * 3.5).ry(rng.normal() * 2.5)
+
+
+def bag_run(length, courses=3, thick=1, seed=0):
+    """Courses of bags along +x from 0 to length, centred on y = 0, standing on z = 0 (base buildings' blast walls)."""
+    L, W, H = BAG; n = max(1, round(length / L)); l = length / n; gs = []
+    for c in range(courses):
+        for r in range(thick):
+            y = (r - (thick - 1) / 2) * W * .92
+            for i in range(n - c % 2):                                  # why: joints broken; a short course steps in at both ends
+                gs.append(_bag(l * 1.02, seed + c * 97 + r * 31 + i).move((i + .5 + (c % 2) * .5) * l * M, y * M, (c * H * LIFT + H / 2) * M))
+    return Geometry.join(gs)
+
+
+def bag_ring(r, z0, courses, gap, thick=2, skip=None, seed=0):
+    """Bag courses round a ring of radius r, open `gap` radians at the rear (-x): a list, one Geometry a course.
+    thick: how many courses from the foot are two bags deep. skip(course, angle) leaves a bag out."""
+    L, W, H = BAG; out = []
+    for c in range(courses):
+        gs = []
+        for k, rr in enumerate((r - W * .46, r + W * .46) if c < thick else (r,)):
+            A = _ring(rr, math.pi + gap / 2, 3 * math.pi - gap / 2, L); step = A[1] - A[0]
+            for i, ang in enumerate(A):
+                if c % 2:                                               # why: half-bag stagger between courses; the last bag would hang over the gap
+                    if i == len(A) - 1 and gap > 0: continue
+                    ang += step / 2
+                if skip and skip(c, ang): continue
+                gs.append(_place(_bag(step * rr * 1.04, seed + c * 97 + k * 41 + i), rr * math.cos(ang), rr * math.sin(ang), z0 + c * H * LIFT + H / 2, ang + math.pi / 2))
+        out.append(Geometry.join(gs))
+    return out
 
 
 def _place(g, x, y, z, ang):
@@ -56,7 +95,7 @@ def _path(length, bend):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-def sandbag_wall(length=4.0, bend=0.0, courses=6, module=False):
+def sandbag_wall(length=4.0, bend=0.0, courses=4, module=False, seed=0):
     """BRIEF
       is:        a sandbag breastwork, the CoH3 Sandbag Wall (one 4 m piece; bend > 0 for the curved pieces maps ship)
       does:      heavy cover for a squad kneeling behind it; vaultable; grenades and HE wear it down
@@ -72,7 +111,7 @@ def sandbag_wall(length=4.0, bend=0.0, courses=6, module=False):
     a = Assembly(); pos, run = _path(length, bend)
     a.note(f'sandbag wall {length} m, bend {bend} m, {courses} courses')
     L, W, H = BAG
-    rows = [3, 3, 2, 2, 2, 1][:courses] + [1] * max(0, courses - 6)   # why: about 0.75 m thick at the base stops rifle fire; stepped in so it stands
+    rows = [2, 2, 1, 1][:courses] + [1] * max(0, courses - 4)          # why: about 0.65 m thick at the base stops rifle fire; stepped in so it stands
     for c, n in enumerate(rows):
         gs = []; off = (c % 2) * L / 2                                  # why: half-bag stagger so no joint runs through two courses
         k = int(math.ceil(run / L)) + 2
@@ -84,7 +123,8 @@ def sandbag_wall(length=4.0, bend=0.0, courses=6, module=False):
                 else: ok = L * .3 <= s <= run - L * .3                 # ends finish square, no half bags hanging off
                 if not ok: continue
                 x, y, ang = pos(s)
-                gs.append(_place(_pillow(L * .98, W * .96, H), x - math.sin(ang) * yo, y + math.cos(ang) * yo, c * H * .92 + H / 2, ang))
+                sd = seed + c * 97 + r * 31 + (i % 2 if module else i)        # module: the 1 m piece repeats, so its bags do too
+                gs.append(_place(_bag(L * 1.02, sd), x - math.sin(ang) * yo, y + math.cos(ang) * yo, c * H * LIFT + H / 2, ang))
         a.add(f'course_{c}', Geometry.join(gs), grounded=(c == 0), tag='body')   # why: each course rests on the one below
     if module: a.shift(-length / 2 * M, 0, 0)
     return a
@@ -110,15 +150,15 @@ def wire_concertina(length=4.0, module=False):
     """
     a = Assembly(); a.note(f'concertina fence {length} m')
     R, ZC = .45, .47
-    pitch = length / round(length / .22)                            # a whole number of loops, so pieces join
+    pitch = length / round(length / .25)                            # a whole number of loops, so pieces join
     xs = np.arange(0, length + 1e-6, 2.0)
     if module and len(xs) > 1 and abs(xs[-1] - length) < 1e-6: xs = xs[:-1]   # the next piece brings the far picket
     for i, x in enumerate(xs):              # why: a picket every 2 m holds the coil's stretch
         a.add(f'picket_{i}', sh.block((x - .03) * M, (x + .03) * M, -.03 * M, .03 * M, 0, 1.05 * M, 'steel'), grounded=True, tag='body')
-        a.add(f'picket_eye_{i}', sh.block((x - .045) * M, (x + .045) * M, -.045 * M, .045 * M, .9 * M, .96 * M, 'steel'), tag='trim')   # why: the eye the top strand is tied through
-    a.extra(sh.sweep(_helix(0, length, R, ZC, pitch), .03 * M, 'wire'), tag='body')   # why: the coil itself; loops ~22 cm apart when stretched
+        a.add(f'picket_eye_{i}', sh.block((x - .035) * M, (x + .035) * M, -.035 * M, .035 * M, .9 * M, .94 * M, 'steel'), tag='trim')   # why: the eye the top strand is tied through
+    a.extra(sh.sweep(_helix(0, length, R, ZC, pitch), .042 * M, 'wire'), tag='body')   # why: the coil itself; loops ~25 cm apart when stretched
     for z in (.93, .05):                                           # why: top and ground strands lash the coil to every picket
-        a.extra(sh.sweep(sh.catenary((0, 0, z * M), (length * M, 0, z * M), .04 * M if z > .5 else 0, n=max(10, int(length * 8))), .015 * M, 'wire'), tag='body')
+        a.extra(sh.sweep(sh.catenary((0, 0, z * M), (length * M, 0, z * M), .04 * M if z > .5 else 0, n=max(10, int(length * 8))), .028 * M, 'wire'), tag='body')
     if module: a.shift(-length / 2 * M, 0, 0)
     return a
 
@@ -140,15 +180,15 @@ def wire_knife_rest(length=4.0, module=False, bay=None):
     if bay: xs = np.arange(0, length + 1e-6, bay)
     for i, x in enumerate(xs[:-1] if module else xs):               # module: the next piece brings the far trestle
         for s in (-1, 1):                                           # why: two poles crossed make each trestle; the pair splay 1.2 m at the foot
-            a.strut(f'leg_{i}_{s}', (x * M, s * SPAN * M, 0), (x * M, -s * .32 * M, 1.22 * M), .045 * M, 'timber', free=True, tag='body')
+            a.strut(f'leg_{i}_{s}', (x * M, s * SPAN * M, 0), (x * M, -s * .32 * M, 1.22 * M), .065 * M, 'timber', free=True, tag='body')
         a.add(f'crotch_{i}', sh.block((x - .06) * M, (x + .06) * M, -.06 * M, .06 * M, (X - .06) * M, (X + .06) * M, 'timber'), grounded=False, tag='trim')   # why: the nailed crossing the ridge pole rests in
-    a.add('ridge', Geometry.join([sh.cyl(((xs[i] - (0 if module or i else .1)) * M, 0, (X + .08) * M), ((xs[i + 1] + (0 if module or i < len(xs) - 2 else .1)) * M, 0, (X + .08) * M), .05 * M, 'timber') for i in range(len(xs) - 1)]), tag='body')   # why: the long pole ties the trestles into one frame that can be dragged
+    a.add('ridge', Geometry.join([sh.cyl(((xs[i] - (0 if module or i else .1)) * M, 0, (X + .08) * M), ((xs[i + 1] + (0 if module or i < len(xs) - 2 else .1)) * M, 0, (X + .08) * M), .042 * M, 'timber') for i in range(len(xs) - 1)]), tag='body')   # why: the long pole ties the trestles into one frame that can be dragged
     for i in range(len(xs) - 1):                                    # why: wire laced leg to leg across each bay, on both faces, so there is no gap to crawl through
         x0, x1 = xs[i], xs[i + 1]
         for s in (-1, 1):
             for z0, z1 in ((.15, .75), (.75, .15), (.45, .45), (.15, .15)):
                 y0 = s * (SPAN - (SPAN + .32) * z0 / 1.22); y1 = s * (SPAN - (SPAN + .32) * z1 / 1.22)
-                a.extra(sh.sweep(np.array([(x0 * M, y0 * M, z0 * M), (x1 * M, y1 * M, z1 * M)]), .015 * M, 'wire'), tag='body')
+                a.extra(sh.sweep(np.array([(x0 * M, y0 * M, z0 * M), (x1 * M, y1 * M, z1 * M)]), .03 * M, 'wire'), tag='body')
     if module: a.shift(-length / 2 * M, 0, 0)
     return a
 
@@ -209,17 +249,12 @@ def fighting_position_us():
       read_at_play_size: "a ring of sandbags with a dark hole in the middle, open at the back"
     """
     a = Assembly(); a.note('US fighting position, r 1.45 m')
-    L, W, H = BAG; r = 1.45; gap = math.radians(50)                 # front (+x) at angle 0; entry gap centred at the rear
-    a.add('pit', sh.prism(1.15 * M, .02 * M, 'opening', n=20), grounded=True, tag='opening')   # why: the dug floor, in shadow from the parapet
+    r = 1.45; gap = math.radians(50)                 # front (+x) at angle 0; entry gap centred at the rear
+    a.add('pit', sh.prism(1.2 * M, .02 * M, 'pit_floor', n=20), grounded=True, tag='opening')   # why: the dug floor, in shadow from the parapet
     a.add('spoil', sh.lathe([(1.85 * M, 0), (1.62 * M, .2 * M), (1.3 * M, .24 * M), (1.2 * M, 0)], 'earth', n=20), grounded=True, tag='base')   # why: the dug earth thrown up round the pit, under the bags
-    for c in range(4):                                              # why: four courses on the spoil: chest-high to a man standing in the pit
-        gs = []; off = (c % 2) * .5
-        for rr in ((r - .13, r + .13) if c < 2 else (r,)):         # why: two bags thick low down where fire hits, one at the top
-            for ang in _ring(rr, math.pi + gap / 2, 3 * math.pi - gap / 2, L):
-                ang += (c % 2) * L / 2 / rr                             # why: half-bag stagger between courses
-                if c == 3 and abs(math.remainder(ang, 2 * math.pi)) < math.radians(18): continue   # why: the firing notch for the HMG, facing the enemy
-                gs.append(_place(_pillow(L * .96, W * .96, H), rr * math.cos(ang), rr * math.sin(ang), .24 + c * H * .92 + H / 2, ang + math.pi / 2))
-        a.add(f'course_{c}', Geometry.join(gs), grounded=(c == 0), tag='body')
+    notch = lambda c, ang: c == 2 and abs(math.remainder(ang, 2 * math.pi)) < math.radians(18)   # why: the firing notch for the HMG, facing the enemy
+    for c, g in enumerate(bag_ring(r, .22, 3, gap, thick=2, skip=notch, seed=3)):   # why: two bags thick low down where fire hits, one at the top: chest-high to a man standing in the pit
+        a.add(f'course_{c}', g, grounded=(c == 0), tag='body')
     return a
 
 
@@ -237,17 +272,17 @@ def fighting_nest_de(seed=4):
     """
     a = Assembly(); a.note('DE stone fighting nest, r 1.55 m')
     rng = np.random.default_rng(seed); r = 1.55; gap = math.radians(55)
-    a.add('pit', sh.prism(1.2 * M, .02 * M, 'opening', n=20), grounded=True, tag='opening')   # why: the scooped floor, dark inside the wall
+    a.add('pit', sh.prism(1.2 * M, .02 * M, 'pit_floor', n=20), grounded=True, tag='opening')   # why: the scooped floor, dark inside the wall
     a.add('earth_core', sh.lathe([((r + .1) * M, 0), ((r + .05) * M, .3 * M), ((r - .2) * M, .32 * M), ((r - .3) * M, 0)], 'earth', n=20), grounded=True, tag='base')   # why: earth packed behind and under the facing stones, what actually stops bullets
-    for c, (sz, z) in enumerate(((.42, .0), (.34, .3), (.27, .56))):   # why: big stones at the foot, smaller as it rises; dry-laid, so it tapers
+    for c, (sz, z) in enumerate(((.52, .0), (.44, .3), (.36, .56))):   # why: big stones at the foot, smaller as it rises; dry-laid, so it tapers
         gs = []
         for ang in _ring(r - c * .06, math.pi + gap / 2, 3 * math.pi - gap / 2, sz * .95):
             if c == 2 and abs(math.remainder(ang, 2 * math.pi)) < math.radians(16): continue   # why: the firing slot
             for side in ((-1, 1) if c < 2 else (0,)):
                 rr = r - c * .06 + side * sz * .38
                 s = sz * (.85 + .3 * rng.random())
-                g = sh.rock(s * M, 'field_stone', seed=int(rng.integers(1e6)), detail=1, flatten=.55)
-                gs.append(g.rz(rng.random() * 360).move(rr * math.cos(ang) * M, rr * math.sin(ang) * M, z * M))
+                g = sh.rock(s * M, 'field_stone', seed=int(rng.integers(1e6)), detail=1, flatten=.7)
+                gs.append(sh.soften(g, 40).rz(rng.random() * 360).move(rr * math.cos(ang) * M, rr * math.sin(ang) * M, z * M))
         a.add(f'course_{c}', Geometry.join(gs), grounded=(c == 0), tag='body')
     return a
 
@@ -262,7 +297,7 @@ VARIANTS = {
     'nest_de':         fighting_nest_de,
 }
 
-GREYS = {'sandbag': (196, 190, 176), 'wire': (60, 60, 60), 'steel': (95, 95, 98), 'timber': (120, 112, 100),
+GREYS = {'sandbag': (196, 190, 176), 'sandbag_pale': (208, 202, 188), 'sandbag_dark': (182, 176, 162), 'pit_floor': (80, 72, 62), 'wire': (60, 60, 60), 'steel': (95, 95, 98), 'timber': (120, 112, 100),
          'stone_rough': (165, 165, 160), 'field_stone': (165, 165, 160), 'earth': (140, 132, 118), 'opening': (55, 55, 55)}
 
 

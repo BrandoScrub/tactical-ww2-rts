@@ -2,12 +2,12 @@
  "sandbags": {
   "src": "props/sandbags.png",
   "frame": [
-   50,
+   47,
    39
   ],
   "anchor": [
-   24,
-   27
+   22,
+   28
   ],
   "headings": 16,
   "span": 180,
@@ -15,12 +15,12 @@
    "first": {
     "src": "props/sandbags_first.png",
     "frame": [
-     55,
-     42
+     52,
+     39
     ],
     "anchor": [
-     27,
-     30
+     25,
+     28
     ],
     "headings": 16,
     "span": 180
@@ -28,12 +28,12 @@
    "last": {
     "src": "props/sandbags_last.png",
     "frame": [
-     50,
+     47,
      39
     ],
     "anchor": [
-     24,
-     27
+     22,
+     28
     ],
     "headings": 16,
     "span": 180
@@ -41,12 +41,67 @@
    "solo": {
     "src": "props/sandbags_solo.png",
     "frame": [
-     55,
-     42
+     52,
+     38
     ],
     "anchor": [
-     27,
-     30
+     25,
+     28
+    ],
+    "headings": 16,
+    "span": 180
+   }
+  },
+  "len": 1.0
+ },
+ "sandbags_b": {
+  "src": "props/sandbags_b.png",
+  "frame": [
+   48,
+   39
+  ],
+  "anchor": [
+   23,
+   28
+  ],
+  "headings": 16,
+  "span": 180,
+  "ends": {
+   "first": {
+    "src": "props/sandbags_b_first.png",
+    "frame": [
+     52,
+     39
+    ],
+    "anchor": [
+     25,
+     28
+    ],
+    "headings": 16,
+    "span": 180
+   },
+   "last": {
+    "src": "props/sandbags_b_last.png",
+    "frame": [
+     48,
+     38
+    ],
+    "anchor": [
+     23,
+     28
+    ],
+    "headings": 16,
+    "span": 180
+   },
+   "solo": {
+    "src": "props/sandbags_b_solo.png",
+    "frame": [
+     52,
+     38
+    ],
+    "anchor": [
+     25,
+     28
     ],
     "headings": 16,
     "span": 180
@@ -58,10 +113,10 @@
   "src": "props/wire_us.png",
   "frame": [
    70,
-   54
+   55
   ],
   "anchor": [
-   35,
+   36,
    40
   ],
   "headings": 16,
@@ -70,11 +125,11 @@
    "first": {
     "src": "props/wire_us_first.png",
     "frame": [
-     70,
+     71,
      54
     ],
     "anchor": [
-     35,
+     36,
      40
     ],
     "headings": 16,
@@ -96,7 +151,7 @@
    "solo": {
     "src": "props/wire_us_solo.png",
     "frame": [
-     70,
+     71,
      54
     ],
     "anchor": [
@@ -112,12 +167,12 @@
  "wire_de": {
   "src": "props/wire_de.png",
   "frame": [
-   59,
-   53
+   60,
+   55
   ],
   "anchor": [
-   29,
-   39
+   30,
+   40
   ],
   "headings": 16,
   "span": 180,
@@ -126,7 +181,7 @@
     "src": "props/wire_de_first.png",
     "frame": [
      60,
-     54
+     55
     ],
     "anchor": [
      30,
@@ -138,12 +193,12 @@
    "last": {
     "src": "props/wire_de_last.png",
     "frame": [
-     58,
+     60,
      54
     ],
     "anchor": [
-     29,
-     39
+     30,
+     40
     ],
     "headings": 16,
     "span": 180
@@ -151,8 +206,8 @@
    "solo": {
     "src": "props/wire_de_solo.png",
     "frame": [
-     59,
-     55
+     60,
+     54
     ],
     "anchor": [
      30,
@@ -219,15 +274,70 @@
   },
   "len": 1.0
  },
+ "wall_b": {
+  "src": "props/wall_b.png",
+  "frame": [
+   42,
+   46
+  ],
+  "anchor": [
+   21,
+   34
+  ],
+  "headings": 16,
+  "span": 180,
+  "ends": {
+   "first": {
+    "src": "props/wall_b_first.png",
+    "frame": [
+     42,
+     45
+    ],
+    "anchor": [
+     21,
+     33
+    ],
+    "headings": 16,
+    "span": 180
+   },
+   "last": {
+    "src": "props/wall_b_last.png",
+    "frame": [
+     42,
+     46
+    ],
+    "anchor": [
+     21,
+     34
+    ],
+    "headings": 16,
+    "span": 180
+   },
+   "solo": {
+    "src": "props/wall_b_solo.png",
+    "frame": [
+     42,
+     45
+    ],
+    "anchor": [
+     21,
+     33
+    ],
+    "headings": 16,
+    "span": 180
+   }
+  },
+  "len": 1.0
+ },
  "hedge": {
   "src": "props/hedge.png",
   "frame": [
-   59,
-   63
+   60,
+   59
   ],
   "anchor": [
-   30,
-   47
+   31,
+   44
   ],
   "headings": 16,
   "span": 180,
@@ -235,12 +345,12 @@
    "first": {
     "src": "props/hedge_first.png",
     "frame": [
-     58,
-     64
+     60,
+     59
     ],
     "anchor": [
-     29,
-     48
+     31,
+     44
     ],
     "headings": 16,
     "span": 180
@@ -248,12 +358,12 @@
    "last": {
     "src": "props/hedge_last.png",
     "frame": [
-     60,
-     63
+     61,
+     59
     ],
     "anchor": [
-     30,
-     47
+     31,
+     44
     ],
     "headings": 16,
     "span": 180
@@ -261,12 +371,12 @@
    "solo": {
     "src": "props/hedge_solo.png",
     "frame": [
-     58,
-     64
+     61,
+     59
     ],
     "anchor": [
-     29,
-     48
+     31,
+     44
     ],
     "headings": 16,
     "span": 180
@@ -277,12 +387,12 @@
  "hedge_b": {
   "src": "props/hedge_b.png",
   "frame": [
-   60,
-   62
+   63,
+   60
   ],
   "anchor": [
-   31,
-   46
+   32,
+   45
   ],
   "headings": 16,
   "span": 180,
@@ -290,12 +400,12 @@
    "first": {
     "src": "props/hedge_b_first.png",
     "frame": [
-     59,
-     63
+     63,
+     60
     ],
     "anchor": [
-     30,
-     47
+     32,
+     45
     ],
     "headings": 16,
     "span": 180
@@ -303,12 +413,12 @@
    "last": {
     "src": "props/hedge_b_last.png",
     "frame": [
-     60,
-     62
+     68,
+     60
     ],
     "anchor": [
-     31,
-     46
+     34,
+     45
     ],
     "headings": 16,
     "span": 180
@@ -316,12 +426,12 @@
    "solo": {
     "src": "props/hedge_b_solo.png",
     "frame": [
-     59,
-     63
+     68,
+     60
     ],
     "anchor": [
-     30,
-     47
+     34,
+     45
     ],
     "headings": 16,
     "span": 180
@@ -376,7 +486,7 @@
   ],
   "anchor": [
    60,
-   43
+   44
   ],
   "headings": 8,
   "span": 360,
@@ -384,11 +494,11 @@
    "src": "props/position_us_front.png",
    "frame": [
     120,
-    51
+    49
    ],
    "anchor": [
     60,
-    20
+    18
    ],
    "headings": 8,
    "span": 360
@@ -397,24 +507,24 @@
  "position_de": {
   "src": "props/position_de_back.png",
   "frame": [
-   125,
-   53
+   129,
+   54
   ],
   "anchor": [
-   62,
-   42
+   64,
+   44
   ],
   "headings": 8,
   "span": 360,
   "front": {
    "src": "props/position_de_front.png",
    "frame": [
-    126,
-    71
+    129,
+    58
    ],
    "anchor": [
-    63,
-    41
+    64,
+    25
    ],
    "headings": 8,
    "span": 360
@@ -423,24 +533,24 @@
  "cache_us": {
   "src": "props/cache_us_back.png",
   "frame": [
-   112,
-   51
+   116,
+   48
   ],
   "anchor": [
-   56,
-   38
+   58,
+   39
   ],
   "headings": 8,
   "span": 360,
   "front": {
    "src": "props/cache_us_front.png",
    "frame": [
-    112,
-    65
+    116,
+    57
    ],
    "anchor": [
-    56,
-    36
+    58,
+    27
    ],
    "headings": 8,
    "span": 360
@@ -449,24 +559,24 @@
  "cache_de": {
   "src": "props/cache_de_back.png",
   "frame": [
-   103,
-   58
+   111,
+   57
   ],
   "anchor": [
-   52,
-   38
+   56,
+   39
   ],
   "headings": 8,
   "span": 360,
   "front": {
    "src": "props/cache_de_front.png",
    "frame": [
-    103,
-    61
+    112,
+    59
    ],
    "anchor": [
-    52,
-    36
+    55,
+    32
    ],
    "headings": 8,
    "span": 360
@@ -475,8 +585,8 @@
  "bunker_de": {
   "src": "props/bunker_de_back.png",
   "frame": [
-   195,
-   128
+   196,
+   88
   ],
   "anchor": [
    98,
@@ -487,7 +597,7 @@
   "front": {
    "src": "props/bunker_de_front.png",
    "frame": [
-    195,
+    196,
     134
    ],
    "anchor": [
@@ -501,12 +611,12 @@
  "gunpit_us": {
   "src": "props/gunpit_us_back.png",
   "frame": [
-   219,
-   97
+   220,
+   98
   ],
   "anchor": [
    110,
-   63
+   67
   ],
   "headings": 8,
   "span": 360,
@@ -514,11 +624,11 @@
    "src": "props/gunpit_us_front.png",
    "frame": [
     220,
-    98
+    114
    ],
    "anchor": [
     110,
-    42
+    57
    ],
    "headings": 8,
    "span": 360
@@ -527,38 +637,64 @@
  "gunpit_de": {
   "src": "props/gunpit_de_back.png",
   "frame": [
-   228,
+   235,
    97
   ],
   "anchor": [
-   114,
-   65
+   117,
+   66
   ],
   "headings": 8,
   "span": 360,
   "front": {
    "src": "props/gunpit_de_front.png",
    "frame": [
-    229,
-    121
+    235,
+    124
    ],
    "anchor": [
-    115,
-    63
+    118,
+    65
    ],
    "headings": 8,
    "span": 360
   }
  },
+ "stores_munitions": {
+  "src": "props/stores_munitions.png",
+  "frame": [
+   57,
+   40
+  ],
+  "anchor": [
+   34,
+   24
+  ],
+  "headings": 1,
+  "span": 360
+ },
+ "stores_fuel": {
+  "src": "props/stores_fuel.png",
+  "frame": [
+   45,
+   49
+  ],
+  "anchor": [
+   27,
+   30
+  ],
+  "headings": 1,
+  "span": 360
+ },
  "olive_0": {
   "src": "props/olive_0.png",
   "frame": [
-   143,
-   135
+   137,
+   121
   ],
   "anchor": [
    73,
-   128
+   114
   ],
   "headings": 1,
   "span": 360
@@ -566,12 +702,12 @@
  "olive_1": {
   "src": "props/olive_1.png",
   "frame": [
-   136,
-   125
+   134,
+   123
   ],
   "anchor": [
-   59,
-   118
+   76,
+   116
   ],
   "headings": 1,
   "span": 360
@@ -579,12 +715,12 @@
  "olive_2": {
   "src": "props/olive_2.png",
   "frame": [
-   143,
-   132
+   141,
+   127
   ],
   "anchor": [
    78,
-   125
+   120
   ],
   "headings": 1,
   "span": 360
@@ -592,12 +728,12 @@
  "olive_3": {
   "src": "props/olive_3.png",
   "frame": [
-   163,
-   133
+   144,
+   119
   ],
   "anchor": [
    84,
-   126
+   112
   ],
   "headings": 1,
   "span": 360
@@ -605,11 +741,11 @@
  "cypress_0": {
   "src": "props/cypress_0.png",
   "frame": [
-   66,
+   74,
    228
   ],
   "anchor": [
-   33,
+   36,
    222
   ],
   "headings": 1,
@@ -618,11 +754,11 @@
  "cypress_1": {
   "src": "props/cypress_1.png",
   "frame": [
-   66,
+   72,
    195
   ],
   "anchor": [
-   33,
+   36,
    190
   ],
   "headings": 1,
@@ -657,11 +793,11 @@
  "obj_haystack": {
   "src": "props/obj_haystack.png",
   "frame": [
-   110,
-   138
+   113,
+   143
   ],
   "anchor": [
-   55,
+   58,
    113
   ],
   "headings": 1,
@@ -670,7 +806,7 @@
  "obj_haybales": {
   "src": "props/obj_haybales.png",
   "frame": [
-   86,
+   85,
    56
   ],
   "anchor": [
@@ -749,7 +885,7 @@
   "src": "props/obj_trough.png",
   "frame": [
    78,
-   51
+   52
   ],
   "anchor": [
    39,

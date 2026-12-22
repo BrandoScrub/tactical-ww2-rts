@@ -34,6 +34,7 @@ from artkit.assembly import Assembly
 from artkit.core.geom import Geometry
 from artkit.parts import building as B
 from models.kit import M
+from models.defences import BAG, LIFT, bag_ring, bag_run
 
 COURSE = 36          # height of one sandbag course in units (artkit.parts.building.SANDBAG is 40 high, laid overlapping)
 
@@ -74,20 +75,17 @@ class Build(Assembly):
         return s.part(name, B.frustum(x0 * M, y0 * M, x1 * M, y1 * M, inset * M, h * M, mat), why, tag, True)
 
     def bags(s, name, x0, y0, length, why, along='x', courses=2, z=0.0):
-        """Sandbag courses laid with the engine's bag profile (1 m thick)."""
-        f = B.sandbags_x if along == 'x' else B.sandbags_y
-        g = Geometry.join([f(x0 * M, y0 * M, z * M + i * COURSE, length * M) for i in range(courses)])
+        """A blast wall of real bags, three deep and about 1 m thick; `courses` counts in COURSE heights (0.65 m)."""
+        g = bag_run(length, round(courses * COURSE / M / (BAG[2] * LIFT)), 3, seed=int(x0 * 10 + y0 * 7))
+        g = g.move(0, .5 * M, 0) if along == 'x' else g.rz(90).move(.5 * M, 0, 0)
+        g = g.move(x0 * M, y0 * M, z * M)
         return s.part(name, g, why, 'siege', z <= .05)
 
     def ring_of_bags(s, name, cx, cy, r, z, n, gap, why, courses=2):
-        """A round parapet of bag runs, each a chord of the circle; `gap` lists the chords left out (the way in)."""
-        for i in range(n):
-            if i in gap: continue
-            t0, t1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-            p0 = (cx + r * math.cos(t0), cy + r * math.sin(t0)); p1 = (cx + r * math.cos(t1), cy + r * math.sin(t1))
-            L = math.hypot(p1[0] - p0[0], p1[1] - p0[1]); ang = math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0]))
-            g = Geometry.join([B.sandbags_x(0, 0, k * COURSE, L * M) for k in range(courses)]).rz(ang).move(p0[0] * M, p0[1] * M, z * M)
-            s.part(f'{name}_{i}', g, why, 'siege', z <= .05)
+        """A round parapet of bags in n sectors; `gap` lists the sectors left out (the way in)."""
+        mid = 2 * math.pi * (min(gap) + max(gap) + 1) / 2 / n; rows = round(courses * COURSE / M / (BAG[2] * LIFT)) - 2   # why - 2: chest high, so the gun inside shows over it
+        for c, g in enumerate(bag_ring(r, z, rows, 2 * math.pi * len(gap) / n, thick=rows - 2)):
+            s.part(f'{name}_{c}', g.rz(math.degrees(mid) - 180).move(cx * M, cy * M, 0), why, 'siege', c == 0)
 
     def opening(s, name, side, a0, a1, at, z0, z1, why):
         """A dark doorway or bay on a seen wall: side 'y' (front wall at y=at, a along x) or 'x' (right wall at x=at).
