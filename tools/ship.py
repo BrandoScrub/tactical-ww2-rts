@@ -25,6 +25,7 @@ What it runs, in order (it stops at the first failure and says which):
      AI spreads out and takes territory    game/test/territory.js --check      territory ok
      breaking apart, blasts
      AI difficulty levels                  game/test/difficulty.js --check     difficulty ok
+     every sound clean, every weapon has   game/test/sound.js                  sound ok
   3. AI against AI, 8 matches of 18 min     game/test/soak.js 8 18              no problems
   4. the build                              tools/build_web.py dist             (fails if any art file is missing)
   5. the build in a browser, PC and phone   loads with no page errors and all its art, a skirmish starts as each side
@@ -34,6 +35,7 @@ What it runs, in order (it stops at the first failure and says which):
      sharp picture, clear score, new dice  game/test/view.py (PC and phone)              view ok
      map editor: place, draw, move, erase,  game/test/editor.py (PC and phone)            editor ok
      undo, check, files, play
+     a fight is heard, pause and mute      game/test/sound.py (PC and phone)             sound ok
 No local web server is needed: the browser is answered from the files on disk.
 """
 import asyncio, mimetypes, os, runpy, subprocess, sys, time
@@ -120,7 +122,7 @@ def input_stage():
     """The repo's real-input browser tests, each in its own process, answered from the repository folder."""
     good = True
     for script, args, ok in (('game/test/flow.py', ['de'], 'no page errors'), ('game/test/mobile.py', [], 'no page errors'),
-                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/view.py', [], 'view ok'), ('game/test/editor.py', [], 'editor ok')):
+                             ('game/test/spectate.py', [], 'spectate ok'), ('game/test/tacmap.py', [], 'tacmap ok'), ('game/test/view.py', [], 'view ok'), ('game/test/editor.py', [], 'editor ok'), ('game/test/sound.py', [], 'sound ok')):
         good &= run(f'{script} {" ".join(args)}'.strip(), [sys.executable, __file__, '--offline', script] + args, ok=ok, timeout=900)
     return good
 
@@ -147,6 +149,7 @@ def main(args):
         lambda: run('AI tanks turn their front plate to the threat', ['node', 'game/test/vehicles.js'], ok='vehicles ok'),
         lambda: run('AI spreads out and takes territory', ['node', 'game/test/territory.js', '--check'], ok='territory ok'),
         lambda: run('AI difficulty levels', ['node', 'game/test/difficulty.js', '--check'], ok='difficulty ok'),
+        lambda: run('every sound clean, every weapon has one', ['node', 'game/test/sound.js'], ok='sound ok'),
     ]
     if not quick: steps.append(lambda: run('AI against AI, 8 matches', ['node', 'game/test/soak.js', '8', '18'], ok='no problems'))
     steps += [
