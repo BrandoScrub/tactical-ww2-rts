@@ -13,6 +13,14 @@ const PATCH_NOTES = [
    {
     "tag": "#77",
     "text": "The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet."
+   },
+   {
+    "tag": "#81",
+    "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression, level with the MG 42. Kills per US gun 2.6 to 4.0."
+   },
+   {
+    "tag": "#81",
+    "text": "AI: the Tank Depot and Panzer Kompanie go up as soon as their fuel is banked, and the first tank from them is a medium. The first US tank comes at about 17 minutes instead of 27 (Germany 14). 64 matches of 35 minutes: US 30 / Germany 34, was 29 / 35."
    }
   ]
  },

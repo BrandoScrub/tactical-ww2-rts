@@ -229,7 +229,7 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - `game/test/view.py` (in ship.py) checks all four on PC and phone sizes.
     - Still open from that review: no sound, the AI never attacks a base and banks munitions, one difficulty, craters/borders/explosions/wrecks art, a bare end screen.
 
-40. ✅ **US tanks on time, and the .50 cal** (2026-12-22, from the whole-game review). `node game/test/armour_mg.js` measures both; 64 matches × 35 min each (seeds 101 to 8101 and 9101 to 16101, 4 each), main at #75/#76 → this change.
+40. ✅ **US tanks on time, and the .50 cal** (PR #81, 2026-12-22, from the whole-game review). `node game/test/armour_mg.js` measures both; 64 matches × 35 min each (seeds 101 to 8101 and 9101 to 16101, 4 each), main at #75/#76 → this change.
     - First medium or heavier vehicle, median: US 27.0 → 17.2 min, Germany 13.9 → 14.0. The US has one by 25 min in 31 → 46 of 64. Shermans 0.5 → 1.2 a match, Panzer IVs 0.8 → 1.2; US light tanks and M8s 3.2 → 1.3.
     - Cause: costs match CoH3 (Tank Depot 300 / 140). The US AI had the depot's fuel by minute 9-10 and ordered it at 10-22: light vehicles, second and third anti-tank units, caches and fighting positions took the manpower first. Then it sat on a Stuart's or a Pershing's price with the depot standing.
     - AI, both sides: once the top building's fuel is banked it goes up ahead of light vehicles, further anti-tank units and field works; manpower is kept back in step with the fuel; the first tank from it is a medium; the howitzer waits for the first tank; a lost half-track isn't rebought out of kept fuel. US only: one light vehicle before the depot, not a replacement for a lost one.
