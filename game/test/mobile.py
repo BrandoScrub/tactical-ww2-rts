@@ -1,7 +1,7 @@
 """Phone check: landscape iPhone viewport with touch. Taps select and order, drag pans, pinch zooms, long-press attack-moves."""
 import asyncio, sys
 from playwright.async_api import async_playwright
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/game/index.html?seed=7'
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(channel='chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])

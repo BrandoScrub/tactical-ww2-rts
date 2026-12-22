@@ -1,6 +1,18 @@
 /* Generated from docs/patch-notes.md by tools/patch_notes.py: edit that file, not this one. */
 const PATCH_NOTES = [
  {
+  "v": "1.1",
+  "date": "2026-12-21",
+  "title": "Quick fixes",
+  "about": "",
+  "items": [
+   {
+    "tag": "#76",
+    "text": "The battlefield is drawn at the screen's own sharpness (it was blurry on phones); every match rolls its own dice, so the AI no longer opens the same way each time; unit icons no longer cover the enemy score; the command buttons work in a second match without reloading the page."
+   }
+  ]
+ },
+ {
   "v": "1.0",
   "date": "2026-12-21",
   "title": "Faction balance",
