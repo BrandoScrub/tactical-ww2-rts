@@ -3,7 +3,7 @@ const PATCH_NOTES = [
  {
   "v": "1.1",
   "date": "2026-12-21",
-  "title": "Quick fixes",
+  "title": "Fixes and looks",
   "about": "",
   "items": [
    {
@@ -13,6 +13,10 @@ const PATCH_NOTES = [
    {
     "tag": "#77",
     "text": "The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet."
+   },
+   {
+    "tag": "#78",
+    "text": "Ground effects: craters are dug into the ground and all differ; explosions throw up earth, fire and drifting smoke; territory borders are smooth lines; wrecks are burnt out, some with the turret blown off; wheat stands and gets trampled; telegraph poles have wires. Looks only, nothing plays differently."
    }
   ]
  },

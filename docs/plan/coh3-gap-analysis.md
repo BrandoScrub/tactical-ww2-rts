@@ -227,7 +227,17 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - The unit roster wraps beside the victory ticker and never covers it, PC and phone.
     - A second match in one page load had a blank command card (it drew into the first match's buttons): fixed.
     - `game/test/view.py` (in ship.py) checks all four on PC and phone sizes.
-    - Still open from that review: no sound, the AI never attacks a base and banks munitions, one difficulty, craters/borders/explosions/wrecks art, a bare end screen.
+    - Still open from that review: no sound, the AI never attacks a base and banks munitions, one difficulty, a bare end screen (craters, borders, explosions and wrecks: 40).
+
+40. ✅ **Ground effects** (2026-12-21, from the December game analysis). Looks only: a 20-minute AI match on the same seed runs the same before and after.
+    - All drawn in code by `game/src/fxart.js` (sprites painted once at load, lit from the upper left like the unit art), placed by `render.js`. No artkit change was needed.
+    - Craters: 14 height-mapped ones (ragged bowl, raised lip, thrown earth, some double hits) in place of the flat ringed oval; newer ones throw earth over older ones. Blast soot is rayed.
+    - Explosions: star flash, ragged fire, jets of earth, ground dust and a leaning smoke column in place of the white and grey balls. Vehicles burn blacker, houses go down in dust. Smoke grenades use the same billows.
+    - Territory borders: one smoothed line per pair of sectors with a soft band on each held side; the sectors themselves still follow the 2 m grid, so the line can sit up to about 2 m off the true edge.
+    - Wrecks: burnt, rusted and holed, settled on one side, turret askew or blown off beside the hull, debris and soot round them; flames for 35 s, smoke for 90 s.
+    - Wheat stands (kept clear of cover, points, roads and houses; men, vehicles and craters flatten it; no cover or speed effect). Not drawn on the plain 2D fallback. Telegraph poles carry wires.
+    - Frame cost: WebGL batches fell from 64 to 9 a frame at play zoom, because soot and blasts no longer use gradients. Without WebGL (rare) a frame costs about half as much again as before, measured with the wheat on; the wheat is now off there.
+    - Still open: open-topped wrecks (jeep) still show their crew as burnt figures, because the men are part of the sprite.
 
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
