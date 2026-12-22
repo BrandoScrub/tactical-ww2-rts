@@ -36,6 +36,10 @@ const AI = (() => {
     },
   };
   const TOP = { us: 'us_depot', de: 'de_panzer' };
+  /* Which AI hurries its top building and first tank (spend, field works; docs/plan/coh3-gap-analysis.md 41). Only the
+     US: its first tank comes from its fourth building, Germany's StuG from its second. With both hurrying, Germany's
+     tanks came sooner too and the US won 21 of 64 instead of 30. */
+  const HURRY = { us: true, de: false };
   const isFightingVehicle = def => def && def.armor && (def.cost.fu || 0) > 0 && !def.reinforces;
   /* what can hurt armour: anti-tank guns and rockets, and cannon that go through a light tank's front */
   const isAntiTank = def => !!def && (def.weapons || []).some(x => D.W[x] && (D.W[x].kind === 'at' || (D.W[x].kind === 'cannon' && D.W[x].pen[0] > 150)));
@@ -244,7 +248,7 @@ const AI = (() => {
     const vehOpts = PLAN[me.side].mid.concat(PLAN[me.side].late).map(([u]) => u).filter((u, i, a) => a.indexOf(u) === i && isFightingVehicle(SIM.unitDef(u)) && buildings.some(b => b.built >= 1 && b.def.produce.includes(u)));
     // the top building's fuel is banked: it goes up now, ahead of a light vehicle and of a second and third anti-tank unit
     // (the US AI had the Tank Depot's 140 fuel by minute 9-10 and ordered it at 10-22, its manpower always spoken for)
-    const topReady = !!next && next === TOP[me.side] && me.res.fu >= (D.BUILDINGS[next].cost.fu || 0);
+    const topReady = HURRY[me.side] && !!next && next === TOP[me.side] && me.res.fu >= (D.BUILDINGS[next].cost.fu || 0);
     S.topReady = topReady && !buildings.some(b => b.built < 1);   // field works and fighting positions wait too: 100-200 mp each
     const vehShort = !topReady && vehOpts.length > 0 && !!step && vehicles < (step.veh || 0) && G.t < (step.vehUntil || 0) && !(step.once && S.hadVeh);
     // enemy armour: what is in sight now, remembered for a while
@@ -289,10 +293,10 @@ const AI = (() => {
     // manpower is kept back once saving it up would take as long as the fuel still will, so both are there together (it
     // used to start 45 s before the fuel, and a 300 mp Tank Depot then waited up to 2 minutes for manpower)
     const mpRateNow = Math.max(60, me.income ? me.income.mp : 240) / 60;
-    const mpDue = (c, fuWait) => fuWait > Math.max(30, ((c.mp || 0) - me.res.mp) / mpRateNow) ? 0 : (c.mp || 0);
+    const mpDue = (c, fuWait, least) => fuWait > (HURRY[me.side] ? Math.max(30, ((c.mp || 0) - me.res.mp) / mpRateNow) : least) ? 0 : (c.mp || 0);
     if (wantTech) {
       const c = D.BUILDINGS[next].cost, fuShort = (c.fu || 0) - me.res.fu, fuRate = Math.max(1, me.income ? me.income.fu : 6) / 60;
-      reserve = { mp: mpDue(c, fuShort / fuRate), fu: c.fu || 0 };
+      reserve = { mp: mpDue(c, fuShort / fuRate, 45), fu: c.fu || 0 };
     }
     // saving for a vehicle instead: pick one the buildings can make and keep its fuel (and its manpower once the fuel is
     // nearly there), so infantry spending doesn't eat it
@@ -300,8 +304,8 @@ const AI = (() => {
     // the top building is up: save for one of its tanks, not for the light vehicle picked before it stood, and make the
     // first a medium (the US AI sat up to 10 minutes on a Pershing's or a Stuart's price with the Tank Depot standing)
     const topB = buildings.find(b => b.defId === TOP[me.side] && b.built >= 1);
-    if (topB && !S.topSeen) { S.topSeen = true; S.saveFor = null; }
-    if (mine.some(e => e.type === 'vehicle' && isTank(e.def)) || queuedUnits.some(u => isTank(SIM.unitDef(u)))) S.hadTank = true;
+    if (HURRY[me.side] && topB && !S.topSeen) { S.topSeen = true; S.saveFor = null; }
+    if (mine.some(e => e.type === 'vehicle' && isTank(e.def)) || queuedUnits.some(u => isTank(SIM.unitDef(u))) || !HURRY[me.side]) S.hadTank = true;
     if (!wantTech && vehOpts.length && (vehShort || vehicles < 1 + (G.t > 600 ? 2 : 0) + (owned.has(TOP[me.side]) ? 1 : 0))) {
       if (!S.saveFor || !vehOpts.includes(S.saveFor)) {
         // with the top building up, the tank saved for comes from it, picked by the plan's weights (patch 1.0: an even
@@ -313,13 +317,13 @@ const AI = (() => {
       }
       saveFor = S.saveFor;
       const c = SIM.unitDef(saveFor).cost, fuShort = (c.fu || 0) - me.res.fu, fuRate = Math.max(1, me.income ? me.income.fu : 6) / 60;
-      reserve = { mp: mpDue(c, fuShort / fuRate), fu: c.fu || 0 };
+      reserve = { mp: mpDue(c, fuShort / fuRate, 30), fu: c.fu || 0 };
     } else S.saveFor = null;
     const phase = G.t < 240 ? 'early' : (owned.has(TOP[me.side]) ? 'late' : 'mid');
     // the first half-track (a transport, reinforce and heal point) may take fuel kept for tech: without this the
     // reserve always held the fuel and no AI ever built one (0 in 8 matches)
     // (only the first: a lost one was bought again at once, 35 fuel at a time, out of the Tank Depot's)
-    if (mine.some(e => e.type === 'vehicle' && e.def.transport)) S.hadRide = true;
+    if (HURRY[me.side] && mine.some(e => e.type === 'vehicle' && e.def.transport)) S.hadRide = true;
     const firstRide = (def, u) => !!def.transport && !S.hadRide && G.t > RIDE_FROM && !mine.some(e => e.defId === u) && !buildings.some(b => b.queue.some(q => q.unit === u));
     const wishes = PLAN[me.side][phase].concat(phase === 'late' ? PLAN[me.side].mid.map(([u, w]) => [u, w * .4]) : []);
     // the anti-tank unit's manpower comes first; fuel already being kept for a vehicle stays kept
