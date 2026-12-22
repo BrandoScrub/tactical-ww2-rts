@@ -44,6 +44,7 @@ minutes. Single sets of 24 swing by several games on seed alone, so treat a few 
 - **#68** German AI builds Panthers as often as the US AI builds Pershings (both are tanks CoH3 keeps in battlegroups).
 - **#74** Vehicle AI notes: why light vehicles weave between their point and their fight; a first fix was tried and dropped. Docs only.
 - **#75** Vehicle AI notes: idle light vehicles are mostly guarding a point being taken (left as is); backing up instead of pivoting on attack-moves was tried and dropped because it shifted balance. Docs only.
+- **#82** Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only.
 
 ## 0.4 · 2026-12-20 · CoH3 systems and unit AI
 

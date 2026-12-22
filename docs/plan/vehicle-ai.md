@@ -89,6 +89,18 @@ vehicles, or only while the snare is off cooldown as far as the AI could know).
   with no clear reason (US vehicle losses went up, not down). With plain moves only (the attack-moves left as they are),
   balance was even (22 → 22 of 48) but pivoting didn't change: the AI's fight moves are already under 16 m. Dropped;
   worth another look when the balance thread can re-tune after it.
+- (Main at 2ed89e3, next four.) Marking down any spot within 12 m of any visible infantry, not only the target: 256
+  skirmishes lost 71 → 81, time near infantry 3.9% → 3.6%. Dropped. The vehicles don't blunder in: while parked near
+  infantry they are nearly always firing from the 12 m floor in `rangePlan`, mostly at suppressed squads.
+- Raising that floor to 16 m (Panzerfaust reach is 18 m, Sticky Bomb 15 m): time near infantry 3.9% → 0.7%, skirmishes
+  lost 71 → 68 (noise), but 72 balance games (seeds 301, 401, 501): vehicles lost 577 → 593, US wins 34 → 31. No gain,
+  dropped. 20 m: skirmish tank kills 27 → 18.
+- Armed vehicles preferring points with one of our squads within 30 m (+25 score): combat time alone 66% → 65% in 16
+  matches, 72 games vehicles lost 577 → 581, US wins 34 → 40. No gain, dropped.
+- Weaving, second fix: the goal picker leaves alone an armed vehicle that has something it can hurt in reach and sight.
+  New spots a minute 8.4 → 7.6 over 16 matches (StuG 6.3 → 4.8, M8 8.7 → 7.5). 120 balance games (301, 401, 501, 1601,
+  2601): vehicles lost 949 → 952, US wins 58 → 66. The limit set before the last 48 games was 6 wins, so not merged;
+  8 of 120 is within what seeds alone can do. The code is on branch `vehicle-ai-weave`.
 
 ## What CoH3 does that ours doesn't yet
 
@@ -113,14 +125,15 @@ skirmishes; match = 12 AI-vs-AI matches of 25 min).
 4. **Light vehicles zig-zag.** The 222, Panzer II, dozer, Stuart, 221, M8, motorcycle and jeep take 14-18 new spots a
    minute (heavies 6-8). Slowing re-planning down cost more vehicles. Proposal: re-plan on events (new threat seen,
    target dead, hit from a new side) and keep the current spot otherwise, unless it is now in anti-tank reach. Found
-   since: much of it is a tug of war between `engage` and the goal picker (see Tried and dropped).
-5. **Light tanks and the dozer drive into infantry** (one try dropped, see above). Dozer 15%, Kettenkrad 15%, Panzer II 12%, Stuart 11%, Sherman
+   since: much of it is a tug of war between `engage` and the goal picker. A fix that works waits on branch
+   `vehicle-ai-weave` (see Tried and dropped).
+5. **Light tanks and the dozer drive into infantry** (three tries dropped, see above; it is mostly parking at the 12 m floor on purpose). Dozer 15%, Kettenkrad 15%, Panzer II 12%, Stuart 11%, Sherman
    and Wirbelwind 10% of their life within 12 m of enemy infantry, which now carry snares and satchels. CoH3 AI kites
    infantry at the edge of its range. The 12 m floor in `rangePlan` is only used when choosing spots, not on the way.
 6. **Tanks fight alone.** In full matches vehicles had no friendly squad within 30 m for much of their combat time
    (Kettenkrad 67%, Wirbelwind 67%, motorcycle 63%, jeep 59%, Panzer II 54%, 221 51%, Stuart 44%). CoH3's AI moves
    armour with infantry for spotting and against anti-tank infantry. Proposal: vehicles take goals that infantry are
-   already going to, and hold behind the line.
+   already going to, and hold behind the line. (Going where infantry are: tried, no effect, dropped.)
 7. **Casemates can't bring the gun round** (done for the StuG, Marder and Brummbär in the third PR; MG arcs left). Brummbär 58% of combat time with a target in reach but outside its gun arc;
    Marder 40%, StuG 33%; the 221, 251, jeep, motorcycle and M3 (MGs with an arc) 19-37%. The hull only turns to aim when
    the vehicle has no path. Proposal: casemates stop to fire (CoH3's turn to target when stopped), and their AI picks
