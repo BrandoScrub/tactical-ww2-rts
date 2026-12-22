@@ -16,6 +16,7 @@ Balance changes give the AI-vs-AI result they were measured with.
 - **#80** The AI goes for the kill: when it is clearly ahead it gathers its army and assaults your HQ, and it pulls back if the fight turns. It brings units home when you attack its base, buys machine-gun upgrades sooner, and spends spare munitions on grenades and mines. Fixed for both sides: an enemy HQ stayed hidden and couldn't be fired at even from right beside it, and units ordered to attack a building drove up to its wall instead of stopping in range. In 64 AI matches, 52 ended with an HQ destroyed (none before), and 6 were unfinished at 35 minutes (26 before); US 29 / Germany 35 (31 / 33 before).
 - **#82** Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only.
 - **#79** AI difficulty: Easy, Standard, Hard and Expert, picked before a skirmish and remembered. Easy gets half the income and Standard 80%, and both react slower; Hard plays with no bonus or penalty (the default, and the AI there was before); Expert gets 40% more manpower and fuel, 20% more munitions and slightly tougher men. In 24 AI matches each against Hard: Easy won 0, Standard 0, Expert 23.
+- **#81** US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression. AI against AI, 64 matches of up to 35 minutes: US 26 / Germany 38, was 30 / 34.
 
 ## 1.0 · 2026-12-21 · Faction balance
 

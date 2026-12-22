@@ -29,6 +29,10 @@ const PATCH_NOTES = [
    {
     "tag": "#79",
     "text": "AI difficulty: Easy, Standard, Hard and Expert, picked before a skirmish and remembered. Easy gets half the income and Standard 80%, and both react slower; Hard plays with no bonus or penalty (the default, and the AI there was before); Expert gets 40% more manpower and fuel, 20% more munitions and slightly tougher men. In 24 AI matches each against Hard: Easy won 0, Standard 0, Expert 23."
+   },
+   {
+    "tag": "#81",
+    "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression. AI against AI, 64 matches of up to 35 minutes: US 26 / Germany 38, was 30 / 34."
    }
   ]
  },

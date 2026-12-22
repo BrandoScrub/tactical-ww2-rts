@@ -193,7 +193,7 @@ const SYNTH = (() => {
   /* which sound a weapon makes, by its id in DATA.W (a squad's own copy counts as its base weapon) */
   const WEAPON = { garand: 'garand', garandScout: 'garand', kar98: 'kar98', g43rifle: 'carbine', carbine: 'carbine', springfield: 'sniper', g43: 'sniper',
     thompson: 'thompson', greaseGun: 'grease', mp40: 'mp40', mp44: 'stg44', bar: 'bar', mg42lmg: 'mg42', mg42stoss: 'mg42', mg42: 'mg42', mg42bunker: 'mg42', mg42ht: 'mg42',
-    mg34hull: 'mg34', mg34coax: 'mg34', mg34car: 'mg34', mg34bike: 'mg34', m1919: 'cal30', coax30: 'cal30', hull30: 'cal30', m8coax: 'cal30', jeep30: 'cal30', m2hb: 'cal50',
+    mg34hull: 'mg34', mg34coax: 'mg34', mg34car: 'mg34', mg34bike: 'mg34', m1919: 'cal30', coax30: 'cal30', hull30: 'cal30', m8coax: 'cal30', jeep30: 'cal30', m2hb: 'cal50', m2hbTeam: 'cal50',
     flamer: 'flame', bazooka: 'rocket', schreck: 'rocket', wirbel20: 'quad20', flak30gun: 'auto20', pz2_20: 'auto20', m8_37: 'gun37', stuart37: 'gun37', gun57: 'gun76',
     pak40: 'gun76', m10_76: 'gun76', hellcat76: 'gun76', marder76: 'gun76', panther75: 'gun76', sherman75: 'gun75', chaffee75: 'gun75', pz4_75: 'gun75', stug75: 'gun75', m26_90: 'gun88', tiger88: 'gun88',
     dozer105: 'gun150', brumm150: 'gun150', how105us: 'gun150', how105de: 'gun150', mortar81: 'mortar', mortar60: 'mortar', grw34: 'mortar', nebel150: 'nebel' };
