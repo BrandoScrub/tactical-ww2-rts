@@ -32,11 +32,7 @@ const PATCH_NOTES = [
    },
    {
     "tag": "#81",
-    "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression."
-   },
-   {
-    "tag": "#81",
-    "text": "The US AI puts its Tank Depot up as soon as the fuel is banked, and its first tank is a medium: a US tank is out by 25 minutes in 73 of 128 matches, was 46. AI against AI, 128 matches of up to 35 minutes: US 53 / Germany 75, was 59 / 69."
+    "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression. AI against AI, 64 matches of up to 35 minutes: US 26 / Germany 38, was 30 / 34."
    }
   ]
  },
