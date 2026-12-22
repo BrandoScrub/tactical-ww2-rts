@@ -1480,6 +1480,12 @@ const AI = (() => {
       // busy moving or fighting: let it be, but re-target now and then
       const busy = (e.path && e.path.length) || e.order.type === 'attack' || (e.crew && e.crew.state !== 'packed' && G.t - e.lastFire < 8) || (G.t - e.lastFire < 3);
       if (busy && G.rng() > .08) continue;
+      // a vehicle with something it can hurt in reach and sight fights on where `engage` put it: the goal picker used to send
+      // it back toward its point between two looks, and it weaved between the two
+      if (e.type === 'vehicle' && e.weapons.length && !e.def.reinforces && !canCapture(e)) {
+        const R = COMBAT.maxRangeOf(e);
+        if (visibleEnemies.some(o => U.dist2(o.x, o.y, e.x, e.y) < R * R && COMBAT.unitDps(e, o, Math.hypot(o.x - e.x, o.y - e.y)) > 0 && MAP.los(G.map, e.x, e.y, o.x, o.y))) continue;
+      }
       // a set-up gun stays put while it has enemies in reach; otherwise it moves on now and then
       if (e.crew && e.crew.state !== 'packed') {
         const cw = SIM.weaponOf(e), reach = cw ? cw.rng[2] : 40;
