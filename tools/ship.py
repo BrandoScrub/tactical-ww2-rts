@@ -25,6 +25,7 @@ What it runs, in order (it stops at the first failure and says which):
      AI spreads out and takes territory    game/test/territory.js --check      territory ok
      AI assaults a base, defends its own   game/test/finish.js --check         finish ok
      breaking apart, blasts
+     AI difficulty levels                  game/test/difficulty.js --check     difficulty ok
      every sound clean, every weapon has   game/test/sound.js                  sound ok
   3. AI against AI, 8 matches of 18 min     game/test/soak.js 8 18              no problems
   4. the build                              tools/build_web.py dist             (fails if any art file is missing)
@@ -149,6 +150,7 @@ def main(args):
         lambda: run('AI tanks turn their front plate to the threat', ['node', 'game/test/vehicles.js'], ok='vehicles ok'),
         lambda: run('AI spreads out and takes territory', ['node', 'game/test/territory.js', '--check'], ok='territory ok'),
         lambda: run('AI assaults a base when ahead, defends its own', ['node', 'game/test/finish.js', '--check'], ok='finish ok'),
+        lambda: run('AI difficulty levels', ['node', 'game/test/difficulty.js', '--check'], ok='difficulty ok'),
         lambda: run('every sound clean, every weapon has one', ['node', 'game/test/sound.js'], ok='sound ok'),
     ]
     if not quick: steps.append(lambda: run('AI against AI, 8 matches', ['node', 'game/test/soak.js', '8', '18'], ok='no problems'))

@@ -3,7 +3,7 @@ const PATCH_NOTES = [
  {
   "v": "1.1",
   "date": "2026-12-21",
-  "title": "Fixes and looks",
+  "title": "Fixes, looks and AI difficulty",
   "about": "",
   "items": [
    {
@@ -25,6 +25,10 @@ const PATCH_NOTES = [
    {
     "tag": "#82",
     "text": "Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only."
+   },
+   {
+    "tag": "#79",
+    "text": "AI difficulty: Easy, Standard, Hard and Expert, picked before a skirmish and remembered. Easy gets half the income and Standard 80%, and both react slower; Hard plays with no bonus or penalty (the default, and the AI there was before); Expert gets 40% more manpower and fuel, 20% more munitions and slightly tougher men. In 24 AI matches each against Hard: Easy won 0, Standard 0, Expert 23."
    }
   ]
  },

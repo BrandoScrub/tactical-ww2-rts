@@ -13,11 +13,13 @@ const SIM = (() => {
       t: 0, seed: opts.seed || 7, mode: opts.mode || 'skirmish', spectate: opts.mode === 'spectate', map, ents: [], byId: new Map(), nextId: 1, projectiles: [], fx: [], events: [], over: null, mines: [],
       players: [], layout: opts.crewLayout || null, rng: U.rng((opts.seed || 7) * 31 + 5),
     };
+    // opts.difficulty: a key of DATA.AI_LEVELS for every AI player, or [slot 0's, slot 1's] (tests); left out, 'hard'
+    const levelOf = slot => D.AI_LEVELS[Array.isArray(opts.difficulty) ? opts.difficulty[slot] : opts.difficulty] || D.AI_LEVELS.hard;
     const sides = [opts.playerSide || 'us', opts.playerSide === 'de' ? 'us' : 'de'];
     sides.forEach((side, slot) => {
       const F = D.FACTIONS[side];
       const res = opts.mode === 'sandbox' && slot === 0 ? { ...D.ECON.sandboxStart } : { ...D.ECON.start };
-      G.players.push({ slot, side, F, name: opts.mode === 'spectate' ? F.name : slot === 0 ? 'You' : 'Enemy', ai: slot === 1 || opts.mode === 'spectate', res, income: { mp: 0, mu: 0, fu: 0 },
+      G.players.push({ slot, side, F, name: opts.mode === 'spectate' ? F.name : slot === 0 ? 'You' : 'Enemy', ai: slot === 1 || opts.mode === 'spectate', level: slot === 1 || opts.mode === 'spectate' || Array.isArray(opts.difficulty) ? levelOf(slot) : null, res, income: { mp: 0, mu: 0, fu: 0 },
         pop: 0, popCap: D.ECON.popCap, vp: D.ECON.vpStart, vpHeld: 0, autoReinforce: true, upkeep: 0, groups: {}, built: new Set(), vis: null, alerts: [] });
       const b = map.bases[slot];
       const hq = placeBuilding(G, F.hq, slot, b.hq.x, b.hq.y, 1);
@@ -1459,6 +1461,7 @@ const SIM = (() => {
         const v = E.point[p.type], c = liveCache(G, p), k = c && c.built >= 1 && c.owner === P.slot ? 1 + D.DEFENCES[c.defId].bonus : 1;
         inc.mu += v.mu * k; inc.fu += v.fu * k;
       }
+      if (P.level) for (const r in inc) inc[r] *= P.level.inc[r];   // AI difficulty
       P.income = inc;
       P.res.mp += inc.mp / 60 * dt; P.res.mu += inc.mu / 60 * dt; P.res.fu += inc.fu / 60 * dt;
     }

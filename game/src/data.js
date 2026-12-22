@@ -502,10 +502,23 @@ const DATA = (() => {
     captureTime: 20, vpStart: 500, vpDrainPerDiff: .2,
   };
 
+  /* AI difficulty, as in CoH3 (Easy, Standard, Hard, Expert). `inc` multiplies the AI's income (after upkeep), `rAcc` its
+     men's received accuracy and `rSupp` the suppression they take: the values the author of CoH3's Advanced AI mod lists
+     for the unmodded game (Steam Workshop 2942790265, read 2026-12-21; not from the game's files). Hard has no bonus or
+     penalty and is the AI every balance number in docs/ was measured with. The rest is how sharp it plays, stand-ins:
+     `think` seconds between its decisions, `dodge` the chance it runs from a grenade, `barrage` the chance it leaves
+     ground being shelled. All four see through the same fog as the player. */
+  const AI_LEVELS = {
+    easy: { name: 'Easy', inc: { mp: .5, mu: .5, fu: .5 }, rAcc: 1, rSupp: 1, think: 3, dodge: .2, barrage: .3, note: 'Half your income, slow to react.' },
+    standard: { name: 'Standard', inc: { mp: .8, mu: .8, fu: .8 }, rAcc: 1, rSupp: 1, think: 1.5, dodge: .5, barrage: .7, note: '80% of your income, a little slower to react.' },
+    hard: { name: 'Hard', inc: { mp: 1, mu: 1, fu: 1 }, rAcc: 1, rSupp: 1, think: 1, dodge: .75, barrage: 1, note: 'Plays by the same rules as you, no bonuses.' },
+    expert: { name: 'Expert', inc: { mp: 1.4, mu: 1.2, fu: 1.4 }, rAcc: .95, rSupp: .9, think: 1, dodge: .9, barrage: 1, note: '40% more manpower and fuel, and slightly tougher men.' },
+  };
+
   /* Suppression thresholds as in the CoH series (suppressed .2, pinned .6 to .65). It only recovers once the squad has
      not been shot at for recoverDelay seconds (series rule; the delay itself is a stand-in). */
   const SUPP = { suppressed: .2, pinned: .65, recover: .07, recoverDelay: 1.5, cap: 1, standIn: 'recover, recoverDelay' };
 
-  return { CLASSES, WEAPON_TYPES, VEHICLE_ORDER, MIN_PEN, targetClass, classRules, typeVs, reachesVehicle, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, MINES, SWEEPER, FACTIONS, COVER, ECON, SUPP, HEAL, TRANSPORT };
+  return { AI_LEVELS, CLASSES, WEAPON_TYPES, VEHICLE_ORDER, MIN_PEN, targetClass, classRules, typeVs, reachesVehicle, W, SQUADS, VEHICLES, BUILDINGS, DEFENCES, BUNKER, ABILITIES, MINES, SWEEPER, FACTIONS, COVER, ECON, SUPP, HEAL, TRANSPORT };
 })();
 if (typeof module !== 'undefined') module.exports = DATA;
