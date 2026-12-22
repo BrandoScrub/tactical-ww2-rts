@@ -346,7 +346,12 @@ const SIM = (() => {
   }
 
   /* ---------------- team weapon set-up ---------------- */
-  function weaponOf(sq) { return sq.def.crewWeapon ? D.W[sq.def.weapons[0]] : null; }
+  /* the crew weapon: an upgrade with a `gun` replaces it (the M1919 team's .50 cal) */
+  function weaponOf(sq) {
+    if (!sq.def.crewWeapon) return null;
+    const up = sq.upgrades && sq.upgrades.size && sq.def.upgrades ? sq.def.upgrades.find(u => u.gun && sq.upgrades.has(u.id)) : null;
+    return D.W[up ? up.gun : sq.def.weapons[0]];
+  }
   function setup(G, sq, heading) {
     const w = weaponOf(sq); if (!w) return;
     sq.crew.state = 'setting'; sq.crew.t = w.setup || 2.5; sq.crew.heading = heading == null ? sq.heading : heading;
@@ -1010,7 +1015,7 @@ const SIM = (() => {
     if (dropSprite(m.weapon) && G.rng() < DROPS.chance) dropWeapon(G, 'weapon', { weapon: m.weapon, x: m.x + G.rng.range(-.4, .4), y: m.y + G.rng.range(-.4, .4), side: sq.weaponSide || G.players[sq.owner].side });
     if (sq.def.crewWeapon && !sq.def.emplaced && !sq.models.some(q => q.alive)) {
       const c = sq.crew, deployed = c && c.state !== 'packed';
-      dropWeapon(G, 'team', { defId: sq.defId, x: deployed ? c.x : sq.x, y: deployed ? c.y : sq.y, heading: c ? c.heading : sq.heading, side: sq.weaponSide || G.players[sq.owner].side });
+      dropWeapon(G, 'team', { defId: sq.defId, upgrades: [...sq.upgrades].filter(id => (sq.def.upgrades || []).some(u => u.id === id && u.gun)), x: deployed ? c.x : sq.x, y: deployed ? c.y : sq.y, heading: c ? c.heading : sq.heading, side: sq.weaponSide || G.players[sq.owner].side });
     }
   }
   const dropById = (G, id) => (G.drops || []).find(d => d.id === id);
@@ -1042,6 +1047,7 @@ const SIM = (() => {
     // a team weapon: up to a full crew leaves this squad and becomes a new team of it
     const tDef = D.SQUADS[d.defId], need = tDef.models.length, crewMen = al.slice(-need);
     const team = spawnSquad(G, d.defId, sq.owner, d.x, d.y);
+    for (const id of d.upgrades || []) team.upgrades.add(id);   // a converted gun stays converted
     team.weaponSide = d.side; team.heading = d.heading;
     team.models.forEach((tm, i) => {
       const from = crewMen[i];

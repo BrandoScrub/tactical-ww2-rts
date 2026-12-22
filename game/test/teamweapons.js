@@ -57,6 +57,20 @@ for (const mg of ['de_hmg', 'us_hmg']) {
   if (row.light.pin == null || row.light.pin > LIMIT[mg].light) fail(`${mg} pins a squad behind a hedge too slowly`);
   if (row.heavy.pin != null && row.heavy.pin < row.open.pin * 2) fail(`${mg}: sandbags hardly slow pinning`);
 }
+// the M1919 team's .50 cal conversion: paid for, fitted near the base, fires the new gun, and stays with a gun taken over
+{
+  const G = world(7), hq = SIM.hqOf(G, 0), M = SIM.spawnSquad(G, 'us_hmg', 0, hq.rally.x, hq.rally.y), mu = G.players[0].res.mu, was = SIM.weaponOf(M).name;
+  SIM.issue(G, [M.id], { type: 'upgrade', id: 'm2hb' }); const paid = mu - G.players[0].res.mu; run(G, 31);
+  const w = SIM.weaponOf(M);
+  if (was !== DATA.W.m1919.name || w.name !== DATA.W.m2hbTeam.name) fail('the .50 cal conversion does not change the gun');
+  if (Math.round(paid) !== 60) fail('the .50 cal conversion costs ' + paid + ' munitions, not 60');
+  const y = M.y, x = M.x; M.models.forEach(m => { m.alive = false; }); SIM.onModelDeath(G, M, M.models[0]); M.dead = true;
+  const d = (G.drops || []).find(q => q.kind === 'team'), R = SIM.spawnSquad(G, 'us_riflemen', 0, x, y);
+  SIM.issue(G, [R.id], { type: 'pickup', drop: d && d.id }); run(G, 5);
+  const T2 = G.ents.find(e => !e.dead && e !== M && e.defId === 'us_hmg');
+  if (!T2 || SIM.weaponOf(T2) !== w) fail('a converted gun taken over is not a .50 any more');
+  console.log(`  M1919 to ${w.name}: ${Math.round(paid)} munitions; taken over: ${T2 ? SIM.weaponOf(T2).name : 'none'}`);
+}
 // two squads charging one gun from 40 m: both should be pinned before they reach it
 {
   let both = 0, closest = 1e9;
