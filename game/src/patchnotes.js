@@ -19,6 +19,10 @@ const PATCH_NOTES = [
     "text": "Ground effects: craters are dug into the ground and all differ; explosions throw up earth, fire and drifting smoke; territory borders are smooth lines; wrecks are burnt out, some with the turret blown off; wheat stands and gets trampled; telegraph poles have wires. Looks only, nothing plays differently."
    },
    {
+    "tag": "#80",
+    "text": "The AI goes for the kill: when it is clearly ahead it gathers its army and assaults your HQ, and it pulls back if the fight turns. It brings units home when you attack its base, buys machine-gun upgrades sooner, and spends spare munitions on grenades and mines. Fixed for both sides: an enemy HQ stayed hidden and couldn't be fired at even from right beside it, and units ordered to attack a building drove up to its wall instead of stopping in range. In 64 AI matches, 52 ended with an HQ destroyed (none before), and 6 were unfinished at 35 minutes (26 before); US 29 / Germany 35 (31 / 33 before)."
+   },
+   {
     "tag": "#81",
     "text": "US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression, level with the MG 42. Kills per US gun 2.6 to 4.0."
    },
