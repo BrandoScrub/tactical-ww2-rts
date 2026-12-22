@@ -1,7 +1,7 @@
 /* Vehicle movement study: how every vehicle drives and fights under the AI, measured. Not part of ship.py (minutes).
    node game/test/vehicles_study.js scen [seeds=8] [secs=150] [ids]  -> each vehicle (or the comma-separated ids) with two
         line squads against a line squad, an anti-tank gun and a medium tank, mid-map, both sides AI-run; only it is measured
-   node game/test/vehicles_study.js match [seeds=4] [mins=25]       -> AI against AI, both sides of the map, every vehicle
+   node game/test/vehicles_study.js match [seeds=4] [mins=25] [first=1] -> AI against AI, both sides of the map, every vehicle
    Prints one JSON row per vehicle type. Columns: docs/plan/vehicle-ai.md ("How it was measured"). */
 const path = require('path'), fs = require('fs'), Module = require('module');
 const src = p => path.join(__dirname, '..', 'src', p);
@@ -127,7 +127,8 @@ function runScen(seed, vid) {
   return v;
 }
 
-if (mode === 'match') for (let s = 1; s <= seeds; s++) for (const side of ['us', 'de']) runMatch(s * 11, side);
+const first = +(process.argv[5] || 1);   // match mode: the first seed, to split a long run over several processes
+if (mode === 'match') for (let s = first; s < first + seeds; s++) for (const side of ['us', 'de']) runMatch(s * 11, side);
 else {
   const only = process.argv[5];
   for (const vid of Object.keys(D.VEHICLES)) { if (only && !only.split(',').includes(vid)) continue; for (let s = 1; s <= seeds; s++) runScen(s * 7, vid); }
