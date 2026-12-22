@@ -23,7 +23,7 @@ const AI = (() => {
       { b: 'us_barracks', army: 0, t: 0 },
       { b: 'us_motorpool', army: 4, t: 240 },
       { b: 'us_wsc', army: 6, t: 360 },
-      { b: 'us_depot', army: 8, t: 480, veh: 1, vehUntil: 840, once: true },   // once: a lost light vehicle isn't bought again before it
+      { b: 'us_depot', army: 8, t: 480, veh: 1, vehUntil: 840 },
     ],
     de: (S, G) => {
       const first = S.branch || (S.branch = G.rng() < .5 ? 'de_luftwaffe' : 'de_pzgren'), other = first === 'de_luftwaffe' ? 'de_pzgren' : 'de_luftwaffe';
@@ -246,11 +246,13 @@ const AI = (() => {
     const queuedUnits = buildings.flatMap(b => b.queue.map(q => q.unit));
     const vehicles = mine.filter(e => e.type === 'vehicle' && isFightingVehicle(e.def)).length + queuedUnits.filter(u => isFightingVehicle(SIM.unitDef(u))).length;
     const vehOpts = PLAN[me.side].mid.concat(PLAN[me.side].late).map(([u]) => u).filter((u, i, a) => a.indexOf(u) === i && isFightingVehicle(SIM.unitDef(u)) && buildings.some(b => b.built >= 1 && b.def.produce.includes(u)));
-    // the top building's fuel is banked: it goes up now, ahead of a second light vehicle and of a second and third anti-tank unit
+    // the top building's fuel is banked: it goes up now, ahead of a second and third anti-tank unit
+    // and of field works. A lost light vehicle is still replaced first (until vehUntil): without it the US had half the
+    // vehicles at minute 14, when Germany attacks, and won 50 of 128 matches instead of 59
     // (the US AI had the Tank Depot's 140 fuel by minute 9-10 and ordered it at 10-22, its manpower always spoken for)
     const topReady = HURRY[me.side] && !!next && next === TOP[me.side] && me.res.fu >= (D.BUILDINGS[next].cost.fu || 0);
     S.topReady = topReady && !buildings.some(b => b.built < 1);   // field works and fighting positions wait too: 100-200 mp each
-    const vehShort = !(topReady && S.hadVeh) && vehOpts.length > 0 && !!step && vehicles < (step.veh || 0) && G.t < (step.vehUntil || 0) && !(step.once && S.hadVeh);
+    const vehShort = vehOpts.length > 0 && !!step && vehicles < (step.veh || 0) && G.t < (step.vehUntil || 0);
     // enemy armour: what is in sight now, remembered for a while
     // (not ultralight vehicles: a Kettenkrad, motorcycle or jeep seen once set the US AI saving for bazookas and AT guns
     // instead of machine guns for minutes; patch 1.0)
@@ -382,10 +384,10 @@ const AI = (() => {
       if (!block) { SIM.issue(G, [b.id], { type: 'produce', unit: pick }); delete picks[b.id]; }
       else if (block === 'Population cap reached') delete picks[b.id];
     }
-    // a machine gun's better gun first (the M1919's .50 cal), as soon as it can be paid for: a gun leaves the base once
+    // a machine gun's better gun first (the M1919's .50 cal), as soon as it can be paid for with a grenade left over
     for (const e of mine) if (e.type === 'squad' && e.def.crewWeapon && !e.upgrading && !e.retreating) {
       const up = (e.def.upgrades || []).find(u => u.gun && !e.upgrades.has(u.id));
-      if (up && SIM.canAfford(me, up.cost) && SIM.nearReinforcePoint(G, e)) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
+      if (up && me.res.mu >= (up.cost.mu || 0) + SPEND.keep && SIM.nearReinforcePoint(G, e)) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
     }
     // upgrades with spare munitions: a squad's light machine gun as soon as it can be paid for with a grenade left over
     // (it waited for 120 munitions, and the bank grew to 330 by 30 minutes), the rest from SPEND.other
