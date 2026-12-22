@@ -49,7 +49,12 @@ const FOG = (() => {
   /* can `slot` see entity e? snipers hidden in cover need someone within 10 m */
   function visible(G, slot, e) {
     if (e.owner === slot) return true;
-    if (e.type === 'building') return explored(G, slot, e.x, e.y);
+    // a base building: once any of its walls has been seen. (Its middle alone was tested, which its own walls hide: an
+    // enemy HQ stayed invisible, and couldn't be shot at, with tanks parked 18 m from it.)
+    if (e.type === 'building') {
+      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) if (explored(G, slot, e.x + i * (e.w / 2 - .2), e.y + j * (e.d / 2 - .2))) return true;
+      return false;
+    }
     if (e.type === 'squad') {
       if (e.camo) { for (const o of G.ents) if (!o.dead && o.owner === slot && o.type !== 'building' && U.dist2(o.x, o.y, e.x, e.y) < 100) return true; return false; }
       for (const m of e.models) if (m.alive && seen(G, slot, m.x, m.y)) return true;

@@ -25,6 +25,8 @@ source). Read the ones that touch your task before working, and update them in t
   (`game/test/vehicles_study.js`).
 - `territory-ai.md`: how the AI picks which points to take and hold, measured against how CoH3 players spread over
   the map (`game/test/territory.js`).
+- `assault-ai.md`: how the AI goes for the enemy HQ, defends its own base and spends munitions, measured
+  (`game/test/finish.js`).
 - `sound.md`: how the generated sound effects work, the rules they follow, what is missing (voices, music).
 
 **Where things go**
