@@ -24,6 +24,7 @@ Everything merged since the 1.0 balance patch.
 - **#84** Patch notes: this version is now called 1.01 (it was briefly 1.1), with every change since 1.0 listed.
 - **#85** Art pass on props: sandbags look like stacked bags everywhere, including on base buildings, where they looked like logs. Stone walls, hedges, trees, barbed wire, crates, fuel drums, carts, haystacks, woodpiles and shrines are redone; walls no longer look hollow at the ends; cover has ground shadows. Looks only, nothing plays differently.
 - **#86** Lighting: warm sun with slow drifting cloud, a slight haze, a colour grade, and soft shadows under everything. Icons and rings keep their exact colours, and nothing plays differently. Settings has a Lighting switch; it is off on Low graphics, and turns itself off if the game runs slowly.
+- **#87** New icons and screen layout, made to read at a glance on a phone. Units show whose they are by colour and shape, what they are by a clear symbol, and one health block for every man. The same symbol means the same thing everywhere; buttons have names, unaffordable prices turn red, and an arrow marks the side losing score. The unit panel disappears when nothing is selected. How to play has a key to the symbols. Units in fighting positions show their marker again.
 
 ## 1.0 · 2026-12-21 · Faction balance
 

@@ -16,6 +16,7 @@ function ctx2d(cv) {
 function mkCanvas(w = 1, h = 1) { const c = { width: w, height: h, style: {} }; c.getContext = () => c._c || (c._c = ctx2d(c)); return c; }
 global.document = { createElement: () => mkCanvas() };
 global.window = global; global.Image = function () { };
+global.ICON = require(src('icons.js'));
 vm.runInThisContext(fs.readFileSync(src('fxart.js'), 'utf8').replace('const FXART =', 'global.FXART ='));
 vm.runInThisContext(fs.readFileSync(src('render.js'), 'utf8').replace('const RENDER =', 'global.RENDER ='));
 const sc = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/scenery.json'))), lib = {};

@@ -112,6 +112,9 @@ or the published game will not have it.
 - **Lighting is `game/src/light.js`** (soft shadows, sun and cloud, haze, colour grade; WebGL only, numbers in `LOOK`). Ground
   shadows go into the `shadows` list in `render.js`, not straight to the view. Rings, icons and text are drawn after the
   grade, so their colours stay exact. `game/test/light.py` checks it; judge the look with `?gl=force`, lighting on and off.
+- **Symbols are drawn in `game/src/icons.js`**, all of them, in code: one symbol, one meaning, everywhere (field, buttons, prices,
+  map). They and the HUD layout are our own designs: don't copy CoH3's icons or screens. Look at new ones with
+  `python3 tools/icon_sheet.py <out.png>` and judge them at phone size; a new unit's `glyph` must exist there (`game/test/view.py` checks).
 - **Maps are data.** `game/src/maps.js` holds each map as a definition (bases, points, roads and tracks, field polygons,
   houses, walls, hedges, trees, hills, craters), the same format the in-game map editor (`game/src/editor.js`, main menu >
   Map editor) loads, saves and exports as JSON. `MAP.create` builds the playable map from one; `MAP.check` reports what

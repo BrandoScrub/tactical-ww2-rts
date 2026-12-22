@@ -129,8 +129,9 @@ const MAIN = (() => {
     const m = isTouch(), b = document.body;
     b.classList.toggle('mobile', m);
     b.classList.toggle('portrait', m && innerHeight > innerWidth && !rotOk);
-    const s = m ? Math.min(1, innerWidth / 1060, innerHeight / 640) : 1;
-    document.documentElement.style.setProperty('--s', Math.max(.45, s).toFixed(3));
+    // the phone HUD is laid out for an 844 x 390 screen and scaled to fit the one it is on, not shrunk from the PC's
+    const s = m ? Math.min(1.35, innerWidth / 844, innerHeight / 390) : 1;
+    document.documentElement.style.setProperty('--s', Math.max(.6, s).toFixed(3));
     if (m && RENDER.cam && G && !applyLayout.zoomed) { RENDER.cam.k = .8; applyLayout.zoomed = true; }
   }
   /* The battlefield is drawn at the screen's own pixels (a phone has 2 to 3 per CSS pixel), up to the graphics setting's
@@ -247,7 +248,7 @@ const MAIN = (() => {
     on('#mm-skirmish', () => skirmish('skirmish'));
     on('#mm-sandbox', () => skirmish('sandbox'));
     on('#mm-watch', () => start('us', 'spectate', null));
-    on('#mm-howto', () => show('howto'));
+    on('#mm-howto', () => { if (!$('#legend').innerHTML) $('#legend').innerHTML = HUD.legend(); show('howto'); });
     // patch notes (game/src/patchnotes.js, generated from docs/patch-notes.md)
     const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     if (typeof PATCH_NOTES !== 'undefined' && PATCH_NOTES.length) {

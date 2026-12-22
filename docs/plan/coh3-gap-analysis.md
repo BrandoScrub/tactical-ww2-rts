@@ -267,6 +267,13 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Cost: 2 to 3 more draw calls a frame plus two full-screen passes. Not measured on a real phone.
     - All numbers in `LOOK` are by eye (stand-ins). A stronger warm tint was tried and dropped: the ground art is warm already and turned orange.
     - Next shader ideas, not started: explosion flash and heat shimmer, softer fog-of-war edges, moving water and wheat.
+44. ✅ **UI and icon overhaul** (2026-12-22, owner: indicators should say what they mean at a glance). Looks and layout only, no rule changes. Our own designs and layout, not CoH3's: the HUD notes on the reference boards no longer apply. Before and after: `docs/previews/ui_overhaul.jpg`.
+    - One symbol, one meaning: all of them are drawn in `game/src/icons.js` (sheet: `python3 tools/icon_sheet.py out.png`). The shells and the fuel can are the same on the top bar, prices and capture points; the retreat arrow is the same on the button, the badge and the alert.
+    - Unit markers: the whole plate is the side's colour and the shape differs too (yours square-ended, the enemy's pointed); health is a bar under it with one block a man (replaces the filling shield of 23 and the number); a big badge for retreat / pinned / suppressed; small ones for setting up, building, engine or gun damage, hold fire, hidden. Words show for 3 s when a state starts and on a selected or hovered unit.
+    - Capture points: coins in the owner's colour, victory points bigger, a ring fills while one is taken, a broken link and NO INCOME when cut off.
+    - HUD: resources and alerts top left, score with a red arrow by the side that is losing points, army tiles top right, a bare diamond minimap, building tabs with names and build progress, panel and buttons bottom right and gone when nothing is selected. Buttons have names; a price you can't pay turns red, a lock means not available yet.
+    - Phone: laid out for 844 x 390 and scaled to the screen, no longer the PC HUD shrunk to 61%; `game/test/view.py` fails if text or buttons get too small. The battlegroup tile and command points are hidden there until battlegroups exist.
+    - How to play has a key to the symbols, drawn by the same code.
 
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
@@ -281,8 +288,8 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
 - **Half-track towing, the Medics upgrade, Assault Carrier and other conversions** (33) aren't in.
 - **Fuel income** (checked, see 35): matches CoH3 3.0 per side. Medium tanks still seldom come within 20 minutes for the US AI (it reaches the Tank Depot in few matches), and heavy tanks and howitzers stay rare.
 - **Faction balance** (see 38 for patch 1.0: US 22 / DE 26 at 20 min, 20 / 28 at 35 min): PR #37 measured 8 / 8 over 16 matches; on other seeds (16×22 min, PR #38) it's US 4 / DE 12 with or without PR #38. The gap is still there. Recheck with `node game/test/balance.js` after balance changes. Main on 2026-12-20, 48×20 min: US 23 / DE 25; after 35 (German AI fields StuGs and tanks): US 16 / DE 32. Next: the US AI's answer to armour and its route to the Tank Depot.
-- **HMG team in a position shows no unit icon** (seen in a screenshot on 2026-11-22; the rifle squad's shows). Not looked into yet.
-- **Watch AI still shows the US unit roster** (top right) and US resource panel; minor, not yet hidden.
+- ✅ **HMG team in a position shows no unit icon**: the marker was drawn at house-roof height, far above the low position; fixed in 44.
+- **Watch AI still shows the US unit roster** (top right); the resource bar is hidden there since 44.
 - **Player vehicles don't fall back on their own** (only the AI's do; the player gets an alert), matching CoH3. Say if they should.
 - **Player units seek their best range only on attack-move** (29). Say if they should always.
 - **Browser tests without a server:** `tools/ship.py` answers `localhost:8765` from disk, so no web server is needed.

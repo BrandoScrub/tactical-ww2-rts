@@ -49,6 +49,10 @@ const PATCH_NOTES = [
    {
     "tag": "#86",
     "text": "Lighting: warm sun with slow drifting cloud, a slight haze, a colour grade, and soft shadows under everything. Icons and rings keep their exact colours, and nothing plays differently. Settings has a Lighting switch; it is off on Low graphics, and turns itself off if the game runs slowly."
+   },
+   {
+    "tag": "#87",
+    "text": "New icons and screen layout, made to read at a glance on a phone. Units show whose they are by colour and shape, what they are by a clear symbol, and one health block for every man. The same symbol means the same thing everywhere; buttons have names, unaffordable prices turn red, and an arrow marks the side losing score. The unit panel disappears when nothing is selected. How to play has a key to the symbols. Units in fighting positions show their marker again."
    }
   ]
  },
