@@ -109,6 +109,9 @@ or the published game will not have it.
 - **Effects and ground marks are painted in code** (`game/src/fxart.js`: craters, soot, smoke, fire, wrecks, standing wheat,
   smoothed territory borders) as sprites of 256 px or less, and placed by `render.js`. No per-frame gradients: they split
   the WebGL batches.
+- **Lighting is `game/src/light.js`** (soft shadows, sun and cloud, haze, colour grade; WebGL only, numbers in `LOOK`). Ground
+  shadows go into the `shadows` list in `render.js`, not straight to the view. Rings, icons and text are drawn after the
+  grade, so their colours stay exact. `game/test/light.py` checks it; judge the look with `?gl=force`, lighting on and off.
 - **Maps are data.** `game/src/maps.js` holds each map as a definition (bases, points, roads and tracks, field polygons,
   houses, walls, hedges, trees, hills, craters), the same format the in-game map editor (`game/src/editor.js`, main menu >
   Map editor) loads, saves and exports as JSON. `MAP.create` builds the playable map from one; `MAP.check` reports what

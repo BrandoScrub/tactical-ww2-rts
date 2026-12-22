@@ -23,6 +23,7 @@ Everything merged since the 1.0 balance patch.
 - **#81** US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression. AI against AI, 64 matches of up to 35 minutes: US 26 / Germany 38, was 30 / 34.
 - **#84** Patch notes: this version is now called 1.01 (it was briefly 1.1), with every change since 1.0 listed.
 - **#85** Art pass on props: sandbags look like stacked bags everywhere, including on base buildings, where they looked like logs. Stone walls, hedges, trees, barbed wire, crates, fuel drums, carts, haystacks, woodpiles and shrines are redone; walls no longer look hollow at the ends; cover has ground shadows. Looks only, nothing plays differently.
+- **#86** Lighting: warm sun with slow drifting cloud, a slight haze, a colour grade, and soft shadows under everything. Icons and rings keep their exact colours, and nothing plays differently. Settings has a Lighting switch; it is off on Low graphics, and turns itself off if the game runs slowly.
 
 ## 1.0 · 2026-12-21 · Faction balance
 

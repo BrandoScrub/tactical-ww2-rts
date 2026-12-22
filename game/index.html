@@ -306,6 +306,7 @@
     <div class="setgrid">
       <label for="ctl">Controls</label><div><select id="ctl"><option value="auto">automatic</option><option value="touch">touch / phone</option><option value="desk">mouse and keyboard</option></select></div>
       <label for="quality">Graphics</label><div><select id="quality"><option value="high">High: shadows, fallen soldiers</option><option value="balanced">Balanced: shadows, no fallen soldiers</option><option value="low">Low: no shadows or fallen soldiers</option></select></div>
+      <label for="light">Lighting</label><div><input type="checkbox" id="light"> <span class="dim" id="light-note"></span></div>
       <label for="showfps">Frame counter</label><div><input type="checkbox" id="showfps"> <span class="dim">show frames per second in the corner</span></div>
       <label for="sound">Sound</label><div><input type="checkbox" id="sound"> <span class="dim">on; N switches it in a match</span></div>
       <label for="volbattle">Battle</label><input type="range" id="volbattle" min="0" max="100" step="5">
@@ -348,6 +349,7 @@
 <script src="src/sim.js"></script>
 <script src="src/ai.js"></script>
 <script src="src/fxart.js"></script>
+<script src="src/light.js"></script>
 <script src="src/render.js"></script>
 <script src="src/synth.js"></script>
 <script src="src/sound.js"></script>

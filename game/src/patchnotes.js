@@ -45,6 +45,10 @@ const PATCH_NOTES = [
    {
     "tag": "#85",
     "text": "Art pass on props: sandbags look like stacked bags everywhere, including on base buildings, where they looked like logs. Stone walls, hedges, trees, barbed wire, crates, fuel drums, carts, haystacks, woodpiles and shrines are redone; walls no longer look hollow at the ends; cover has ground shadows. Looks only, nothing plays differently."
+   },
+   {
+    "tag": "#86",
+    "text": "Lighting: warm sun with slow drifting cloud, a slight haze, a colour grade, and soft shadows under everything. Icons and rings keep their exact colours, and nothing plays differently. Settings has a Lighting switch; it is off on Low graphics, and turns itself off if the game runs slowly."
    }
   ]
  },

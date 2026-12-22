@@ -6,7 +6,7 @@ const RENDER = (() => {
   const ZOOM_MIN = .3;                     // how far out the camera goes (was .55)
   const PXM = 22, VZ = 24;                 // ground px per metre along an axis, screen px per metre of height
   const TEAM = ['#4aa3ff', '#ff5a4a'], TEAM_D = ['#1c4f86', '#86241c'];
-  const R = { opt: { shadows: true, corpses: true, shake: true }, cam: { x: 40, y: 160, k: 1 }, W: 1, H: 1, ctx: null, lib: {}, ground: null, fogC: null, mem: new Map(), sprites: {}, hover: null };
+  const R = { opt: { shadows: true, corpses: true, shake: true, light: true }, cam: { x: 40, y: 160, k: 1 }, W: 1, H: 1, ctx: null, lib: {}, ground: null, fogC: null, mem: new Map(), sprites: {}, hover: null };
 
   /* ---------------- camera ---------------- */
   /* world (x, y, z above the ground) -> screen, and back. The ground is drawn flat: height is painted into the ground
@@ -492,33 +492,24 @@ const RENDER = (() => {
   function frame(G, ui, alpha) {
     const sh = shakeOffset(G);
     if (sh) { R.cam.x += sh.x; R.cam.y += sh.y; }
-    try { frameInner(G, ui, alpha); } finally { if (sh) { R.cam.x -= sh.x; R.cam.y -= sh.y; } }
+    try { frameInner(G, ui, alpha); } finally { if (R.lit) LIGHT.abort(R.ctx); if (sh) { R.cam.x -= sh.x; R.cam.y -= sh.y; } }
   }
+  const SHADOW_BLUR = 5;     // how far a shadow's edge spreads at zoom 1, CSS px
   function frameInner(G, ui, alpha) {
     R.G = G;
     const c = R.ctx, k = R.cam.k;
     FOG.view.all = !!ui.noFog; FOG.view.slot = ui.fogSide || 0;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#20231c'; c.fillRect(0, 0, R.W, R.H);
-    if (R.outer) drawFlat(c, k, R.outer, OUTER_S, OUTER_M);
-    // ground: tilted tiles that follow the terrain, back to front (texture px at R.groundS px a metre)
-    drawFlat(c, k, R.ground, R.groundS || 8);
-    if (ui.heightView) { if (R.heightKey !== G.map.seed + ':' + G.map.w) buildHeightView(G); drawFlat(c, k, R.heightC, 4); }
+    // sun, soft shadows and the colour grade (light.js); without them everything goes straight to the screen
+    const lit = R.lit = !!R.opt.light && typeof LIGHT !== 'undefined' && LIGHT.begin(c);
     const vis = (x, y, pad) => { const [sx, sy] = toScreen(x, y); return sx > -pad && sx < R.W + pad && sy > -pad && sy < R.H + pad * 1.5; };
-    drawScorch(G, c, k, vis);
-    drawCraters(G, c, k, vis);
-    drawDebris(G, c, k, vis);
-    drawSectorLines(G, c, k);
-    drawPoints(G, c, k);
-    drawSquadStates(G, c, k);
     // shadows of everything that moves, then all objects back to front
-    const list = [];
+    const list = [], shadows = [];
     R.under = [];                                         // squads and vehicles shown this frame (trees over them fade)
     for (const e of G.ents) if (!e.dead && (e.type === 'squad' || e.type === 'vehicle') && FOG.shown(G, e)) R.under.push(e);
-    for (const t of G.map.trees) if (vis(t.x, t.y, 160)) list.push({ d: t.x + t.y, f: () => drawTree(c, t, k) });
+    for (const t of G.map.trees) if (vis(t.x, t.y, 160)) { if (lit) shadows.push(() => treeShadow(c, t, k)); list.push({ d: t.x + t.y, f: () => drawTree(c, t, k) }); }
     if (R.wheat && isGL()) wheatRows(G, c, k, vis, list);
-    for (const o of G.map.objects || []) if (vis(o.x, o.y, 160)) list.push({ d: o.x + o.y, f: () => drawObject(c, o, k) });
-    const shadows = [];
+    for (const o of G.map.objects || []) if (vis(o.x, o.y, 160)) { if (lit) shadows.push(() => objectShadow(c, o, k)); list.push({ d: o.x + o.y, f: () => drawObject(c, o, k) }); }
     for (const h of G.map.houses) {
       if (h.pit) { if (!h.dead && vis(h.x, h.y, 120) && FOG.shownAt(G, h.x, h.y, h.owner)) { list.push({ d: h.x + h.y - 2.2, f: () => drawPit(G, c, h, k, false) }); list.push({ d: h.x + h.y + 1.6, f: () => drawPit(G, c, h, k, true) }); } continue; }
       if (!((!h.dead || houseArt(h)) && vis(h.x, h.y, 260))) continue;
@@ -545,7 +536,19 @@ const RENDER = (() => {
         drawSquadParts(G, e, k, list, shadows);
       }
     }
-    if (R.opt.shadows) for (const s of shadows) s();
+    if (lit) { LIGHT.shadows(c, R.opt.shadows ? shadows : []); LIGHT.scene(c); }
+    c.fillStyle = '#20231c'; c.fillRect(0, 0, R.W, R.H);
+    if (R.outer) drawFlat(c, k, R.outer, OUTER_S, OUTER_M);
+    // ground: tilted tiles that follow the terrain, back to front (texture px at R.groundS px a metre)
+    drawFlat(c, k, R.ground, R.groundS || 8);
+    if (ui.heightView) { if (R.heightKey !== G.map.seed + ':' + G.map.w) buildHeightView(G); drawFlat(c, k, R.heightC, 4); }
+    drawScorch(G, c, k, vis);
+    drawCraters(G, c, k, vis);
+    drawDebris(G, c, k, vis);
+    drawSectorLines(G, c, k);
+    drawPoints(G, c, k);
+    drawSquadStates(G, c, k);
+    if (lit) LIGHT.cast(c, SHADOW_BLUR * k * (R.dpr || 1)); else if (R.opt.shadows) for (const s of shadows) s();
     list.sort((a, b) => a.d - b.d);
     for (const o of list) o.f();
     drawWires(c, k);
@@ -556,6 +559,7 @@ const RENDER = (() => {
     if (!ui.noFog) {
       drawFlat(c, k, R.fogC, 1 / FOG.C);
     }
+    if (lit) LIGHT.end(c, { x: R.cam.x, y: R.cam.y, across: R.W / (PXM * k), down: R.H / (PXM * k), t: performance.now() / 1000 });
     drawOverlay(G, c, k, ui);
     if (c.endFrame) c.endFrame();
   }
@@ -614,12 +618,20 @@ const RENDER = (() => {
   }
 
   /* ---------------- scenery ---------------- */
+  /* the pool of shade under a tree or an object: drawn with it, or with all the other shadows when light.js softens them */
+  function treeShadow(c, t, k) {
+    const [sx, sy] = toScreen(t.x, t.y), s = k * t.s * (t.kind === 'olive' ? .85 : 1);
+    c.fillStyle = 'rgba(20,24,10,.26)'; c.beginPath(); c.ellipse(sx + 14 * s, sy + 5 * s, (t.kind === 'olive' ? 58 : 20) * s, (t.kind === 'olive' ? 26 : 9) * s, 0, 0, U.TAU); c.fill();
+  }
+  function objectShadow(c, o, k) {
+    const [sx, sy] = toScreen(o.x, o.y), rr = MAP.objRadius(o), tall = o.kind === 'pole' || o.kind === 'haystack' || o.kind === 'shrine';
+    c.fillStyle = 'rgba(20,24,10,.24)'; c.beginPath(); c.ellipse(sx + (tall ? 8 : 4) * k, sy + 2 * k, (rr * 22 + 6) * k, (rr * 11 + 3) * k, 0, 0, U.TAU); c.fill();
+  }
   function drawTree(c, t, k) {
     const [sx, sy] = toScreen(t.x, t.y);
     const key = t.kind === 'olive' ? 'olive_' + (t.seed % 4) : 'cypress_' + (t.seed % 2);
     if (hasProp(key)) {
-      const s = k * t.s * (t.kind === 'olive' ? .85 : 1);
-      c.fillStyle = 'rgba(20,24,10,.26)'; c.beginPath(); c.ellipse(sx + 14 * s, sy + 5 * s, (t.kind === 'olive' ? 58 : 20) * s, (t.kind === 'olive' ? 26 : 9) * s, 0, 0, U.TAU); c.fill();
+      if (!R.lit) treeShadow(c, t, k);
       // a crown with men under or behind it is drawn see-through, so they stay visible (as CoH3 fades foliage)
       const fade = t.kind === 'olive' && R.under && R.under.some(p => Math.abs(p.x - t.x) < 4 && Math.abs(p.y - t.y) < 4 && p.x + p.y < t.x + t.y + 1.5);
       if (fade) c.globalAlpha = .5;
@@ -628,7 +640,7 @@ const RENDER = (() => {
       return;
     }
     const sp = treeSprite(t.kind, t.seed), s = .55 * k * t.s;
-    c.fillStyle = 'rgba(20,24,10,.28)'; c.beginPath(); c.ellipse(sx + 10 * s, sy + 3 * s, (t.kind === 'olive' ? 50 : 16) * s, (t.kind === 'olive' ? 22 : 8) * s, 0, 0, U.TAU); c.fill();
+    if (!R.lit) { c.fillStyle = 'rgba(20,24,10,.28)'; c.beginPath(); c.ellipse(sx + 10 * s, sy + 3 * s, (t.kind === 'olive' ? 50 : 16) * s, (t.kind === 'olive' ? 22 : 8) * s, 0, 0, U.TAU); c.fill(); }
     c.drawImage(sp.c, sx - sp.ax * s, sy - sp.ay * s, sp.c.width * s, sp.c.height * s);
   }
   /* Standing wheat: clumps on a jittered grid over each wheat field, drawn in depth order so men wade through it.
@@ -688,8 +700,8 @@ const RENDER = (() => {
   /* a farmyard or roadside object (map.js OBJECTS; art models/farmyard.py as 'obj_' + kind): a soft shadow the size of
      its footprint, then the sprite turned to its heading; without the art, a plain brown mound */
   function drawObject(c, o, k) {
-    const [sx, sy] = toScreen(o.x, o.y), T = MAP.OBJECTS[o.kind], rr = MAP.objRadius(o), tall = o.kind === 'pole' || o.kind === 'haystack' || o.kind === 'shrine';
-    c.fillStyle = 'rgba(20,24,10,.24)'; c.beginPath(); c.ellipse(sx + (tall ? 8 : 4) * k, sy + 2 * k, (rr * 22 + 6) * k, (rr * 11 + 3) * k, 0, 0, U.TAU); c.fill();
+    const [sx, sy] = toScreen(o.x, o.y), T = MAP.OBJECTS[o.kind], rr = MAP.objRadius(o);
+    if (!R.lit) objectShadow(c, o, k);
     if (drawProp(c, 'obj_' + o.kind, sx, sy, k, o.rot)) return;
     if (!T || !T.block) return;
     c.fillStyle = '#7a6040'; c.beginPath(); c.ellipse(sx, sy - 8 * k, rr * 20 * k, rr * 10 * k + 6 * k, 0, 0, U.TAU); c.fill();
