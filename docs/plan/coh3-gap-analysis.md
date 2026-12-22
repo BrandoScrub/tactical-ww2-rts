@@ -250,7 +250,7 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
 
 41. **US tanks on time, and the .50 cal** (PR #81, 2026-12-22, from the whole-game review). `node game/test/armour_mg.js` measures both. Numbers: 128 matches of up to 35 min (seeds 101 to 32101, 4 each), main at #80 → this change.
     - US has a medium or heavier vehicle by 25 min in 46 → 73 of 128 matches; Tank Depot up at 15.4 → 13.7 min; Shermans 0.3 → 0.6 a match. Kills per US machine gun 3.98 → 4.23 (MG 42 5.7 both).
-    - **Balance: US 59 / DE 69 → US 53 / DE 75.** Within noise on its own (about ±8), but all seven versions tried came out at or below main.
+    - **Balance: US 59 / DE 69 → US 53 / DE 75.** Within noise on its own (about ±8), but all six versions tried on top of #80 came out at or below main.
     - Cause of the late tanks: costs match CoH3 (Tank Depot 300 / 140). The US AI had the depot's fuel by minute 9-10 and ordered it at 10-22: extra anti-tank units, caches and fighting positions took the manpower first. Then it sat on a Stuart's or a Pershing's price with the depot standing.
     - US AI only (`HURRY`): once the depot's fuel is banked it goes up ahead of further anti-tank units and field works; manpower is kept back in step with the fuel; the first tank is a medium; the howitzer waits for it; a lost half-track isn't rebought out of kept fuel.
     - US machine gun: the .30 cal already had CoH3's numbers. The team's M2HB conversion (60 mu, 30 s; damage 8, about two thirds more suppression) was missing. The AI fits it with 25 munitions to spare. Stand-ins: the M1919's art stays; no special rule against light vehicles (CoH3: always goes through, 35% damage).
