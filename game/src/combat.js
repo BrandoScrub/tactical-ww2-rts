@@ -58,6 +58,13 @@ const COMBAT = (() => {
     const cw = SIM.weaponOf(e); if (cw) r = Math.max(r, cw.rng[2]);
     return r || 35;
   }
+  /* a clear line to a target. A base building's own walls block the line to its middle, so a unit told to attack one drove
+     right up to it instead of stopping in range: the line is checked to the wall facing the shooter. */
+  function clearTo(G, e, t) {
+    if (t.type !== 'building') return MAP.los(G.map, e.x, e.y, t.x, t.y);
+    const dx = e.x - t.x, dy = e.y - t.y, L = Math.hypot(dx, dy) || 1, k = Math.min((t.w / 2 + 1.5) / Math.max(.01, Math.abs(dx / L)), (t.d / 2 + 1.5) / Math.max(.01, Math.abs(dy / L)));
+    return k >= L || MAP.los(G.map, e.x, e.y, t.x + dx / L * k, t.y + dy / L * k);
+  }
   const isLight = v => v.type === 'vehicle' && (v.def.cls === 'ultralight' || v.def.cls === 'light');
   function candidates(G, e) {
     if (e.candT > G.t) return e.cands || [];
@@ -149,7 +156,7 @@ const COMBAT = (() => {
       else {
         const R = maxRangeOf(sq) * .85, d = Math.hypot(t.x - sq.x, t.y - sq.y);
         if (sq.crew) { if (sq.crew.state === 'packed' && d <= R) SIM.setup(G, sq, Math.atan2(t.y - sq.y, t.x - sq.x)); }
-        if (d > R || !MAP.los(G.map, sq.x, sq.y, t.x, t.y)) { if (!sq.path || !sq.path.length || sq.repathT < G.t) { SIM.setPath(G, sq, t.x, t.y); sq.repathT = G.t + 1.5; } }
+        if (d > R || !clearTo(G, sq, t)) { if (!sq.path || !sq.path.length || sq.repathT < G.t) { SIM.setPath(G, sq, t.x, t.y); sq.repathT = G.t + 1.5; } }
         else if (sq.path && sq.path.length && !sq.crew) { sq.path = null; sq.slots = null; }
       }
     }
@@ -254,7 +261,7 @@ const COMBAT = (() => {
       if (!t || t.dead || !FOG.visible(G, v.owner, t)) { v.order = { type: 'idle' }; v.forceTarget = null; }
       else {
         const R = maxRangeOf(v) * .85, d = Math.hypot(t.x - v.x, t.y - v.y);
-        if (d > R || !MAP.los(G.map, v.x, v.y, t.x, t.y)) { if (!v.path || !v.path.length || v.repathT < G.t) { SIM.setPath(G, v, t.x, t.y); v.repathT = G.t + 2; } }
+        if (d > R || !clearTo(G, v, t)) { if (!v.path || !v.path.length || v.repathT < G.t) { SIM.setPath(G, v, t.x, t.y); v.repathT = G.t + 2; } }
         else if (v.path && v.path.length) v.path = null;
       }
     }

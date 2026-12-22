@@ -365,12 +365,26 @@ const AI = (() => {
       if (!block) { SIM.issue(G, [b.id], { type: 'produce', unit: pick }); delete picks[b.id]; }
       else if (block === 'Population cap reached') delete picks[b.id];
     }
-    // upgrades with spare munitions
-    for (const e of mine) if (e.type === 'squad' && e.def.upgrades && me.res.mu > 120 && !e.upgrading && SIM.nearReinforcePoint(G, e)) {
-      const up = e.def.upgrades.find(u => !e.upgrades.has(u.id) && !(u.swap && u.swap.sprite === 'flamethrower' && G.rng() < .7));
-      if (up) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
+    // upgrades with spare munitions: a squad's light machine gun as soon as it can be paid for with a grenade left over
+    // (it waited for 120 munitions, and the bank grew to 330 by 30 minutes), the rest from SPEND.other
+    const wantUp = e => e.type === 'squad' && e.def.upgrades && !e.upgrading && !e.retreating && e.def.upgrades.find(u => !e.upgrades.has(u.id) &&
+      me.res.mu >= (u.swap && u.swap.sprite === 'lmg' ? (u.cost.mu || 0) + SPEND.keep : SPEND.other) && !(u.swap && u.swap.sprite === 'flamethrower' && G.rng() < .7));
+    for (const e of mine) { const up = SIM.nearReinforcePoint(G, e) && wantUp(e); if (up) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id }); }
+    // rich: a line squad with nothing to do goes back to the nearest reinforcing building for its gun, one at a time
+    if (me.res.mu >= SPEND.rich && (S.fetchT || 0) < G.t && !S.assault) {
+      S.fetchT = G.t + SPEND.fetchEvery;
+      const homes = buildings.filter(b => b.built >= 1 && b.def.reinforce);
+      const near = e => homes.reduce((a, b) => Math.min(a, Math.hypot(b.x - e.x, b.y - e.y)), 1e9);
+      const e = mine.filter(e => e.type === 'squad' && !e.def.builder && !e.crew && e.garrison == null && e.order.type === 'idle' && G.t - e.lastHit > 10 && G.t - e.lastFire > 10 && near(e) < SPEND.fetchR && wantUp(e)).sort((a, b) => near(a) - near(b))[0];
+      if (e && !SIM.nearReinforcePoint(G, e)) {
+        const b = homes.reduce((a, b) => U.dist2(b.x, b.y, e.x, e.y) < U.dist2(a.x, a.y, e.x, e.y) ? b : a), a = Math.atan2(e.y - b.y, e.x - b.x), q = MAP.nearestOpen(MAP.navGrids(G.map).inf, G.map, b.x + Math.cos(a) * 12, b.y + Math.sin(a) * 12);
+        SIM.issue(G, [e.id], { type: 'move', x: q.x, y: q.y }); e.commitT = G.t + Math.hypot(q.x - e.x, q.y - e.y) / e.def.speed + 3; e.goalP = null; e.fetchT = e.commitT;
+      }
     }
   }
+  /* spending munitions: keep: left over after a light machine gun; other: the bank for flamethrowers and the like;
+     rich: from here squads fetch upgrades, grenades go at any squad standing still, and twice the mines are laid */
+  const SPEND = { keep: 25, other: 120, rich: 150, fetchEvery: 15, fetchR: 110 };
   const MED = { from: 150, late: 420, convertMu: 160 };   // late: past this, healing goes ahead of tech and anti-tank saving
   const RIDE_FROM = 300;
   /* returns the cost still being waited for, if any */
@@ -1211,7 +1225,7 @@ const AI = (() => {
     if (G.t < MINES_AI.from || (S.mineT || 0) > G.t) return;
     S.mineT = G.t + MINES_AI.every;
     const ours = (G.mines || []).filter(m => m.alive && m.owner === slot);
-    if (ours.length >= MINES_AI.max) return;
+    if (ours.length >= MINES_AI.max * (me.res.mu >= SPEND.rich ? 2 : 1)) return;
     const b = builders.find(e => (e.def.mines || []).length && idle(e) && quiet(e)); if (!b) return;
     const kind = (S.armour || 0) > 0 || G.t > MINES_AI.atFrom ? 'at' : 'ap', id = b.def.mines.find(m => D.MINES[m].kind === kind) || b.def.mines[0], def = D.MINES[id];
     if (me.res.mu < (def.cost.mu || 0) + MINES_AI.spare) return;
@@ -1272,6 +1286,134 @@ const AI = (() => {
     });
   }
 
+  /* ---------------- the kill: assaulting the enemy base (docs/plan/assault-ai.md) ----------------
+     The AI had no order to attack a base building, so no AI match ever ended by HQ destruction. Now a side that is clearly
+     stronger gathers its army short of the enemy base, goes in together, and shoots the HQ down; it calls it off when the
+     fight turns. Both sides also bring units home when the enemy is in their base.
+     Strength is population times health. The enemy's is what this side has seen lately (`memory` s, fading), never less
+     than `unseen` (it can't know what it hasn't seen).
+     ratio: how much stronger it must be to go, easing to ratioLate between lateFrom and lateTo s so a long even match
+       still ends; own: the least strength to go with; siege: units that can hurt a building it needs;
+     stage: metres short of the enemy HQ where it gathers, for gatherFor s at most or until `ready` of the strength is there;
+     quit: called off when it is down to this ratio or this share of what it went in with; rest: s before the next try;
+     siegeWait: s it goes on with no unit left that can hurt the HQ;
+     guard: with this many line squads one stays home to hold points; quietR: a gun shoots the HQ only while nothing that
+       hurts it is this near; grenMu / rich: munitions above which squads throw grenades at the HQ too.
+     All stand-ins. */
+  const ASSAULT = { from: 540, memory: 150, unseen: 14, ratio: 1.6, ratioLate: 1.15, lateFrom: 900, lateTo: 1800, own: 26, siege: 2, stage: 75, gatherR: 24, gatherFor: 50, ready: .7,
+    quit: .75, spent: .4, siegeWait: 45, rest: 75, guard: 5, close: 26, quietR: 30, grenMu: 110, home: 50, homeR: 1.3 };
+  const healthOf = e => e.type === 'vehicle' ? e.hp / e.maxHp : e.models.reduce((a, m) => a + (m.alive ? Math.max(0, m.hp) / m.maxHp : 0), 0) / e.maxModels;
+  const strengthOf = e => e.def.pop * healthOf(e);
+  const canSiege = e => !e.retreating && !(e.crit && e.crit.gun) && (e.type === 'vehicle' ? e.def.weapons.some(k => D.W[k].kind === 'cannon' || D.W[k].kind === 'at')
+    : e.models.some(m => m.alive && m.weapon && D.W[m.weapon].kind === 'at') || !!SIM.weaponOf(e) && ['at', 'cannon'].includes(SIM.weaponOf(e).kind));
+  const fighter = e => !e.def.emplaced && !e.def.builder && !e.def.reinforces && !(e.type === 'vehicle' && !e.def.weapons.length);
+  /* what this side knows of the enemy's strength */
+  function enemyStrength(G, S, vis) {
+    const M = S.known || (S.known = {});
+    for (const o of vis) if (!o.def.emplaced) M[o.id] = { v: strengthOf(o), t: G.t };
+    let sum = 0;
+    for (const id in M) { const o = G.byId.get(+id), age = G.t - M[id].t; if (!o || o.dead || age > ASSAULT.memory) delete M[id]; else sum += M[id].v * (1 - .5 * age / ASSAULT.memory); }
+    return Math.max(ASSAULT.unseen, sum);
+  }
+  function assaultPlan(G, me, S, units, vis, hq, foe) {
+    const A = ASSAULT, army = units.filter(e => fighter(e) && !isScout(e) && !e.def.capture || fighter(e) && e.type === 'squad' && !isScout(e));
+    // one line squad stays to hold points while the rest go
+    const line = army.filter(e => e.type === 'squad' && !e.crew && !isAtSquad(e) && !isSniper(e));
+    const guard = line.length >= A.guard ? line.reduce((a, b) => U.dist2(b.x, b.y, hq.x, hq.y) < U.dist2(a.x, a.y, hq.x, hq.y) ? b : a) : null;
+    const fit = army.filter(e => e !== guard && !e.retreating && !e.fixing && healthOf(e) > (S.assault ? .3 : .5));
+    const own = fit.reduce((a, e) => a + strengthOf(e), 0), theirs = enemyStrength(G, S, vis), siege = fit.filter(canSiege).length;
+    let a = S.assault;
+    if (!a) {
+      if (!foe || G.t < A.from || (S.assaultT || 0) > G.t) return null;
+      const need = U.clamp(A.ratio + (A.ratioLate - A.ratio) * (G.t - A.lateFrom) / (A.lateTo - A.lateFrom), A.ratioLate, A.ratio);
+      const held = s => G.map.points.filter(p => p.owner === s).length;
+      if (own < A.own || siege < A.siege || own < theirs * need || held(me.slot) < held(1 - me.slot) * .8) return null;
+      // gather on the way in, A.stage m of walking short of the enemy HQ
+      const path = MAP.findPath(G.map, hq.x, hq.y, foe.x, foe.y, true) || []; let left = A.stage, prev = { x: foe.x, y: foe.y }, at = null;
+      for (let i = path.length - 1; i >= 0 && !at; i--) { const L = Math.hypot(path[i].x - prev.x, path[i].y - prev.y); if (L >= left) at = { x: prev.x + (path[i].x - prev.x) * left / L, y: prev.y + (path[i].y - prev.y) * left / L }; else { left -= L; prev = path[i]; } }
+      if (!at) at = { x: foe.x + (hq.x - foe.x) * .3, y: foe.y + (hq.y - foe.y) * .3 };
+      a = S.assault = { phase: 'gather', t: G.t, x: at.x, y: at.y, start: own };
+    }
+    if (siege) a.siegeT = G.t;
+    // (its last gun away for repair: the rest hold on for A.siegeWait s, it is often back in time)
+    if (!foe || own < theirs * A.quit || own < a.start * A.spent || G.t - (a.siegeT || a.t) > A.siegeWait) { S.assault = null; S.assaultT = G.t + A.rest; return null; }
+    a.guard = guard ? guard.id : null; a.ids = new Set(fit.map(e => e.id));
+    if (a.phase === 'gather') {
+      const there = fit.filter(e => U.dist2(e.x, e.y, a.x, a.y) < A.gatherR * A.gatherR || U.dist2(e.x, e.y, foe.x, foe.y) < A.stage * A.stage * .8).reduce((q, e) => q + strengthOf(e), 0);
+      const first = a.first || (there > 0 ? a.first = G.t : 0);
+      if (there >= own * A.ready || first && G.t - first > A.gatherFor || G.t - a.t > A.gatherFor * 3) a.phase = 'go';
+    }
+    return a;
+  }
+  /* one unit's part in it; true when it has its orders */
+  function assaultUnit(G, me, e, a, foe, vis, units) {
+    if (!a.ids.has(e.id)) return false;
+    const A = ASSAULT, R = Math.max(foe.w, foe.d) / 2, d = Math.hypot(foe.x - e.x, foe.y - e.y), face = Math.atan2(foe.y - e.y, foe.x - e.x);
+    const deployed = e.crew && e.crew.state !== 'packed', cw = e.crew ? SIM.weaponOf(e) : null;
+    const nav = MAP.navGrids(G.map)[e.type === 'vehicle' ? 'veh' : 'inf'], region = e.type === 'vehicle' ? MAP.mainRegion(G.map, true) : undefined;
+    const walking = (x, y, r) => e.order.x != null && e.path && e.path.length && U.dist2(e.order.x, e.order.y, x, y) < r * r;
+    const go = (x, y, r) => {
+      if (walking(x, y, r)) return true;
+      const h = (e.id % 7) / 7 * U.TAU, k = r * .55, q = MAP.nearestOpen(nav, G.map, U.clamp(x + Math.cos(h) * k, 3, G.map.w - 3), U.clamp(y + Math.sin(h) * k, 3, G.map.h - 3), region);
+      if (U.dist2(q.x, q.y, e.x, e.y) < 25) return true;
+      SIM.issue(G, [e.id], { type: e.crew ? 'move' : 'attackMove', x: q.x, y: q.y, face }); e.goalP = null; return true;
+    };
+    if ((e.commitT || 0) > G.t) return true;
+    // a gun in a fight stays on it
+    if (deployed && vis.some(o => !o.retreating && U.dist2(o.x, o.y, e.crew.x, e.crew.y) < cw.rng[2] ** 2) && G.t - e.lastFire < 8) return true;
+    if (a.phase === 'gather') return d < A.stage * .8 || go(a.x, a.y, A.gatherR * .7);
+    const known = FOG.visible(G, me.slot, foe);
+    // mortars and rockets: shell the HQ from their reach
+    if (cw && cw.kind === 'indirect') {
+      const bar = (e.def.abilities || []).find(k => D.ABILITIES[k].shots && !D.ABILITIES[k].smoke), B = bar && D.ABILITIES[bar]; if (!B) return false;
+      if (d > B.range - 5) return go(foe.x - Math.cos(face) * (B.range - 15), foe.y - Math.sin(face) * (B.range - 15), 10);
+      if (known && d > (B.minRange || 0) + 2 && (e.cooldowns[bar] || 0) < G.t && !e.barrage && e.order.type !== 'ability') SIM.issue(G, [e.id], { type: 'ability', id: bar, x: foe.x, y: foe.y });
+      return true;
+    }
+    if (canSiege(e) && known) {
+      if (e.order.type === 'attack' && e.order.target === foe.id && !deployed) return true;
+      if (deployed) {   // an AT gun: turned to the HQ in reach, else moved up
+        if (d > cw.rng[2] * .85) return G.t - e.lastFire < 5 || go(foe.x - Math.cos(face) * cw.rng[2] * .7, foe.y - Math.sin(face) * cw.rng[2] * .7, 6);
+        if (Math.abs(U.angNorm(face - e.crew.heading)) > (cw.arc || 60) / 2 * Math.PI / 180) SIM.issue(G, [e.id], { type: 'setup', heading: face });
+        else if (e.forceTarget !== foe.id) SIM.issue(G, [e.id], { type: 'attack', target: foe.id });
+        return true;
+      }
+      if (d < 75) { SIM.issue(G, [e.id], { type: 'attack', target: foe.id }); return true; }
+      return go(foe.x, foe.y, 30);
+    }
+    // the rest cover them: up to the HQ's walls, and with munitions to spare grenades at it
+    if (e.type === 'squad' && !e.crew && known && me.res.mu > A.grenMu && e.suppState < 1) {
+      const k = (e.def.abilities || []).find(q => { const B = D.ABILITIES[q]; return B.aoe && B.target === 'ground' && !B.shots && !B.smoke && (e.cooldowns[q] || 0) < G.t; });
+      if (k && d < D.ABILITIES[k].range + R + 6) { SIM.issue(G, [e.id], { type: 'ability', id: k, x: foe.x - Math.cos(face) * (R - 1), y: foe.y - Math.sin(face) * (R - 1) }); return true; }
+    }
+    if (e.garrison != null && d < 45) return true;
+    if (d < A.close + R) return true;
+    return deployed && G.rng() > .15 ? true : go(foe.x - Math.cos(face) * (A.close - 6), foe.y - Math.sin(face) * (A.close - 6), 14);
+  }
+  /* a siege unit shooting at the HQ breaks off when something near is hurting it; it goes back to the HQ after */
+  function siegeBreak(G, e, foe, vis) {
+    if (!foe || e.order.type !== 'attack' || e.order.target !== foe.id || (e.siegeT || 0) > G.t || G.t - e.lastHit > 3) return;
+    const pool = e.type === 'vehicle' ? e.maxHp : e.models.reduce((a, m) => a + m.maxHp, 0);
+    if (vis.some(o => !o.retreating && U.dist2(o.x, o.y, e.x, e.y) < ASSAULT.quietR ** 2 && COMBAT.unitDps(e, o, 20) > 0 && COMBAT.unitDps(o, e, 20) > pool / 60)) { SIM.issue(G, [e.id], { type: 'stop' }); e.siegeT = G.t + 10; }
+  }
+  /* the enemy in our base: the nearest units, ASSAULT.homeR times what is there, come back and fight it */
+  function defendBase(G, me, S, units, vis, hq) {
+    const A = ASSAULT, base = G.ents.filter(b => b.type === 'building' && !b.dead && b.owner === me.slot);
+    const inBase = vis.filter(o => !o.retreating && o.def.pop && base.some(b => U.dist2(b.x, b.y, o.x, o.y) < A.home * A.home));
+    S.home = null; if (!inBase.length) return;
+    const need = inBase.reduce((a, o) => a + strengthOf(o), 0) * A.homeR, at = inBase.reduce((a, o) => U.dist2(o.x, o.y, hq.x, hq.y) < U.dist2(a.x, a.y, hq.x, hq.y) ? o : a);
+    let got = 0; const ids = new Set();
+    for (const e of units.filter(e => fighter(e) && !e.retreating && !e.fixing).sort((a, b) => U.dist2(a.x, a.y, hq.x, hq.y) - U.dist2(b.x, b.y, hq.x, hq.y))) { if (got >= need) break; got += strengthOf(e); ids.add(e.id); }
+    S.home = { ids, x: at.x, y: at.y };
+  }
+  function goHome(G, e, H) {
+    if (!H || !H.ids.has(e.id) || e.garrison != null && U.dist2(e.x, e.y, H.x, H.y) < 40 * 40) return false;
+    if ((e.commitT || 0) > G.t || U.dist2(e.x, e.y, H.x, H.y) < 28 * 28) return false;
+    if (e.crew && e.crew.state !== 'packed' && G.t - e.lastFire < 8) return true;
+    if (e.path && e.path.length && e.order.x != null && U.dist2(e.order.x, e.order.y, H.x, H.y) < 25 * 25) return true;
+    SIM.issue(G, [e.id], { type: e.crew ? 'move' : 'attackMove', x: H.x, y: H.y, face: Math.atan2(H.y - e.y, H.x - e.x) }); e.goalP = null; return true;
+  }
+
   function command(G, me, mine, S) {
     const slot = me.slot, enemy = 1 - slot, pts = G.map.points;
     const hq = SIM.hqOf(G, slot); if (!hq) return;
@@ -1286,6 +1428,8 @@ const AI = (() => {
     const lineSquads = units.filter(u => u.type === 'squad' && !u.crew && !u.retreating && !u.def.builder && !isSniper(u) && !isAtSquad(u)).length;
     const goals = pointGoals(G, slot, visibleEnemies, units.filter(e => canCapture(e) && !e.retreating && !isSniper(e) && !e.def.emplaced && !(isAtSquad(e) && lineSquads >= ATHOLD.line)));
     answerCall(G, me, S, units);
+    defendBase(G, me, S, units, visibleEnemies, hq);
+    const push = assaultPlan(G, me, S, units, visibleEnemies, hq, enemyHq);
     const infZones = dangerZones(G, { type: 'squad' }, visibleEnemies);   // set-up enemy machine guns' lanes
     // a squad walking a path that now runs through a lane it isn't in (the gun set up after the path was found): find
     // the way again, round it (threatLayer)
@@ -1386,7 +1530,7 @@ const AI = (() => {
         const ab = e.def.abilities.find(a => !D.ABILITIES[a].shots && a !== 'breach' && !D.ABILITIES[a].smoke && D.ABILITIES[a].target === 'ground' && !D.ABILITIES[a].satchel && (e.cooldowns[a] || 0) < G.t);
         if (ab) {
           const A = D.ABILITIES[ab];
-          const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump));
+          const tgt = visibleEnemies.find(o => o.type === 'squad' && U.dist2(o.x, o.y, e.x, e.y) < (A.range - 2) ** 2 && U.dist2(o.x, o.y, e.x, e.y) > ((A.minRange || 6) + 1) ** 2 && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon || !o.moving && (me.res.mu >= SPEND.rich || bunch(o, A.aoe || 4).n >= GREN.clump)));
           if (tgt && G.rng() < .5) { const b = bunch(tgt, A.aoe || 4); SIM.issue(G, [e.id], { type: 'ability', id: ab, x: b.x, y: b.y }); continue; }
           if (!tgt && !e.crew && (e.grenCloseT || 0) < G.t && e.suppState < 1) {
             const far = visibleEnemies.filter(o => o.type === 'squad' && !o.retreating && (COMBAT.squadCover(G, o) === 'heavy' || o.def.crewWeapon && !COMBAT.isMg(o) || !o.moving && bunch(o, A.aoe || 4).n >= GREN.clump))
@@ -1444,6 +1588,7 @@ const AI = (() => {
         const v = G.ents.find(v => !v.dead && v.type === 'vehicle' && v.owner < 0 && U.dist2(v.x, v.y, e.x, e.y) < 25 * 25 && FOG.seen(G, slot, v.x, v.y) && !visibleEnemies.some(o => U.dist2(o.x, o.y, v.x, v.y) < 15 * 15));
         if (v) { SIM.issue(G, [e.id], { type: 'recrew', target: v.id }); continue; }
       }
+      if (push) siegeBreak(G, e, enemyHq, visibleEnemies);
       // fight from the best distance, by a safe way
       if (isSniper(e) && sniper(G, me, e, visibleEnemies, units)) continue;
       if (e.type !== 'vehicle' || !e.def.reinforces) { if (engage(G, me, S, e, visibleEnemies, pts, null, units)) continue; }
@@ -1452,6 +1597,9 @@ const AI = (() => {
         const h = G.map.houses.find(h => h.pit && !h.dead && h.owner === enemy && h.built >= 1 && (h.cache || h.bunker || h.gun) && FOG.seen(G, slot, h.x, h.y) && U.dist2(h.x, h.y, e.x, e.y) < 60 * 60);
         if (h) { SIM.issue(G, [e.id], { type: 'attack', house: h.id }); continue; }
       }
+      // the enemy is in our base, or we are going for theirs (ASSAULT)
+      if (goHome(G, e, S.home)) continue;
+      if (push && assaultUnit(G, me, e, push, enemyHq, visibleEnemies, units)) continue;
       // a garrison mostly holds its house
       if (e.garrison != null && G.rng() > .04) continue;
       // caught in the open in a fight: take the nearest cover across the line of fire (CoH3 players do this all game);
@@ -1482,6 +1630,7 @@ const AI = (() => {
         if (guarded && e.crew || visibleEnemies.some(o => U.dist2(o.x, o.y, h.x, h.y) < 45 * 45)) continue;
       }
       // busy moving or fighting: let it be, but re-target now and then
+      if ((e.fetchT || 0) > G.t && e.type === 'squad' && G.t - e.lastHit > 3) continue;   // off to fetch an upgrade
       const busy = (e.path && e.path.length) || e.order.type === 'attack' || (e.crew && e.crew.state !== 'packed' && G.t - e.lastFire < 8) || (G.t - e.lastFire < 3);
       if (busy && G.rng() > .08) continue;
       // a set-up gun stays put while it has enemies in reach; otherwise it moves on now and then
@@ -1569,6 +1718,6 @@ const AI = (() => {
     }
     ferry(G, me, units, S, hq, visibleEnemies);
   }
-  return { CAPTURE, pointGoals, DODGE, GREN, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
+  return { ASSAULT, CAPTURE, pointGoals, DODGE, GREN, SNIPE, ATHOLD, SCOUT, MOVE, THREAT, BARRAGE, leaveBarrage, threatLayer, step, assist, coverSpot, coverSpots, engage, bestRange, rangePlan, dangerZones, inZone, mgPlan, approach, repairSpot, angleArmour };
 })();
 if (typeof module !== 'undefined') module.exports = AI;
