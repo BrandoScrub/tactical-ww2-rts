@@ -365,6 +365,11 @@ const AI = (() => {
       if (!block) { SIM.issue(G, [b.id], { type: 'produce', unit: pick }); delete picks[b.id]; }
       else if (block === 'Population cap reached') delete picks[b.id];
     }
+    // a machine gun's better gun first (the M1919's .50 cal), as soon as it can be paid for: a gun leaves the base once
+    for (const e of mine) if (e.type === 'squad' && e.def.crewWeapon && !e.upgrading && !e.retreating) {
+      const up = (e.def.upgrades || []).find(u => u.gun && !e.upgrades.has(u.id));
+      if (up && SIM.canAfford(me, up.cost) && SIM.nearReinforcePoint(G, e)) SIM.issue(G, [e.id], { type: 'upgrade', id: up.id });
+    }
     // upgrades with spare munitions: a squad's light machine gun as soon as it can be paid for with a grenade left over
     // (it waited for 120 munitions, and the bank grew to 330 by 30 minutes), the rest from SPEND.other
     const wantUp = e => e.type === 'squad' && e.def.upgrades && !e.upgrading && !e.retreating && e.def.upgrades.find(u => !e.upgrades.has(u.id) &&

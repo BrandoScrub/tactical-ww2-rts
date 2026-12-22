@@ -248,6 +248,13 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - Frame cost: WebGL batches fell from 64 to 9 a frame at play zoom, because soot and blasts no longer use gradients. Without WebGL (rare) a frame costs about half as much again as before, measured with the wheat on; the wheat is now off there.
     - Still open: open-topped wrecks (jeep) still show their crew as burnt figures, because the men are part of the sprite.
 
+41. ✅ **.50 cal for the US machine gun** (PR #81, 2026-12-22, from the whole-game review). `node game/test/armour_mg.js` measures machine guns and when each side's tanks come.
+    - The .30 cal already had CoH3's numbers. The team's M2HB conversion (60 mu, 30 s; damage 8, about two thirds more suppression) was missing. The AI fits it as soon as it can pay; a converted gun taken over stays converted. Stand-ins: the M1919's art stays; no special rule against light vehicles (CoH3: always goes through, 35% damage).
+    - 64 matches of up to 35 min (seeds 101 to 16101, 4 each), main at #80 → with it: kills per US gun 3.75 → 4.0 (MG 42 5.7), US wins 30 → 26. A difference that size can be luck (about ±6).
+    - **US tanks sooner: tried, not merged (owner's decision, 2026-12-22).** The US has a medium or heavier vehicle by 25 min in 46 of 128 matches, Germany in 89. Costs match CoH3 (Tank Depot 300 / 140). The US AI has the depot's fuel by minute 9-10 and orders it at 10-22: extra anti-tank units, caches and fighting positions take the manpower first; then it sits on a Stuart's or a Pershing's price with the depot standing. Putting the depot and a first medium tank ahead of those gave 73 of 128, but the US won 53 of 128 against 59. The code is in this PR's history (commit 3fd1537).
+    - US wins of 64 with the tank changes (main 30): both AIs hurrying 21, US only 25, two anti-tank units first 26, one light vehicle first 28 (then 22 against main's 29 on 64 new seeds), lost light vehicle replaced first 30 (then 23 against 29).
+    - Still open: the US has 39 to 42 population at minutes 14-17 against Germany's 44 to 49, and banks munitions (about 110 against 50 at minute 17). It builds 1.1 machine guns a match against 2.7.
+
 ## Open questions found along the way
 - **Battlegroup units in core production** (30): Panther, Tiger, both howitzers. Move them into battlegroups when you design yours. US Pershing and Stuart aren't in CoH3's US roster at all; they're here for tank variety and to answer the German heavies.
 - **Still missing from the CoH3 core rosters:** only the Jäger squad's own look (it needs data, not a model; the Panzerschreck squad stands in). See 31.
