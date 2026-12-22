@@ -301,7 +301,7 @@ const COMBAT = (() => {
   function fireWeapon(G, src, from, w, t, vb, moving, model) {
     const tm = aimPoint(G, t, from.x, from.y); if (!tm) return;
     const d = Math.hypot(tm.x - from.x, tm.y - from.y);
-    G.fx.push({ kind: 'muzzle', x: from.x, y: from.y, t: G.t, big: w.kind === 'cannon' || w.kind === 'at' ? 1 : 0, life: .15 });
+    G.fx.push({ kind: 'muzzle', x: from.x, y: from.y, t: G.t, big: w.kind === 'cannon' || w.kind === 'at' ? 1 : 0, life: .15, w, src: src.id });   // w, src: which gun (sound.js)
     let acc = U.profile(w.acc, w.rng, d) * vb.acc * (moving ? (w.moveAcc || .5) : 1) * (src.suppState === 1 ? .5 : 1);
     if (MAP.inSmoke(G.map, tm.x, tm.y) || MAP.inSmoke(G.map, from.x, from.y)) acc *= .5;   // firing into or out of smoke
     if (t.type === 'squad') {
@@ -387,7 +387,7 @@ const COMBAT = (() => {
     const d = Math.hypot(x - from.x, y - from.y), sc = U.profile(w.scatter, w.rng, d) * Math.max(RANGING.min, 1 - RANGING.step * n);
     const a = G.rng() * U.TAU, r = Math.sqrt(G.rng()) * sc * .5;
     G.projectiles.push({ kind: 'mortar', ax: from.x, ay: from.y, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, t0: G.t, t1: G.t + (w.flight || 3), w, src: sq.id, owner: sq.owner, arc: 1, smoke: smoke || null });
-    G.fx.push({ kind: 'muzzle', x: from.x, y: from.y, t: G.t, big: 1, life: .2, up: true });
+    G.fx.push({ kind: 'muzzle', x: from.x, y: from.y, t: G.t, big: 1, life: .2, up: true, w, src: sq.id });
   }
   function throwGrenade(G, sq, m, x, y, ab) {
     const d = Math.hypot(x - m.x, y - m.y), a = G.rng() * U.TAU, r = G.rng() * Math.min(2, d * .08);
@@ -401,7 +401,7 @@ const COMBAT = (() => {
   function fireSnare(G, sq, m, v, ab) {
     const d = Math.hypot(v.x - m.x, v.y - m.y), fly = d / (ab.rocket ? SNARE.rocketSpeed : SNARE.throwSpeed);
     G.projectiles.push({ kind: ab.rocket ? 'rocket' : 'grenade', ax: m.x, ay: m.y, x: v.x, y: v.y, t0: G.t, t1: G.t + fly + (ab.fuse || 0), land: G.t + fly, ab, src: sq.id, owner: sq.owner, snare: v.id, arc: ab.rocket ? 0 : .4 });
-    if (ab.rocket) G.fx.push({ kind: 'muzzle', x: m.x, y: m.y, t: G.t, big: 1, life: .25 });
+    if (ab.rocket) G.fx.push({ kind: 'muzzle', x: m.x, y: m.y, t: G.t, big: 1, life: .25, snd: 'rocket' });
     m.since = 0; m.aim = Math.atan2(v.y - m.y, v.x - m.x);
   }
   function snareHit(G, v, ab, src) {

@@ -97,7 +97,7 @@ const HUD = (() => {
 
   /* ---------------- build the DOM ---------------- */
   /* every order the player gives goes through here; watching an AI match, nothing is ordered */
-  function issue(...a) { if (G.spectate) return; return SIM.issue(...a); }
+  function issue(...a) { if (G.spectate) return; SND.order(a[0], a[1], a[2]); return SIM.issue(...a); }
   function init(game, canvas) {
     G = game; canvasEl = canvas;
     const root = $('#hud'); root.innerHTML = '';
@@ -139,6 +139,7 @@ const HUD = (() => {
     }
     el.mmc = el.mm.querySelector('canvas');
     el.card = el.bottom.querySelector('.card');
+    cardSlots.length = 0; lastPanelKey = '';   // a second match draws into its own buttons, not the first match's (its card stayed blank)
     for (let i = 0; i < 12; i++) {
       const b = h('button', 'slot', `<img><span class="k">${KEYS[i]}</span><span class="cd"></span><span class="cost"></span>`);
       b.addEventListener('click', () => pressSlot(i));
@@ -282,7 +283,7 @@ const HUD = (() => {
     }
     return out;
   }
-  function pressSlot(i) { const s = cardFor()[i]; if (!s || s.disabled) { if (s && s.why) flash(s.why); return; } s.act(); }
+  function pressSlot(i) { const s = cardFor()[i]; if (!s || s.disabled) { if (s && s.why) { flash(s.why); SND.ui('alError'); } return; } s.act(); }
   function startPlace(bid, hqId) {
     ui.mode = { type: 'place', what: bid, hq: hqId };
     if (ui.touch) { mouse.x = RENDER.W / 2; mouse.y = RENDER.H * .42; mouse.inCanvas = true; flash('Tap or drag to place it. Green fits, red shows why not.'); }
@@ -764,6 +765,7 @@ const HUD = (() => {
     if (k === 'Escape') { if (ui.mode) ui.mode = null; else if (ui.page !== 'main') ui.page = 'main'; else ui.selected.clear(); ui.ghost = null; return; }
     if (k === ' ') { togglePause(); e.preventDefault(); return; }
     if (k === 'F10') { MAIN.menu(true); e.preventDefault(); return; }
+    if ((k === 'n' || k === 'N') && !e.ctrlKey && !e.metaKey) { if (!e.repeat) flash(MAIN.toggleSound() ? 'Sound on' : 'Sound off (N turns it back on)'); return; }
     if (k === 'Home') { centreOn(SIM.hqOf(G, 0)); return; }
     if ((k === 'h' || k === 'H') && !e.ctrlKey && !e.metaKey) { toggleHeight(); return; }
     // number row by physical key, so Shift+1 is still 1 (on most layouts Shift+1 types '!')

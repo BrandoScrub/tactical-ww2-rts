@@ -1,6 +1,26 @@
 /* Generated from docs/patch-notes.md by tools/patch_notes.py: edit that file, not this one. */
 const PATCH_NOTES = [
  {
+  "v": "1.1",
+  "date": "2026-12-21",
+  "title": "Quick fixes",
+  "about": "",
+  "items": [
+   {
+    "tag": "#76",
+    "text": "The battlefield is drawn at the screen's own sharpness (it was blurry on phones); every match rolls its own dice, so the AI no longer opens the same way each time; unit icons no longer cover the enemy score; the command buttons work in a second match without reloading the page."
+   },
+   {
+    "tag": "#77",
+    "text": "The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet."
+   },
+   {
+    "tag": "#80",
+    "text": "The AI goes for the kill: when it is clearly ahead it gathers its army and assaults your HQ, and it pulls back if the fight turns. It brings units home when you attack its base, buys machine-gun upgrades sooner, and spends spare munitions on grenades and mines. Fixed for both sides: an enemy HQ stayed hidden and couldn't be fired at even from right beside it, and units ordered to attack a building drove up to its wall instead of stopping in range. In 64 AI matches, 52 ended with an HQ destroyed (none before), and 6 were unfinished at 35 minutes (26 before); US 29 / Germany 35 (31 / 33 before)."
+   }
+  ]
+ },
+ {
   "v": "1.0",
   "date": "2026-12-21",
   "title": "Faction balance",

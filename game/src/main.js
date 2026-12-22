@@ -7,19 +7,28 @@ const MAIN = (() => {
   let G = null, BG = null, lib = {}, layout = null, assets = null, inMenu = true, last = 0, acc = 0, hudT = 0, mmT = 0, tacT = 0, fogT = -1, fogSlot = 0, speed = 1, side = 'us';
   let screen = 'boot', back = 'main', ready = false, mode = 'skirmish', mapDef = null;   // mapDef: the map to play (null: MAPS.default)
   const $ = s => document.querySelector(s);
+  /* Each match rolls its own dice (the AI's choices, every shot); the map keeps one seed, so the ground painted at
+     start-up serves every match on it. ?seed=N in the address replays a match's dice (the browser tests use it). */
+  const MAP_SEED = 7, urlSeed = Math.floor(+new URLSearchParams(location.search).get('seed')) || 0;
+  const matchSeed = () => urlSeed > 0 ? urlSeed : 1 + Math.floor(Math.random() * 1e8);
   const CINE = { selected: new Set(), hover: null, noFog: true, cinematic: true };
 
   /* ---------------- settings (kept in this browser) ---------------- */
   const QUALITY = { high: { shadows: true, corpses: true }, balanced: { shadows: true, corpses: false }, low: { shadows: false, corpses: false } };
-  const set = { ctl: 'auto', quality: 'high', fps: false, speed: 1 };
+  const set = { ctl: 'auto', quality: 'high', fps: false, speed: 1, sound: true, volBattle: 80, volAlerts: 70, volAmbience: 50 };
   try { Object.assign(set, JSON.parse(localStorage.getItem('tw2-settings') || '{}')); const c = localStorage.getItem('tw2-ctl'); if (c && !localStorage.getItem('tw2-settings')) set.ctl = c; } catch (e) {}
   const save = () => { try { localStorage.setItem('tw2-settings', JSON.stringify(set)); } catch (e) {} };
   function applySettings() {
     Object.assign(RENDER.opt, QUALITY[set.quality] || QUALITY.high);
+    if (ready) resize();
     speed = +set.speed || 1;
     $('#fps').classList.toggle('hide', !set.fps);
+    SND.set({ on: !!set.sound, battle: set.volBattle / 100, alerts: set.volAlerts / 100, ambience: set.volAmbience / 100 });
+    $('#sound').checked = !!set.sound; $('#p-sound').textContent = 'Sound: ' + (set.sound ? 'on' : 'off');
     applyLayout();
   }
+
+  function toggleSound() { set.sound = !set.sound; save(); applySettings(); return set.sound; }
 
   /* ---------------- screens ---------------- */
   function show(name) {
@@ -53,13 +62,14 @@ const MAIN = (() => {
       ArtKit.teams(bl, [[74, 163, 255], [255, 90, 74]]);
       bar(.71, 'Loading ground textures…'); await Promise.all([RENDER.loadGround(ART + 'ground/'), RENDER.loadMats(ART + 'materials/'), RENDER.loadProps(ART)]);
       bar(.72, 'Building the battlefield…'); await frame();
-      BG = SIM.create({ seed: 7, playerSide: 'us', crewLayout: layout });
+      BG = SIM.create({ seed: MAP_SEED, playerSide: 'us', crewLayout: layout });
       RENDER.init($('#view'), lib, BG); resize();
       bar(.78, 'Preparing textures…'); await frame();
       const list = RENDER.warmList(lib); let i = 0;
       while (i < list.length) { i = RENDER.warmStep(list, i, 48 * 1048576); bar(.78 + .21 * i / list.length, `Preparing textures ${i} / ${list.length}`); await frame(); }
       bar(1, 'Ready');
       ready = true;
+      SND.prepare();
       $('#rendinfo').textContent = RENDER.isGL() ? 'Renderer: WebGL 2 (GPU batched)' : 'Renderer: 2D canvas (WebGL 2 unavailable; lower settings help)';
       document.querySelectorAll('[data-needs-ready]').forEach(b => { b.disabled = false; });
       show('main');
@@ -79,7 +89,7 @@ const MAIN = (() => {
     show('deploy'); $('#deploy p').textContent = (spec ? 'AI against AI' : (side === 'us' ? 'US Forces' : 'Wehrmacht') + (mode === 'sandbox' ? ' · Sandbox' : '')) + ' · ' + mapName + ', Italy 1944';
     speed = +set.speed || 1;
     setTimeout(() => {   // one frame for the overlay to show
-      G = SIM.create({ seed: 7, playerSide: side, crewLayout: layout, mode, map: mapDef || undefined });
+      G = SIM.create({ seed: matchSeed(), mapSeed: MAP_SEED, playerSide: side, crewLayout: layout, mode, map: mapDef || undefined });
       document.body.classList.toggle('spectate', spec);
       window.G = G; acc = 0; fogT = -1;
       const canvas = $('#view');
@@ -114,7 +124,23 @@ const MAIN = (() => {
     document.documentElement.style.setProperty('--s', Math.max(.45, s).toFixed(3));
     if (m && RENDER.cam && G && !applyLayout.zoomed) { RENDER.cam.k = .8; applyLayout.zoomed = true; }
   }
-  function resize() { const c = $('#view'); c.width = innerWidth; c.height = innerHeight; RENDER.resize(innerWidth, innerHeight, 1); applyLayout(); }
+  /* The battlefield is drawn at the screen's own pixels (a phone has 2 to 3 per CSS pixel), up to the graphics setting's
+     limit and SHARP.px pixels in all; the game itself keeps working in CSS pixels. If frames come slowly for a few seconds
+     it steps down and stays there until the page is reloaded or the setting changed. standIn: the limits. */
+  const SHARP = { high: 2, balanced: 1.5, low: 1, px: 4.2e6, slowFps: 28, after: 4 };
+  let sharpCap = 9, slowT = 0;
+  const sharpness = () => Math.max(1, Math.min(devicePixelRatio || 1, SHARP[set.quality] || 2, sharpCap, Math.sqrt(SHARP.px / (innerWidth * innerHeight))));
+  function resize() {
+    const c = $('#view'), r = sharpness(), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
+    if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
+    RENDER.resize(innerWidth, innerHeight, r); applyLayout();
+  }
+  function watchSpeed(dt) {   // dt: seconds since the last frame
+    if (document.hidden) return;
+    slowT = dt > 1 / SHARP.slowFps ? slowT + dt : Math.max(0, slowT - dt * 2);
+    const r = RENDER.dpr || 1;
+    if (slowT > SHARP.after && r > 1) { slowT = 0; sharpCap = r > 1.5 ? 1.5 : 1; resize(); }
+  }
   addEventListener('resize', resize);
 
   /* ---------------- main loop ---------------- */
@@ -123,6 +149,7 @@ const MAIN = (() => {
     requestAnimationFrame(loop);
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     fpsN++; fpsT += dt; if (fpsT >= .5) { if (set.fps) $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps · ' + (RENDER.isGL() ? 'WebGL' : '2D'); fpsN = 0; fpsT = 0; }
+    SND.frame(G, dt, inMenu || HUD.ui.paused || (G && G.over), G && !G.spectate ? HUD.ui.selected : null);
     if (!G) {
       // menu backdrop: the battlefield, drifting; drawn at half rate to spare phones
       if (!BG || !ready || screen === 'editor' || (slow ^= 1)) return;
@@ -131,10 +158,11 @@ const MAIN = (() => {
       RENDER.frame(BG, CINE, 1);
       return;
     }
+    watchSpeed(dt);
     if (!inMenu && !HUD.ui.paused && !G.over) {
       acc += dt * speed;
       let n = 0;
-      while (acc >= SIM.DT && n++ < 8) { snap(G); AI.step(G, 1); if (G.spectate) AI.step(G, 0); else AI.assist(G, 0); SIM.step(G, SIM.DT); acc -= SIM.DT; }
+      while (acc >= SIM.DT && n++ < 8) { snap(G); AI.step(G, 1); if (G.spectate) AI.step(G, 0); else AI.assist(G, 0); SIM.step(G, SIM.DT); SND.scan(G, speed); acc -= SIM.DT; }
       if (n > 8) acc = 0;
     }
     HUD.tick(dt);
@@ -191,7 +219,7 @@ const MAIN = (() => {
     const won = G.over.winner === 0, e = $('#end'), W = G.players[G.over.winner];
     e.querySelector('h2').textContent = G.spectate ? (W ? W.F.name + ' win' : 'Draw') : won ? 'Victory' : 'Defeat';
     e.querySelector('p').textContent = G.over.reason + ' at ' + U.fmtTime(G.t) + '.';
-    show('end');
+    show('end'); if (!G.spectate) SND.end(won);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -226,14 +254,21 @@ const MAIN = (() => {
     on('#again', () => toMain());
     on('#rematch', () => start(side, mode));
     // settings
-    const bindSel = (id, key, cast) => { const el = $(id); el.value = String(set[key]); el.addEventListener('change', () => { set[key] = cast ? cast(el.value) : el.value; save(); applySettings(); }); };
+    const bindSel = (id, key, cast) => { const el = $(id); el.value = String(set[key]); el.addEventListener('change', () => { set[key] = cast ? cast(el.value) : el.value; if (key === 'quality') sharpCap = 9; save(); applySettings(); }); };
     bindSel('#ctl', 'ctl'); bindSel('#quality', 'quality'); bindSel('#speed', 'speed', Number);
     $('#showfps').checked = !!set.fps; $('#showfps').addEventListener('change', ev => { set.fps = ev.target.checked; save(); applySettings(); });
+    $('#sound').addEventListener('change', ev => { set.sound = ev.target.checked; save(); applySettings(); });
+    for (const [id, key] of [['#volbattle', 'volBattle'], ['#volalerts', 'volAlerts'], ['#volambience', 'volAmbience']]) {
+      const el = $(id); el.value = set[key];
+      el.addEventListener('input', () => { set[key] = +el.value; applySettings(); });
+      el.addEventListener('change', () => { save(); if (key === 'volAlerts') SND.ui('alGood'); });
+    }
+    on('#p-sound', () => toggleSound());
     on('#rotok', () => { rotOk = true; applyLayout(); });
     applySettings();
     show('boot');
     last = performance.now(); requestAnimationFrame(loop);
     boot();
   });
-  return { menu, inMenu: () => inMenu, start, toMain, screen: () => screen, speed: () => speed, setSpeed: x => { speed = x; } };
+  return { toggleSound, menu, inMenu: () => inMenu, start, toMain, screen: () => screen, speed: () => speed, setSpeed: x => { speed = x; } };
 })();

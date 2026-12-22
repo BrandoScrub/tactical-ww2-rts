@@ -9,7 +9,7 @@
   :root { --plate: #1d1f1e; --plate2: #262826; --edge: #4b4a42; --line: #0b0c0b; --text: #e9e3d2; --dim: #a9a291; --gold: #e6b450; --us: #4aa3ff; --de: #ff5a4a; --mp: #e3c27a; --mu: #e57a54; --fu: #8fca5a; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: var(--text); font: 14px/1.35 Inter, 'Segoe UI', system-ui, sans-serif; user-select: none; }
-  #view { position: fixed; inset: 0; display: block; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #hud { position: fixed; inset: 0; pointer-events: none; }
   #hud > * { pointer-events: auto; }
   .plate { background: linear-gradient(#2a2c2a, #1a1b1a); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--edge), 0 2px 8px #0008; }
@@ -33,9 +33,9 @@
   .al.captured i, .al.built i, .al.ready i, .al.vet i, .al.upgrade i { background: #9ad65a; } .al.captured, .al.built, .al.ready, .al.vet, .al.upgrade { border-color: #9ad65a; }
   .al.error { border-color: #e3c048; } .al.error i { background: #e3c048; }
 
-  /* roster, top right (board 07, items 4 and 5) */
-  .roster { position: absolute; top: 8px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 48vw; }
-  .r-units, .r-structs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+  /* roster, top right (board 07, items 4 and 5): it wraps in the room beside the victory ticker (728 px wide), never over the score */
+  .roster { position: absolute; top: 8px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: max(130px, calc((100vw / var(--s, 1) - 728px) / 2 - 18px)); }
+  .r-units, .r-structs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; } .r-units { row-gap: 9px; }
   .ru, .rs { position: relative; width: 38px; height: 44px; background: #182027; border: 1px solid #000; box-shadow: inset 0 3px 0 var(--us); cursor: pointer; display: grid; place-items: center; }
   .rs { height: 30px; width: 34px; background: #24221d; box-shadow: inset 0 2px 0 #8a7a5a; }
   .ru img, .rs img { width: 24px; height: 24px; } .ru.sel, .rs.sel { background: #e9e9e9; } .ru.sel img, .rs.sel img { filter: invert(1); }
@@ -180,6 +180,7 @@
   .bigbtn { color: var(--text); font-size: 14px; min-height: 42px; }
   .row { font-size: 13px; color: var(--dim); } .row select, .setgrid select { background: #111; color: #ddd; border: 1px solid #555; padding: 6px; font: inherit; min-height: 36px; }
   .setgrid { display: grid; grid-template-columns: auto 1fr; gap: 12px 18px; align-items: center; margin-bottom: 14px; } .setgrid label { font-weight: 600; }
+  .setgrid input[type=range] { width: 100%; max-width: 320px; min-height: 30px; accent-color: var(--gold); }
   .setgrid input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; } .dim { color: var(--dim); font-size: 13px; }
   .pbody .elev { color: #d9c27a; margin-right: 8px; }
   #fps { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 30; font: 600 12px Inter, system-ui; color: #cfe; background: #000a; padding: 2px 8px; pointer-events: none; }
@@ -281,6 +282,7 @@
       <b>T</b><span>hold fire for the selected units (the switch beside the command card): they fire only at what you order them to attack (keeps camouflage); press again, or attack-move, to fire at will. With the HQ selected, T switches automatic reinforcement</span>
       <b>M or Tab</b><span>tactical map: the whole battlefield; select and order on it as on the field, double-click to look there (also the map button by the minimap)</span>
       <b>H</b><span>height view: the ground coloured by elevation (also the &#9650; button by the minimap)</span>
+      <b>N</b><span>sound on or off (volumes are in Settings)</span>
       <b>Arrows, screen edge, middle drag, wheel</b><span>camera; Home jumps to your HQ</span></span>
     </div>
     <button class="bigbtn ghost" data-back="main">Back</button>
@@ -304,6 +306,10 @@
       <label for="ctl">Controls</label><div><select id="ctl"><option value="auto">automatic</option><option value="touch">touch / phone</option><option value="desk">mouse and keyboard</option></select></div>
       <label for="quality">Graphics</label><div><select id="quality"><option value="high">High: shadows, fallen soldiers</option><option value="balanced">Balanced: shadows, no fallen soldiers</option><option value="low">Low: no shadows or fallen soldiers</option></select></div>
       <label for="showfps">Frame counter</label><div><input type="checkbox" id="showfps"> <span class="dim">show frames per second in the corner</span></div>
+      <label for="sound">Sound</label><div><input type="checkbox" id="sound"> <span class="dim">on; N switches it in a match</span></div>
+      <label for="volbattle">Battle</label><input type="range" id="volbattle" min="0" max="100" step="5">
+      <label for="volalerts">Alerts, orders</label><input type="range" id="volalerts" min="0" max="100" step="5">
+      <label for="volambience">Countryside</label><input type="range" id="volambience" min="0" max="100" step="5">
     </div>
     <div id="rendinfo" class="dim"></div>
     <button class="bigbtn ghost" data-back="auto">Back</button>
@@ -326,7 +332,7 @@
 
 <div id="deploy" class="screen hide"><div class="bootc"><div class="logo small">Deploying forces…</div><p class="era"></p></div></div>
 <div id="rotate"><div><div class="ph">&#128241;</div><h2>Turn your phone sideways</h2><p class="sub">The battlefield and HUD need landscape.</p><button class="bigbtn" id="rotok">Play in portrait anyway</button></div></div>
-<div id="pausemenu" class="screen hide"><div class="box narrow"><h2>Paused</h2><p class="sub">The match is stopped while this menu is open.</p><button class="bigbtn" id="resume">Resume</button><button class="bigbtn ghost" id="p-settings">Settings</button><button class="bigbtn ghost" id="quit">Quit to main menu</button></div></div>
+<div id="pausemenu" class="screen hide"><div class="box narrow"><h2>Paused</h2><p class="sub">The match is stopped while this menu is open.</p><button class="bigbtn" id="resume">Resume</button><button class="bigbtn ghost" id="p-sound">Sound: on</button><button class="bigbtn ghost" id="p-settings">Settings</button><button class="bigbtn ghost" id="quit">Quit to main menu</button></div></div>
 <div id="end" class="screen hide"><div class="box narrow"><h2>Victory</h2><p class="sub"></p><button class="bigbtn" id="rematch">Play again</button><button class="bigbtn ghost" id="again">Main menu</button></div></div>
 
 <script src="../artkit/runtime/glcanvas.js"></script>
@@ -341,6 +347,8 @@
 <script src="src/sim.js"></script>
 <script src="src/ai.js"></script>
 <script src="src/render.js"></script>
+<script src="src/synth.js"></script>
+<script src="src/sound.js"></script>
 <script src="src/hud.js"></script>
 <script src="src/editor.js"></script>
 <script src="src/patchnotes.js"></script>

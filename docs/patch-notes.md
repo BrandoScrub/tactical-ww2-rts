@@ -8,6 +8,12 @@ How to add to it: put one line per merged change under the newest version, in me
 `- **#NN** what changed, in plain words`. Start a new `## <version> · <date> · <title>` heading for a new version.
 Balance changes give the AI-vs-AI result they were measured with.
 
+## 1.1 · 2026-12-21 · Quick fixes
+
+- **#76** The battlefield is drawn at the screen's own sharpness (it was blurry on phones); every match rolls its own dice, so the AI no longer opens the same way each time; unit icons no longer cover the enemy score; the command buttons work in a second match without reloading the page.
+- **#77** The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet.
+- **#80** The AI goes for the kill: when it is clearly ahead it gathers its army and assaults your HQ, and it pulls back if the fight turns. It brings units home when you attack its base, buys machine-gun upgrades sooner, and spends spare munitions on grenades and mines. Fixed for both sides: an enemy HQ stayed hidden and couldn't be fired at even from right beside it, and units ordered to attack a building drove up to its wall instead of stopping in range. In 64 AI matches, 52 ended with an HQ destroyed (none before), and 6 were unfinished at 35 minutes (26 before); US 29 / Germany 35 (31 / 33 before).
+
 ## 1.0 · 2026-12-21 · Faction balance
 
 Measured with `node game/test/balance.js`, AI against AI on Valle del Tevere: 48 matches of 20 minutes (seeds 101,

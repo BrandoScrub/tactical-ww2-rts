@@ -6,9 +6,11 @@ const SIM = (() => {
   const D = DATA;
 
   function create(opts) {
-    const map = MAP.create(opts.seed || 7, opts.map);   // opts.map: a map definition or a name in MAPS (default MAPS.default)
+    // opts.map: a map definition or a name in MAPS (default MAPS.default). opts.mapSeed: the map's small variations (tree
+    // jitter, house paint) apart from the match's dice, so a new match can reuse the painted ground
+    const map = MAP.create(opts.mapSeed || opts.seed || 7, opts.map);
     const G = {
-      t: 0, mode: opts.mode || 'skirmish', spectate: opts.mode === 'spectate', map, ents: [], byId: new Map(), nextId: 1, projectiles: [], fx: [], events: [], over: null, mines: [],
+      t: 0, seed: opts.seed || 7, mode: opts.mode || 'skirmish', spectate: opts.mode === 'spectate', map, ents: [], byId: new Map(), nextId: 1, projectiles: [], fx: [], events: [], over: null, mines: [],
       players: [], layout: opts.crewLayout || null, rng: U.rng((opts.seed || 7) * 31 + 5),
     };
     const sides = [opts.playerSide || 'us', opts.playerSide === 'de' ? 'us' : 'de'];
@@ -957,7 +959,7 @@ const SIM = (() => {
     if (h.hp > 0) return;
     const occ = h.occ != null ? G.byId.get(h.occ) : null;
     MAP.collapseHouse(G.map, h);
-    G.fx.push({ kind: 'boom', x: h.x, y: h.y, t: G.t, big: h.pit ? 1.2 : 2.2, life: 2 });
+    G.fx.push({ kind: 'boom', x: h.x, y: h.y, t: G.t, big: h.pit ? 1.2 : 2.2, life: 2, snd: 'collapse' });
     if (h.pit && h.cache) { const p = G.map.points[h.point]; if (p && p.cache === h.id) p.cache = null; event(G, h.owner, 'lost', 'Resource cache destroyed', h.x, h.y); return; }
     if (h.pit && occ && !occ.dead && occ.def.emplaced) {   // the gun goes with its pit
       for (const m of occ.models) if (m.alive) { m.alive = false; m.left = true; }
@@ -1652,7 +1654,7 @@ const SIM = (() => {
     if (e.dead) return;
     e.dead = true; e.reap = G.t + .1; e.deadT = G.t;
     if (e.type === 'squad' && e.garrison != null) { const h = G.map.houses[e.garrison]; if (h && h.occ === e.id) h.occ = null; }
-    if (e.type === 'building') { stampBuilding(G, e, false); G.fx.push({ kind: 'boom', x: e.x, y: e.y, t: G.t, big: 2 }); if (e.def.cost) { const still = G.ents.some(b => b !== e && !b.dead && b.type === 'building' && b.owner === e.owner && b.defId === e.defId); if (!still) G.players[e.owner].built.delete(e.defId); } }
+    if (e.type === 'building') { stampBuilding(G, e, false); G.fx.push({ kind: 'boom', x: e.x, y: e.y, t: G.t, big: 2, snd: 'collapse' }); if (e.def.cost) { const still = G.ents.some(b => b !== e && !b.dead && b.type === 'building' && b.owner === e.owner && b.defId === e.defId); if (!still) G.players[e.owner].built.delete(e.defId); } }
     if (e.type === 'vehicle' && e.cargo && e.cargo.length) unloadAll(G, e, D.TRANSPORT.deathLoss);
     if (e.type === 'vehicle') {
       G.wrecks = G.wrecks || [];
@@ -1660,7 +1662,7 @@ const SIM = (() => {
       G.wrecks.push(w);
       const L = e.def.length * .5, c = Math.cos(e.heading), s = Math.sin(e.heading);
       G.map.addCover('wreck', e.x - c * L, e.y - s * L, e.x + c * L, e.y + s * L, { cover: 'heavy', blocksV: true, hp: 600 });
-      G.fx.push({ kind: 'boom', x: e.x, y: e.y, t: G.t, big: 1.5 });
+      G.fx.push({ kind: 'boom', x: e.x, y: e.y, t: G.t, big: 1.5, snd: 'vehicle' });
     }
     G.byId.delete(e.id);
     popRecount(G);
