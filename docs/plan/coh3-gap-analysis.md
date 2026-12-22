@@ -227,9 +227,19 @@ Directional cover, territory supply and cut-off, armour by facing, suppression a
     - The unit roster wraps beside the victory ticker and never covers it, PC and phone.
     - A second match in one page load had a blank command card (it drew into the first match's buttons): fixed.
     - `game/test/view.py` (in ship.py) checks all four on PC and phone sizes.
-    - Still open from that review: no sound, the AI never attacks a base and banks munitions, one difficulty, craters/borders/explosions/wrecks art, a bare end screen.
+    - Still open from that review: no sound, the AI never attacks a base and banks munitions, one difficulty, a bare end screen (craters, borders, explosions and wrecks: 40).
 
-40. ✅ **US tanks on time, and the .50 cal** (PR #81, 2026-12-22, from the whole-game review). `node game/test/armour_mg.js` measures both; 64 matches × 35 min each (seeds 101 to 8101 and 9101 to 16101, 4 each), main at #75/#76 → this change.
+40. ✅ **Ground effects** (2026-12-21, from the December game analysis). Looks only: a 20-minute AI match on the same seed runs the same before and after.
+    - All drawn in code by `game/src/fxart.js` (sprites painted once at load, lit from the upper left like the unit art), placed by `render.js`. No artkit change was needed.
+    - Craters: 14 height-mapped ones (ragged bowl, raised lip, thrown earth, some double hits) in place of the flat ringed oval; newer ones throw earth over older ones. Blast soot is rayed.
+    - Explosions: star flash, ragged fire, jets of earth, ground dust and a leaning smoke column in place of the white and grey balls. Vehicles burn blacker, houses go down in dust. Smoke grenades use the same billows.
+    - Territory borders: one smoothed line per pair of sectors with a soft band on each held side; the sectors themselves still follow the 2 m grid, so the line can sit up to about 2 m off the true edge.
+    - Wrecks: burnt, rusted and holed, settled on one side, turret askew or blown off beside the hull, debris and soot round them; flames for 35 s, smoke for 90 s.
+    - Wheat stands (kept clear of cover, points, roads and houses; men, vehicles and craters flatten it; no cover or speed effect). Not drawn on the plain 2D fallback. Telegraph poles carry wires.
+    - Frame cost: WebGL batches fell from 64 to 9 a frame at play zoom, because soot and blasts no longer use gradients. Without WebGL (rare) a frame costs about half as much again as before, measured with the wheat on; the wheat is now off there.
+    - Still open: open-topped wrecks (jeep) still show their crew as burnt figures, because the men are part of the sprite.
+
+41. ✅ **US tanks on time, and the .50 cal** (PR #81, 2026-12-22, from the whole-game review). `node game/test/armour_mg.js` measures both; 64 matches × 35 min each (seeds 101 to 8101 and 9101 to 16101, 4 each), main at #75/#76 → this change.
     - First medium or heavier vehicle, median: US 27.0 → 17.2 min, Germany 13.9 → 14.0. The US has one by 25 min in 31 → 46 of 64. Shermans 0.5 → 1.2 a match, Panzer IVs 0.8 → 1.2; US light tanks and M8s 3.2 → 1.3.
     - Cause: costs match CoH3 (Tank Depot 300 / 140). The US AI had the depot's fuel by minute 9-10 and ordered it at 10-22: light vehicles, second and third anti-tank units, caches and fighting positions took the manpower first. Then it sat on a Stuart's or a Pershing's price with the depot standing.
     - AI, both sides: once the top building's fuel is banked it goes up ahead of light vehicles, further anti-tank units and field works; manpower is kept back in step with the fuel; the first tank from it is a medium; the howitzer waits for the first tank; a lost half-track isn't rebought out of kept fuel. US only: one light vehicle before the depot, not a replacement for a lost one.

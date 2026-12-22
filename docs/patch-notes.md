@@ -8,10 +8,11 @@ How to add to it: put one line per merged change under the newest version, in me
 `- **#NN** what changed, in plain words`. Start a new `## <version> · <date> · <title>` heading for a new version.
 Balance changes give the AI-vs-AI result they were measured with.
 
-## 1.1 · 2026-12-21 · Quick fixes
+## 1.1 · 2026-12-21 · Fixes and looks
 
 - **#76** The battlefield is drawn at the screen's own sharpness (it was blurry on phones); every match rolls its own dice, so the AI no longer opens the same way each time; unit icons no longer cover the enemy score; the command buttons work in a second match without reloading the page.
 - **#77** The game has sound: every weapon, shell bursts and whistles, armour hits, engines and tracks, alerts, selections and orders, and the countryside. N or the pause menu switches it off; volumes are in Settings. No unit voices or music yet.
+- **#78** Ground effects: craters are dug into the ground and all differ; explosions throw up earth, fire and drifting smoke; territory borders are smooth lines; wrecks are burnt out, some with the turret blown off; wheat stands and gets trampled; telegraph poles have wires. Looks only, nothing plays differently.
 - **#81** US machine gun teams can swap their .30 cal for CoH3's M2HB .50 cal (60 munitions, near a base building): more damage and suppression, level with the MG 42. Kills per US gun 2.6 to 4.0.
 - **#81** AI: the Tank Depot and Panzer Kompanie go up as soon as their fuel is banked, and the first tank from them is a medium. The first US tank comes at about 17 minutes instead of 27 (Germany 14). 64 matches of 35 minutes: US 30 / Germany 34, was 29 / 35.
 
