@@ -113,6 +113,10 @@ const PATCH_NOTES = [
    {
     "tag": "#75",
     "text": "Vehicle AI notes: idle light vehicles are mostly guarding a point being taken (left as is); backing up instead of pivoting on attack-moves was tried and dropped because it shifted balance. Docs only."
+   },
+   {
+    "tag": "#82",
+    "text": "Vehicle AI notes: keeping farther from infantry, sticking with infantry and a fix for weaving were tried; none measured clearly better, so none are in. Docs and a test script only."
    }
   ]
  },
