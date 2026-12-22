@@ -56,6 +56,9 @@ async def main():
                 if (phone) for (const e of document.querySelectorAll('.slot:not(.empty) .lb, .slot .cost, .tab span, .toggle small, .chip, .res b, .res small, .tbar small')) if (e.offsetWidth && e.textContent && parseFloat(getComputedStyle(e).fontSize) < 8.5) out.push('small text: ' + e.className + ' ' + e.textContent);
                 if (phone) for (const e of document.querySelectorAll('.slot, .tbar button, .mmbtns button, .sys button, .ru')) { const r = e.getBoundingClientRect(); if (Math.min(r.width, r.height) / s < 34) out.push('small button: ' + e.className + ' ' + r.width.toFixed(0) + 'x' + r.height.toFixed(0)); }
               } return [...new Set(out)]; }""", bool(opts.get('has_touch')))
+            # four-figure stocks and a full army still clear the score
+            gap = await pg.evaluate("async () => { const P = G.players[0]; Object.assign(P.res, { mp: 9999, mu: 999, fu: 999 }); P.pop = 100; await new Promise(r => setTimeout(r, 250)); const a = document.querySelector('.resbar').getBoundingClientRect(), b = document.querySelector('.ticker').getBoundingClientRect(); return b.left - a.right; }")
+            if gap < 0: bad.append(f'{name}: the resources cover the score by {-gap:.0f} px')
             if odd: bad.append(f'{name}: {odd[:6]}')
             if SHOTS: await pg.screenshot(path=f"{SHOTS}/view-{name.replace(' ', '-')}.png")
             if errs: bad.append(f'{name}: page errors {errs[:3]}')

@@ -38,6 +38,7 @@
 
   /* the score, top centre: your side left in blue, theirs right in red; a red arrow by the side that is bleeding */
   .ticker { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 170px auto 170px; align-items: center; gap: 12px; padding: 5px 12px 13px; }
+  @media (max-width: 1400px) { .ticker { grid-template-columns: 110px auto 110px; } .res { min-width: 0; padding: 0 9px 0 7px; } }
   .ticker .vp { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 6px; } .ticker .vp1 { grid-template-columns: 1fr auto; }
   .ticker .vp b { font: 800 24px/24px Inter, system-ui; font-variant-numeric: tabular-nums; color: #8cc8ff; } .ticker .vp1 b { color: #ff9184; }
   .ticker .vp u { display: flex; min-height: 14px; text-decoration: none; } .ticker .vp1 u { justify-content: flex-end; } .ticker .vp u .ic { width: 14px !important; height: 14px !important; } .ticker .vp1 u { order: 0; } .ticker .vp1 i { order: 2; }
@@ -145,8 +146,8 @@
   .tbar { display: none; }
   body.mobile .ticker, body.mobile .roster, body.mobile .mmwrap, body.mobile .bottom, body.mobile .alerts, body.mobile .tbar, body.mobile .resbar, body.mobile .sys { zoom: var(--s, 1); }
   body.mobile .bgstrip { display: none; } body.mobile .slot .k { display: none; }
-  body.mobile .resbar { left: 6px; top: 6px; padding: 3px 0; } body.mobile .res { grid-template-columns: 20px auto; column-gap: 4px; min-width: 0; padding: 0 7px 0 6px; } body.mobile .res .ic { width: 20px !important; height: 20px !important; }
-  body.mobile .res b { font-size: 15px; line-height: 16px; } body.mobile .res small { font-size: 10px; line-height: 11px; min-height: 11px; }
+  body.mobile .resbar { left: 6px; top: 6px; padding: 3px 0; } body.mobile .res { grid-template-columns: 20px auto; column-gap: 3px; min-width: 0; padding: 0 5px; } body.mobile .res .ic { width: 20px !important; height: 20px !important; }
+  body.mobile .res b { font-size: 14px; line-height: 16px; } body.mobile .res small { font-size: 10px; line-height: 11px; min-height: 11px; }
   body.mobile .alerts { left: 6px; top: 46px; } body.mobile .al { font-size: 12px; max-width: 250px; } body.mobile .al i { width: 20px; height: 20px; }
   body.mobile .ticker { top: 6px; grid-template-columns: 62px auto 62px; gap: 7px; padding: 3px 9px 11px; } body.mobile .ticker .vp b { font-size: 19px; line-height: 20px; } body.mobile .ticker .vp u .ic { width: 12px !important; height: 12px !important; margin: 0 -3px; } body.mobile .ticker .vp i { height: 5px; }
   body.mobile .ticker .stars { gap: 3px; } body.mobile .ticker .star { width: 28px; height: 28px; background: radial-gradient(circle, var(--c) 0 10.5px, transparent 11px), var(--ring, #0a0d0f); } body.mobile .ticker .star .ic { width: 15px !important; height: 15px !important; } body.mobile .ticker .clock { font-size: 10px; line-height: 10px; }

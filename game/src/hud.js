@@ -300,7 +300,7 @@ const HUD = (() => {
     }
     // resources
     const rs = el.res.querySelectorAll('.res');
-    [['mp', 'mp'], ['mu', 'mu'], ['fu', 'fu']].forEach(([k], i) => { rs[i].querySelector('b').textContent = fmt(P.res[k]); const inc = P.income[k]; rs[i].querySelector('small').textContent = inc > .05 ? '+' + Math.round(inc) : ''; });
+    [['mp', 'mp'], ['mu', 'mu'], ['fu', 'fu']].forEach(([k], i) => { rs[i].querySelector('b').textContent = P.res[k] >= 1e4 ? Math.floor(P.res[k] / 1000) + 'k' : fmt(P.res[k]); const inc = P.income[k]; rs[i].querySelector('small').textContent = inc > .05 ? '+' + Math.round(inc) : ''; });
     rs[3].querySelector('b').textContent = P.pop + '/' + P.popCap; rs[3].classList.toggle('capped', P.pop >= P.popCap); put(rs[3].querySelector('small'), P.pop >= P.popCap ? 'full' : 'army');
     // tabs: your buildings. Lit when standing, filling while it goes up, a count and a bar while it makes something;
     // dashed: not built yet (order it from the HQ)
