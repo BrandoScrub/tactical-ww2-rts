@@ -28,7 +28,7 @@ function openSpot(G) {   // a stretch of open, flat ground away from both bases
   return { x: G.map.w / 2, y: G.map.h / 2 };
 }
 function grenadeAt(dodgeChance, seed) {
-  AI.DODGE.chance = dodgeChance;
+  DATA.AI_LEVELS.hard.dodge = dodgeChance;
   const G = SIM.create({ seed, crewLayout: layout });
   G.ents = G.ents.filter(e => e.type === 'building'); G.byId = new Map(G.ents.map(e => [e.id, e]));
   const at = openSpot(G), sq = SIM.spawnSquad(G, 'us_riflemen', 0, at.x, at.y), thrower = SIM.spawnSquad(G, 'de_grenadiers', 1, at.x + 30, at.y);
@@ -41,9 +41,9 @@ function grenadeAt(dodgeChance, seed) {
   return { lost: n0 - sq.models.filter(q => q.alive).length, moved: !!sq.dodges };
 }
 let lostAi = 0, lostNo = 0, moved = 0;
-const chance = AI.DODGE.chance;
+const chance = DATA.AI_LEVELS.hard.dodge;
 for (let s = 0; s < 12; s++) { const a = grenadeAt(chance, 300 + s), b = grenadeAt(0, 300 + s); lostAi += a.lost; lostNo += b.lost; if (a.moved) moved++; }
-AI.DODGE.chance = chance;
+DATA.AI_LEVELS.hard.dodge = chance;
 console.log(`grenade among a Riflemen squad, 12 throws: men lost with dodging ${lostAi}, without ${lostNo}; dodged ${moved} times`);
 check(moved >= 6 && moved < 12, 'the AI squad runs from most grenades lying among its men (not every one)');
 check(lostAi < lostNo, 'dodging loses fewer men than not dodging');
